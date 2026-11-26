@@ -42,6 +42,7 @@ export declare class SuiRenderState implements SuiRendererBase {
     navigation: SuiNavigation;
     undoStatus: number;
     debug: layoutDebug;
+    _fullRedraw: boolean;
     constructor(config: ScoreRenderParams);
     get elementId(): any;
     get pageMap(): import("./svgPageMap").SvgPageMap;
@@ -59,7 +60,9 @@ export declare class SuiRenderState implements SuiRendererBase {
     get renderStateClean(): boolean;
     get renderStateRendered(): boolean;
     /**
-     * Do a quick re-render of a measure that has changed, defer the whole score.
+     * Draw again, at once, the lines (systems) that the changed measures are on, with the geometry of
+     * the last layout.  The layout of the score is recomputed later, when editing pauses, and only
+     * the lines it changes are drawn again then.
      * @returns
      */
     replaceMeasures(): Promise<void>;
