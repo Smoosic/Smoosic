@@ -129,6 +129,11 @@ Redraw only what an edit changed.
 * The refresh button, loading a score, adding or removing measures and staves, and layout changes still draw every line, with the progress bar.
 * For people using Smoosic as a library: set `incrementalRedraw` to `false` on the `SuiScoreRender` to draw every line on each pass, as before.  `unpacedDrawTime` is how many milliseconds a pass over some of the lines may draw without a pause; set it to `0` to draw one line per animation frame, as before.  `editLayoutTime` is the longest layout, in milliseconds, that is run right after an edit; set it to `0` to lay out only when editing pauses, as before.  `SuiScoreRender.drawLine` draws one line, and `replaceLines` draws and measures a list of lines.  `SuiScoreRender.measuresToMap` is now a `Map` keyed by line.  `_renderNextSystem` and `_renderNextSystemPromise` are gone; `renderAllMeasures` draws the lines and `finishPass` ends the pass.  With `SuiScoreRender.debugMask` set, each pass logs the lines it draws and how long it took.
 
+## 11-26-2026
+Fix text selection while dragging a note.
+
+* Dragging a note to change its pitch made the browser select text and other parts of the score.  The style that switches selection off in the score named a container class that the page no longer uses.
+
 ## 11-24-2026
 Preserve music when changing the time signature.
 
