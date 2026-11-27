@@ -96,6 +96,12 @@ export declare class SuiScoreRender {
     layoutTime: number;
     /** true when the pass in progress, or the last one, draws every line */
     drawingAllLines: boolean;
+    /**
+     * true when the page SVGs were re-created (see setViewport) and no layout has run since.  Nothing
+     * is on the screen then, not even the text that belongs to no line, so the next pass draws
+     * every line, and no line is drawn before it.
+     */
+    pagesReset: boolean;
     get autoAdjustRenderTime(): boolean;
     set autoAdjustRenderTime(value: boolean);
     getRenderer(box: SvgBox | SvgPoint): SvgPage | null;

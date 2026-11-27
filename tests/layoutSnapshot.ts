@@ -10,8 +10,9 @@
 import { SmoScore } from '../src/smo/data/score';
 import { SmoMeasure } from '../src/smo/data/measure';
 import { SmoNote } from '../src/smo/data/note';
-import { SmoTimeSignature } from '../src/smo/data/measureModifiers';
-import { SmoSlur, SmoStaffHairpin, StaffModifierBase } from '../src/smo/data/staffModifiers';
+import { SmoRehearsalMark, SmoTimeSignature } from '../src/smo/data/measureModifiers';
+import { SmoInstrument, SmoSlur, SmoStaffHairpin, SmoTie, StaffModifierBase } from '../src/smo/data/staffModifiers';
+import { SmoSystemStaff } from '../src/smo/data/systemStaff';
 import { noteModifierDynamicCtorInit } from '../src/smo/data/noteModifiers';
 import { measureModifierDynamicCtorInit } from '../src/smo/data/measureModifiers';
 import { staffModifierDynamicCtorInit } from '../src/smo/data/staffModifiers';
@@ -20,8 +21,8 @@ import { SmoSelector, SmoSelection } from '../src/smo/xform/selections';
 import { SmoOperation } from '../src/smo/xform/operations';
 import { SuiLayoutFormatter } from '../src/render/sui/formatter';
 import {
-  bindLineToScore, captureLayout, changedLines, linesForEdit, lineMeasures, markingsForMeasures, recordMeasuredBoxes,
-  restoreMeasuredBoxes, DrawnLayout, LineLayout
+  bindLineToScore, captureLayout, changedLines, linesForEdit, lineMeasures, linesWithChangedMarkings, markingsForMeasures,
+  recordMeasuredBoxes, restoreMeasuredBoxes, DrawnLayout, LineLayout
 } from '../src/render/sui/layoutSnapshot';
 
 // The smo layer registers its deserialization factories at app start; do the same here
@@ -359,6 +360,73 @@ const addMarking = (score: SmoScore, marking: StaffModifierBase, from: number, t
   const score = buildScore(40, 'vertical', 4);
   const screen = drawn(score, layoutOf(score).layout);
   check('E10 no edit reaches no line', reach(score, [], screen).length === 0);
+}
+{
+  // a tie across a line break is on the screen; the measure it ends in is edited
+  const score = buildScore(40, 'vertical', 4);
+  addMarking(score, new SmoTie(SmoTie.defaults), 11, 12);
+  const screen = drawn(score, layoutOf(score).layout);
+  check('E11 an edit where a drawn tie ends also reaches the line the tie starts on',
+    list(reach(score, [pick(score, 12)], screen)) === '[2,3]', list(reach(score, [pick(score, 12)], screen)));
+  check('E12 an edit elsewhere on the line of the tie end reaches only that line',
+    list(reach(score, [pick(score, 13)], screen)) === '[3]', list(reach(score, [pick(score, 13)], screen)));
+}
+
+// --- labels: what an edit to another line, or a preference, changes on a line ---
+{
+  // rehearsal marks on lines 2 and 4; a mark added on line 0 gives both a new letter
+  const score = buildScore(40, 'vertical', 4);
+  const mark = () => new SmoRehearsalMark(SmoRehearsalMark.defaults);
+  const letters = () => [1, 9, 17].map((ix) => measureAt(score, ix).getRehearsalMarkText() ?? '-').join('');
+  SmoOperation.addRehearsalMark(score, pick(score, 9), mark());
+  SmoOperation.addRehearsalMark(score, pick(score, 17), mark());
+  check('L1 two marks are lettered A and B', letters() === '-AB', letters());
+  let screen = drawn(score, layoutOf(score).layout);
+  SmoOperation.addRehearsalMark(score, pick(score, 1), mark());
+  check('L1 a mark added before them makes them B and C', letters() === 'ABC', letters());
+  check('L1 the added mark reaches the lines of the marks it re-lettered', list(reach(score, [pick(score, 1)], screen)) === '[0,2,4]',
+    list(reach(score, [pick(score, 1)], screen)));
+  screen = drawn(score, layoutOf(score).layout);
+  SmoOperation.removeRehearsalMark(score, pick(score, 1));
+  check('L2 removing it makes them A and B again', letters() === '-AB', letters());
+  check('L2 the removed mark reaches the lines of the marks it re-lettered', list(reach(score, [pick(score, 1)], screen)) === '[0,2,4]',
+    list(reach(score, [pick(score, 1)], screen)));
+}
+{
+  // a measure is given another number: the number at the start of its line and of each later line changes
+  const score = buildScore(40, 'vertical', 4);
+  const screen = drawn(score, layoutOf(score).layout);
+  score.updateRenumberingMap(8, 20);
+  check('L3 renumbering a measure reaches its line and every later line, no earlier one',
+    list(linesWithChangedMarkings(score, screen)) === '[2,3,4,5,6,7,8,9]', list(linesWithChangedMarkings(score, screen)));
+}
+{
+  // part names are drawn for a score of several staves, for the staves that have an abbreviation
+  const score = buildScore(40, 'vertical', 4);
+  const staffParams = SmoSystemStaff.defaults;
+  staffParams.staffId = 1;
+  staffParams.measureInstrumentMap[0] = new SmoInstrument(SmoInstrument.defaults);
+  score.addStaff(staffParams);
+  check('L4 the score has two staves and is not a part', score.staves.length === 2 && !score.isPartExposed());
+  // a staff is given an abbreviation when it is created
+  score.staves.forEach((staff) => {
+    staff.partInfo.partAbbreviation = '';
+  });
+  let screen = drawn(score, layoutOf(score).layout);
+  score.preferences.showPartNames = true;
+  check('L4 with no abbreviation, showing part names reaches no line', linesWithChangedMarkings(score, screen).length === 0,
+    list(linesWithChangedMarkings(score, screen)));
+  score.preferences.showPartNames = false;
+  score.staves[0].partInfo.partAbbreviation = 'Vn';
+  screen = drawn(score, layoutOf(score).layout);
+  check('L5 an abbreviation that is not shown reaches no line', linesWithChangedMarkings(score, screen).length === 0);
+  score.preferences.showPartNames = true;
+  check('L5 showing part names reaches every line', linesWithChangedMarkings(score, screen).length === screen.lines.size,
+    `${linesWithChangedMarkings(score, screen).length} of ${screen.lines.size}`);
+  screen = drawn(score, layoutOf(score).layout);
+  score.preferences.showPartNames = false;
+  check('L6 hiding part names reaches every line', linesWithChangedMarkings(score, screen).length === screen.lines.size,
+    `${linesWithChangedMarkings(score, screen).length} of ${screen.lines.size}`);
 }
 
 if (failures > 0) {

@@ -584,11 +584,12 @@ export class VxMeasure implements VxMeasureIf {
     // Connect it to the rendering context and draw!
     this.stave.setContext(this.context.getContext());
     if (this.smoTabStave && this.smoMeasure.svg.tabStaveBox?.width) {
-      const box = this.smoMeasure.svg.tabStaveBox;
+      // Place the stave from a copy.  The measure keeps the box the formatter gave it, in score
+      // coordinates, so it can be drawn again without a new layout.
+      const tab = this.smoMeasure.svg.tabStaveBox;
+      const box = { x: staffX - this.context.box.x, y: tab.y - this.context.box.y,
+        width: this.smoMeasure.staffWidth, height: tab.height };
       let tabWidth = 0;
-      box.y -= this.context.box.y;
-      box.x = staffX - this.context.box.x;
-      box.width = this.smoMeasure.staffWidth;
       this.tabStave = createTabStave(box, this.smoTabStave.spacing, this.smoTabStave.numLines);
       if (this.smoMeasure.svg.forceClef) {
         this.tabStave.addTabGlyph();

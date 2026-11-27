@@ -45,7 +45,10 @@ export interface DrawnLine {
     layout: LineLayout;
     /** the on-screen box of each measure of the line, by {@link measureKey}, once the line is measured */
     measuredBoxes: Record<string, SvgBox>;
-    /** the staff markings (slurs, ties, hairpins...) that covered the line when it was drawn */
+    /**
+     * the staff markings (slurs, ties, hairpins...) that covered the line when it was drawn, and the
+     * labels it was drawn with (rehearsal marks, measure number, part names), see markingsForMeasures
+     */
     markings: string;
 }
 /**
@@ -82,13 +85,25 @@ export declare function changedLines(drawn: DrawnLayout, next: Map<number, LineL
     removed: number[];
 };
 /**
- * The staff markings (slurs, ties, hairpins, pedal markings, text brackets) of any staff that cover
- * some measure in the range, each with its end points.  A line has to be drawn again when this
- * differs from what it was when the line was drawn: a marking was added, removed, or moved.
+ * What is drawn with the given measures, apart from the notes and the staff markings, that an edit
+ * to another line or a score preference can change:
+ *
+ * - the text of each rehearsal mark.  Adding or removing a mark gives the later marks a new letter,
+ *   and a mark can show the number of its measure;
+ * - the measure number and the line-break marker at the start of the line;
+ * - the part names, when the score shows them.
+ */
+export declare function labelsForMeasures(score: SmoScore, firstMeasure: number, lastMeasure: number): string;
+/**
+ * What a line of the given measures is drawn with that an edit to another line can change: the
+ * staff markings (slurs, ties, hairpins, pedal markings, text brackets) of any staff that cover
+ * some measure in the range, each with its end points, and the labels of the line (see
+ * {@link labelsForMeasures}).  A line has to be drawn again when this differs from what it was when
+ * the line was drawn: a marking was added, removed, or moved, or a label changed.
  */
 export declare function markingsForMeasures(score: SmoScore, firstMeasure: number, lastMeasure: number): string;
 /**
- * The lines on the screen whose staff markings are not the ones they were drawn with.
+ * The lines on the screen whose staff markings or labels are not the ones they were drawn with.
  */
 export declare function linesWithChangedMarkings(score: SmoScore, drawn: DrawnLayout): number[];
 /**
@@ -102,8 +117,13 @@ export declare function lineOfMeasure(layout: Map<number, LineLayout>, measureIn
  * 1. the lines of the edited measures;
  * 2. the line of the measure after each edited measure, because a tie changes how the next measure
  *    is drawn;
- * 3. every line on the screen whose staff markings are not the ones it was drawn with.  This covers
- *    a marking that was added, removed or moved, on each line it crossed or now crosses.
+ * 3. every line covered by a staff marking that starts or ends in an edited measure.  The part of
+ *    a marking that is on another line can depend on the note at its far end: the half of a tie
+ *    on the line above has one curve for each pitch of the chord the tie ends on;
+ * 4. every line on the screen whose staff markings or labels are not the ones it was drawn with
+ *    (see markingsForMeasures).  This covers a marking that was added, removed or moved, on each
+ *    line it crossed or now crosses, and a rehearsal mark or measure number that the edit changed
+ *    on a later line.
  *
  * @param layout the layout from the last run of the formatter.  A line is found from it, so a line
  *   that a pass in progress has not drawn yet is still returned.

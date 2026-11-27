@@ -126,6 +126,12 @@ export class SuiScoreRender {
   layoutTime: number = 0;
   /** true when the pass in progress, or the last one, draws every line */
   drawingAllLines: boolean = true;
+  /**
+   * true when the page SVGs were re-created (see setViewport) and no layout has run since.  Nothing
+   * is on the screen then, not even the text that belongs to no line, so the next pass draws
+   * every line, and no line is drawn before it.
+   */
+  pagesReset: boolean = false;
   get autoAdjustRenderTime() {
     return this._autoAdjustRenderTime;
   }
@@ -252,6 +258,7 @@ export class SuiScoreRender {
     // The page SVGs were re-created, so no line is on the screen any more.
     this.drawnLayout = emptyDrawnLayout();
     this.linesToRedraw.clear();
+    this.pagesReset = true;
     this.viewportChanged = true;
     if (this.measureMapper) {
       this.measureMapper.scroller.scrollAbsolute(0, 0);
@@ -804,11 +811,11 @@ export class SuiScoreRender {
         this.measuresToMap.delete(lineIx);
         this.lyricsToOffset.delete(lineIx);
         // A line with a replaced measure was drawn with the layout of the measure it replaced.
-        // The next pass draws it again, after the formatter has seen the new measure.
+        // The next pass draws it again, after the formatter has seen the new measure.  The line
+        // stays marked until then, however often it is drawn in between: only layout() clears
+        // the mark.
         if (mm.replaced) {
           this.linesToRedraw.add(lineIx);
-        } else {
-          this.linesToRedraw.delete(lineIx);
         }
       }
     });
@@ -834,6 +841,10 @@ export class SuiScoreRender {
         SmoBeamer.applyBeams(change.measure);
       }
     });
+    // The pages are new and the last layout was made for the old ones.  The next pass draws every line.
+    if (this.pagesReset) {
+      return;
+    }
     const lines = this.replaceLines(linesForEdit(this.score, changes, this.currentLayout, this.drawnLayout));
     // A marking whose notes are gone is dropped from the score while its line is drawn.  Draw the
     // other lines it was on.
@@ -858,6 +869,10 @@ export class SuiScoreRender {
       return;
     }
     SmoBeamer.applyBeams(change.measure);
+    // See replaceMeasureLines: nothing is drawn on new pages before the pass that draws every line.
+    if (this.pagesReset) {
+      return;
+    }
     const lineIndex = lineOfMeasure(this.currentLayout, change.measure.measureNumber.measureIndex);
     if (lineIndex < 0 || staffMap[lineIndex]) {
       return;
@@ -866,10 +881,9 @@ export class SuiScoreRender {
     if (mm) {
       this.measuresToMap.delete(lineIndex);
       this.lyricsToOffset.delete(lineIndex);
+      // only layout() clears the mark, see replaceLines
       if (mm.replaced) {
         this.linesToRedraw.add(lineIndex);
-      } else {
-        this.linesToRedraw.delete(lineIndex);
       }
       this.measureRenderedElements(mm.vxSystem, mm.measuresToBox, mm.modifiersToBox, false);
       this.recordDrawnLine(lineIndex, mm.markings);
@@ -1047,7 +1061,9 @@ export class SuiScoreRender {
     });
     let lines = allLines;
     let firstLines = 0;
-    this.drawingAllLines = full || printing || !this.incrementalRedraw || this.drawnLayout.lines.size === 0;
+    this.drawingAllLines = full || printing || !this.incrementalRedraw || this.pagesReset ||
+      this.drawnLayout.lines.size === 0;
+    this.pagesReset = false;
     if (!this.drawingAllLines) {
       const toDraw: Set<number> = new Set(diff.changed);
       this.linesToRedraw.forEach((lineIx) => toDraw.add(lineIx));
