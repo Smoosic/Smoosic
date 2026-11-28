@@ -1,6 +1,6 @@
 import {Pitch, SvgBox, Ticks, Transposable} from "../../smo/data/common";
 import {SuiTracker} from "./tracker";
-import {SmoSelection} from "../../smo/xform/selections";
+import {SmoSelection, SmoSelector} from "../../smo/xform/selections";
 import {SvgPage} from "./svgPageMap";
 import {SvgHelpers} from "./svgHelpers";
 import {SmoMeasure} from "../../smo/data/measure";
@@ -100,15 +100,34 @@ export class NoteEntryCaret {
 
 	delegate: CaretDelegate | null = null;
 
+	// Where the mouse was the last time it moved inside the caret; null once it has left.  The preview
+	// is drawn again from it when the caret is redrawn under a mouse that has not moved.
+	private lastMouse: { clientX: number, clientY: number } | null = null;
+
+	// The note the caret is on (see _targetKey), to tell a redraw of the same note from a move to
+	// another note.
+	private targetKey: string | null = null;
+
 	constructor(view: SuiScoreViewOperations, tracker: SuiTracker) {
 		this.caretBoundaryBox = SvgHelpers.boxPoints(0, 0, 0, 0);
 		this.tracker = tracker;
 		this.view = view;
 	}
 
+	/**
+	 * Put the caret on a note.  This is called every time the selection is highlighted, which also
+	 * happens when the score is drawn again and the selection has not changed (for instance by the
+	 * pass that runs when editing pauses).  What the mouse is doing on the caret, the pitch preview
+	 * and a pitch being dragged, is kept then, and dropped only when the caret moves to another note.
+	 */
 	public setSelection(selection: SmoSelection, graceNote: SmoGraceNote | null = null): void {
-		this._unsetPreviousSelection();
 		const targetVexNote = graceNote ? graceNote.vexGraceNote : selection.note?.vexNote;
+		const targetKey = targetVexNote ? NoteEntryCaret._targetKey(selection, graceNote) : null;
+		if (targetKey === null || targetKey !== this.targetKey) {
+			this.resetInteraction();
+		}
+		this.targetKey = targetKey;
+		this._unsetPreviousSelection();
 
 		if (!targetVexNote) {
 			console.warn(`${graceNote ? 'Grace note' : 'Note'} does not have coordinates`);
@@ -130,6 +149,14 @@ export class NoteEntryCaret {
 		this.vexNoteXShift = targetVexNote.getXShift();
 		this._calculateDisplacedHeadPosition();
 		this._calculateTrackingLimits();
+	}
+
+	/**
+	 * Identifies the note, or the grace note on it, that the caret is on: its place in the score.
+	 * A copy, so it does not change when the selection it came from does.
+	 */
+	private static _targetKey(selection: SmoSelection, graceNote: SmoGraceNote | null): string {
+		return SmoSelector.getNoteKey(selection.selector) + (graceNote ? '-grace-' + graceNote.attrs.id : '');
 	}
 
 	/**
@@ -208,6 +235,7 @@ export class NoteEntryCaret {
 	}
 
 	public handleMouseMove(ev: any): void {
+		this.lastMouse = { clientX: ev.clientX, clientY: ev.clientY };
 		const staffLine = this._calculateStaffLineFromY(ev.clientY);
 		if (this.currentStaffLine !== staffLine) {
 			this.currentStaffLine = staffLine;
@@ -311,8 +339,7 @@ export class NoteEntryCaret {
 		this.vexNoteRightDisplacedHeadPx = 0;
 		this.vexNoteHeadWidth = 0;
 		this.vexNoteXShift = 0;
-		this.staffLineOnMouseUp = null;
-		this.staffLineOnMouseDown = null;
+		// The mouse state (staffLineOnMouseDown and the rest) is not cleared here: see setSelection.
 		this.trackingTop = null;
 		this.trackingBottom = null;
 		this._unrenderPitchHighlight();
@@ -321,6 +348,7 @@ export class NoteEntryCaret {
 	public render(): void {
 		this._unrender();
 		if (!this.selection || !this.note || !this.activeNote) {
+			this.resetInteraction();
 			return;
 		}
 		this._calculateCaretBoundaryBoxCoordinates(this.selection.measure, this.note!, this.graceNote);
@@ -333,6 +361,23 @@ export class NoteEntryCaret {
 			const pitchIndex = this.selection.selector.pitches[0];
 			this.renderPitchHighlight(pitchIndex);
 		}
+		this._restoreInteraction();
+	}
+
+	/**
+	 * After the caret is drawn again: if the mouse is still inside it, draw the pitch preview, and the
+	 * highlight of a pitch being dragged, for where the mouse is.  The staff line is worked out again
+	 * from the mouse position, because the staff may have moved.  If the mouse is not inside the caret
+	 * any more, it is as if it had left.
+	 */
+	private _restoreInteraction(): void {
+		const mouse = this.lastMouse;
+		if (mouse === null || !this.containsPoint(mouse)) {
+			this.resetInteraction();
+			return;
+		}
+		this.currentStaffLine = null;
+		this.handleMouseMove(mouse);
 	}
 
 	private _calculateCaretBoundaryBoxCoordinates(measure: SmoMeasure, note: SmoNote, graceNote: SmoGraceNote | null): void {
@@ -759,10 +804,15 @@ export class NoteEntryCaret {
 			this.cursorRectangleElement.remove();
 			this.cursorRectangleElement = null;
 		}
-		// Also clear pitch preview
-		this.resetInteraction();
+		// Also remove the pitch preview.  What the mouse is doing is kept: render draws the preview
+		// again if the mouse is still inside the caret (see _restoreInteraction).
+		this._unrenderPitchPreview();
 	}
 
+	/**
+	 * Forget what the mouse was doing on the caret: called when the mouse leaves the caret, and when
+	 * the caret moves to another note.
+	 */
 	public resetInteraction(): void {
 		// Clear drag-init highlight when mouse leaves the caret boundary
 		// but preserve pitch selection highlight (if any)
@@ -771,6 +821,7 @@ export class NoteEntryCaret {
 		this.currentStaffLine = null;
 		this.staffLineOnMouseDown = null;
 		this.staffLineOnMouseUp = null;
+		this.lastMouse = null;
 	}
 
 	private _getActiveVexNote(): Note | GraceNote | null {

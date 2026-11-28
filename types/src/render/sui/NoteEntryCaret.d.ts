@@ -59,8 +59,21 @@ export declare class NoteEntryCaret {
     staffLineOnMouseUp: number | null;
     staffLineOnMouseDown: number | null;
     delegate: CaretDelegate | null;
+    private lastMouse;
+    private targetKey;
     constructor(view: SuiScoreViewOperations, tracker: SuiTracker);
+    /**
+     * Put the caret on a note.  This is called every time the selection is highlighted, which also
+     * happens when the score is drawn again and the selection has not changed (for instance by the
+     * pass that runs when editing pauses).  What the mouse is doing on the caret, the pitch preview
+     * and a pitch being dragged, is kept then, and dropped only when the caret moves to another note.
+     */
     setSelection(selection: SmoSelection, graceNote?: SmoGraceNote | null): void;
+    /**
+     * Identifies the note, or the grace note on it, that the caret is on: its place in the score.
+     * A copy, so it does not change when the selection it came from does.
+     */
+    private static _targetKey;
     /**
      * Work out where to stop tracking the mouse above and below the selected note's staff.  The caret
      * leaves room for ledger lines, but if the staff above or below (or the previous or next system) is
@@ -85,6 +98,13 @@ export declare class NoteEntryCaret {
     private _calculateDisplacedHeadPosition;
     private _unsetPreviousSelection;
     render(): void;
+    /**
+     * After the caret is drawn again: if the mouse is still inside it, draw the pitch preview, and the
+     * highlight of a pitch being dragged, for where the mouse is.  The staff line is worked out again
+     * from the mouse position, because the staff may have moved.  If the mouse is not inside the caret
+     * any more, it is as if it had left.
+     */
+    private _restoreInteraction;
     private _calculateCaretBoundaryBoxCoordinates;
     private _fillOccupiedStaffLines;
     private _addOccupiedStaffLine;
@@ -139,6 +159,10 @@ export declare class NoteEntryCaret {
      */
     private _calculateYFromStaffLine;
     private _unrender;
+    /**
+     * Forget what the mouse was doing on the caret: called when the mouse leaves the caret, and when
+     * the caret moves to another note.
+     */
     resetInteraction(): void;
     private _getActiveVexNote;
     private static _hasMultipleNoteHeadsOnSameLine;

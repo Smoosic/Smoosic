@@ -119,6 +119,11 @@ Regression checks in the Demos project, and two fixes they found.
   * `SuiScoreViewOperations.setGlobalLayout(layout, previousLayout)`: the previous layout is now required (changed before 2.0.5), so that score text can be moved to match.  Take it with `score.layoutManager.getGlobalLayout()` before changing the layout.
   * `smoSerialize.indentXml(xmlDoc)` is new.
 
+## 11-28-2026
+Keep the note caret's preview and drag when the score is drawn again.
+
+* About a second after an edit the score is laid out again, and the caret is drawn again with it.  That removed the preview note under the mouse until the mouse moved, and dropped a pitch that was being dragged, so releasing the button did nothing.  The caret now keeps both when it is drawn again on the same note.  If the note has moved away from the mouse, the preview is removed, as it is when the mouse leaves the caret.
+
 ## 11-26-2026
 Redraw only what an edit changed.
 
