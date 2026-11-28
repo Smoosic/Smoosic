@@ -314,7 +314,36 @@ export class smoSerialize {
   static get tokenValues() {
     return smoSerialize.reverseMap(smoSerialize.tokenMap);
   }
+  // ## indentXml
+  // Indent an XML document in place, two spaces per level, for browsers without XSLT (Chrome and Edge
+  // have removed XSLTProcessor).  Only elements whose children are all elements get line breaks, so
+  // text content is never changed.
+  static indentXml(xmlDoc) {
+    const indent = (element, depth) => {
+      const children = Array.from(element.childNodes);
+      const elements = children.filter((node) => node.nodeType === 1);
+      const onlyElements = elements.length > 0 && children.every((node) => node.nodeType === 1 ||
+        (node.nodeType === 3 && node.nodeValue.trim() === ''));
+      if (!onlyElements) {
+        return;
+      }
+      children.filter((node) => node.nodeType === 3).forEach((node) => element.removeChild(node));
+      const doc = element.ownerDocument;
+      elements.forEach((child) => {
+        element.insertBefore(doc.createTextNode('\n' + '  '.repeat(depth + 1)), child);
+        indent(child, depth + 1);
+      });
+      element.appendChild(doc.createTextNode('\n' + '  '.repeat(depth)));
+    };
+    if (xmlDoc.documentElement) {
+      indent(xmlDoc.documentElement, 0);
+    }
+    return xmlDoc;
+  }
   static prettifyXml(xmlDoc) {
+    if (typeof XSLTProcessor === 'undefined') {
+      return smoSerialize.indentXml(xmlDoc);
+    }
     var xsltDoc = new DOMParser().parseFromString([
         // describes how we want to modify the XML - indent everything
         '<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform">',

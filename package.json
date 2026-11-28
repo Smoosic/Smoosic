@@ -71,6 +71,7 @@
     "test:paste-special": "ts-node -P tests/tsconfig.json tests/pasteSpecial.ts",
     "test:score-archive": "ts-node -P tests/tsconfig.json tests/scoreArchive.ts",
     "test:paste-into-measure": "ts-node -P tests/tsconfig.json tests/pasteIntoMeasure.ts",
+    "test:demos": "npm --prefix ../Demos run check:local",
     "server": "node ./build/index.js",
     "build": "node ./build/build.js",
     "types": "node ./build/build.js types",

@@ -106,11 +106,17 @@ export class SuiSampleMedia {
       } else {
         obj['instrument'] = sampler;
       }
-      const instrument = new Soundfont(context, obj);
-      // instrument.output.addEffect("reverb", new Reverb(context), 0.9);
-      await instrument.load;
-      instrument.output.addEffect("reverb", new Reverb(context), 0.1);
-      loadedSoundfonts[key] = instrument;
+      // A sound font that cannot be loaded (no network, a moved file) must not stop the others or the
+      // application: that instrument just has no samples.
+      try {
+        const instrument = new Soundfont(context, obj);
+        // instrument.output.addEffect("reverb", new Reverb(context), 0.9);
+        await instrument.load;
+        instrument.output.addEffect("reverb", new Reverb(context), 0.1);
+        loadedSoundfonts[key] = instrument;
+      } catch (e) {
+        console.warn(`could not load the ${key} sound font: ${e}`);
+      }
       setProgress(Math.round(((i + 1) / instrumentKeys.length) * 100));
     }
   }  

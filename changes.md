@@ -1,6 +1,16 @@
 <sub>[Github site](https://github.com/smoosic) | [change notes](https://smoosic.github.io//Smoosic/changes.html) | [application](https://smoosic.github.io//Smoosic/release/html/smoosic.html)<sub> 
 
 
+## 11-28-2026
+Regression checks in the Demos project, and two fixes they found.
+
+* The [Demos](https://github.com/Smoosic/Demos) project builds and runs against Smoosic 2.0.5 again, and its demo pages are now automated browser checks: every page must finish without errors, QUnit logic checks test the packaged library (saving and loading SMO, MusicXML and MIDI, edits and undo), and each page of eight reference scores and four scripted demos is compared with an approved picture.  The checks run offline.  `npm run test:demos` here builds the Demos against this checkout and runs them all; run it after `npm run build`, before publishing.  Two new demos show recent features: changing the time signature with Preserve music, and beam groups.
+* **Fixed:** saving MusicXML failed in current Chrome and Edge, which have removed XSLT (`XSLTProcessor is not defined`).  The file is now indented without it.
+* **Fixed:** in application mode, a sound font that could not be loaded (for example with no network) ended in an uncaught error.  Smoosic now warns and goes on without that instrument's samples.
+* **API changes.**  From this entry on, changes to public signatures that could break code using the library are listed here.
+  * `SuiScoreViewOperations.setGlobalLayout(layout, previousLayout)`: the previous layout is now required (changed before 2.0.5), so that score text can be moved to match.  Take it with `score.layoutManager.getGlobalLayout()` before changing the layout.
+  * `smoSerialize.indentXml(xmlDoc)` is new.
+
 ## 11-24-2026
 Preserve music when changing the time signature.
 
