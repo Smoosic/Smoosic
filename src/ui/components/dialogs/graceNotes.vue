@@ -28,7 +28,7 @@ lines.push(`<p class="text-muted">Use hot key alt-L to select grace notes.</p>`)
         <span class="float-end" :for="getId('add-button')">Add Grace Note</span>
       </div>
       <div class="col col-6">
-        <button :domId="getId('add-button')" @click.prevent="addGraceNoteCb" :class="buttonClass">
+        <button :id="getId('add-button')" @click.prevent="addGraceNoteCb" :class="buttonClass">
           <span class="icon icon-smo icon-grace_note  me-2 h4"></span>
           <span class="ms-2">shift-G</span>
         </button>
@@ -39,7 +39,7 @@ lines.push(`<p class="text-muted">Use hot key alt-L to select grace notes.</p>`)
         <span class="float-end" :for="getId('remove-button')">Remove Grace Note</span>
       </div>
       <div class="col col-6">
-        <button :domId="getId('remove-button')" @click.prevent="removeGraceNoteCb" :class="buttonClass">
+        <button :id="getId('remove-button')" @click.prevent="removeGraceNoteCb" :class="buttonClass">
           <span class="icon icon-smo icon-grace_remove me-2 h4"></span>
           <span class="ms-2">alt-G</span>
         </button>
@@ -50,7 +50,7 @@ lines.push(`<p class="text-muted">Use hot key alt-L to select grace notes.</p>`)
         <span class="float-end" :for="getId('slash-button')">Toggle Slash</span>
       </div>
       <div class="col col-6">
-        <button :domId="getId('slash-button')" @click.prevent="slashGraceNoteCb" :class="buttonClass">
+        <button :id="getId('slash-button')" @click.prevent="slashGraceNoteCb" :class="buttonClass">
           <div class="col align-self-start">
             <span class="icon icon-smo icon-grace_slash  me-2 h4"></span>
             <span class="ms-2"></span>
