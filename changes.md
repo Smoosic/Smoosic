@@ -1,6 +1,20 @@
 <sub>[Github site](https://github.com/smoosic) | [change notes](https://smoosic.github.io//Smoosic/changes.html) | [application](https://smoosic.github.io//Smoosic/release/html/smoosic.html)<sub> 
 
 
+## 11-29-2026 (2)
+Fixes for dialog problems found by the dialog checks (GitHub issues #45–#52).
+
+* **Score Layout** now keeps changes to note spacing, zoom and measures per system when the score is saved, and Cancel undoes them (#45).
+* The **Lyrics**, **Chord Changes** and **Annotation** editors put text in the score as you type, so they now offer one **Close** button instead of OK and a Cancel that did nothing (#46).
+* The **Pitches** dialog acts on the notes you selected.  It used to move the selection to the next note when it opened.  The letter buttons still move on after setting a pitch, as typing the letter does (#47).
+* **Library** shows a message when the music library cannot be loaded (for example offline), instead of doing nothing (#48).
+* Text brackets (crescendo, ritard, 8va and so on) are kept in one place in the staff, so Cancel in the text bracket dialog no longer moves them, and replacing a bracket no longer leaves the old one behind.  Scores saved before this load as before (#50).
+* Also from outside contributors: the Durations and Grace Notes dialog buttons have proper ids (#51), and Chord Changes opens on the note's existing chord (#52).
+* **API changes.**
+  * `SmoSystemStaff`: text brackets are always in `textBrackets`, never in `modifiers`; `addStaffModifier` puts them there.  `removeTextBracket` now removes the bracket (it used to add a copy), and `addTextBracket` replaces a bracket with the same endpoints and keeps its id.  `getModifiersAt` includes text brackets.
+  * `SmoLibrary.load()` now throws when the library cannot be fetched (it used to never finish).
+  * New: `SuiXhrLoader.loadTextAsync()`, `SmoStaffTextBracket.isTextBracket()`, and an optional `headline` argument to `showLoadError`.
+
 ## 11-29-2026
 Browser checks for every major dialog, and three dialog fixes they found.
 

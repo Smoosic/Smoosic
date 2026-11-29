@@ -2104,15 +2104,20 @@ export class SuiScoreViewOperations extends SuiScoreView {
    * @returns
    */
   async setGlobalLayout(layout: SmoGlobalLayout, previousLayout: SmoGlobalLayout): Promise<void> {
+    if (SmoLayoutManager.areLayoutsEqual(previousLayout, layout)) {
+      return;
+    }
+    // Every attribute (note spacing, zoom, measures per system...) goes to both scores; text is
+    // moved only when the scale or the page size changes.
     const scaleChanged = previousLayout.svgScale !== layout.svgScale;
     const widthChanged = previousLayout.pageWidth !== layout.pageWidth;
     const heightChanged = previousLayout.pageHeight !== layout.pageHeight;
-    if (!scaleChanged && !widthChanged && !heightChanged) {
-      return;
-    }
+    const moveText = scaleChanged || widthChanged || heightChanged;
     this._undoScore('Set Global Layout');
     const repositionGroups = (textGroups: SmoTextGroup[]) => {
-      SuiScoreViewOperations.repositionTextGroups(textGroups, previousLayout, layout);
+      if (moveText) {
+        SuiScoreViewOperations.repositionTextGroups(textGroups, previousLayout, layout);
+      }
     };
     if (this.isPartExposed()) {
       // A part has its own layoutManager/textGroups (see SuiScoreView._mapPartFormatting,

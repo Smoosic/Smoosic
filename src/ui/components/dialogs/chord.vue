@@ -286,7 +286,7 @@ const handleCancel = async () => {
 </script>
 
 <template>
-  <dialogContainer :domId="domId" :label="label" :commitCb="handleCommit" :cancelCb="handleCancel" classes="text-left">
+  <dialogContainer :domId="domId" :label="label" :commitCb="handleCommit" :cancelCb="handleCancel" :closeOnly="true" classes="text-left">
     <template v-if="mode === 'editing'">
       <div class="row mb-2 ms-2">
         <div class="col">

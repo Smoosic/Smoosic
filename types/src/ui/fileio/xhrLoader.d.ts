@@ -22,4 +22,12 @@ export declare class SuiXhrLoader {
      * @throws Error with a message that can be shown to the user
      */
     loadScoreAsync(): Promise<string>;
+    /**
+     * Load a text file, such as a JSON library index.
+     * @returns promise resolved with the text of the file
+     * @throws Error with a message that can be shown to the user, when the file cannot be fetched
+     */
+    loadTextAsync(): Promise<string>;
+    /** fetch the file, failing on a network error or an error status */
+    _fetchBuffer(): Promise<ArrayBuffer>;
 }

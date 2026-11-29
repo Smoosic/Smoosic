@@ -208,8 +208,10 @@ export class SmoSystemStaff implements SmoObjectParams {
   constructor(params: SmoSystemStaffParams) {
     this.staffId = params.staffId;
     this.measures = params.measures;
-    this.modifiers = params.modifiers;
-    this.textBrackets = params.textBrackets ?? [];
+    this.modifiers = [];
+    this.textBrackets = [];
+    // text brackets are kept in textBrackets only, even when they are given with the other modifiers
+    this._setRenderableModifiers(params.modifiers.concat(params.textBrackets ?? []));
     this.renumberingMap = params.renumberingMap;
     this.tabStaves = params.tabStaves;
     if (!params.measureInstrumentMap) {
@@ -687,33 +689,34 @@ export class SmoSystemStaff implements SmoObjectParams {
     });
     return rv;
   }
+  /**
+   * Replace all the staff modifiers: text brackets go in `textBrackets`, everything else in `modifiers`.
+   * @param mods the slurs, ties, hairpins, text brackets and so on
+   */
+  _setRenderableModifiers(mods: StaffModifierBase[]) {
+    this.modifiers = mods.filter((mod) => !SmoStaffTextBracket.isTextBracket(mod));
+    this.textBrackets = mods.filter((mod) => SmoStaffTextBracket.isTextBracket(mod)) as SmoStaffTextBracket[];
+  }
   // ### addStaffModifier
   // add a staff modifier, or replace a modifier of same type
-  // with same endpoints.
+  // with same endpoints.  Text brackets go in textBrackets.
   addStaffModifier(modifier: StaffModifierBase) {
     this.removeStaffModifier(modifier);
-    this.modifiers.push(modifier);
+    if (SmoStaffTextBracket.isTextBracket(modifier)) {
+      this.textBrackets.push(modifier);
+    } else {
+      this.modifiers.push(modifier);
+    }
     modifier.associatedStaff = this.staffId;
   }
 
   // ### removeStaffModifier
   // Remove a modifier of given type and location
   removeStaffModifier(modifier: StaffModifierBase) {
-    const mods: StaffModifierBase[] = [];
-    const tbs: SmoStaffTextBracket[] = [];
-    this.renderableModifiers.forEach((mod: StaffModifierBase) => {
-      if (mod.attrs.type !== modifier.attrs.type ||
+    this._setRenderableModifiers(this.renderableModifiers.filter((mod: StaffModifierBase) =>
+      mod.attrs.type !== modifier.attrs.type ||
         SmoSelector.neq(mod.startSelector, modifier.startSelector) ||
-        SmoSelector.neq(mod.endSelector, modifier.endSelector)) {
-          if (mod.ctor === 'SmoStaffTextBracket') {
-            tbs.push(mod as SmoStaffTextBracket);
-          } else {
-            mods.push(mod);
-          }
-      }
-    });
-    this.textBrackets = tbs;
-    this.modifiers = mods;
+        SmoSelector.neq(mod.endSelector, modifier.endSelector)));
   }
   /**
    * Remove the staff modifiers (slurs, ties, hairpins, brackets and so on) that start or end in a measure.
@@ -753,7 +756,7 @@ export class SmoSystemStaff implements SmoObjectParams {
   // get any modifiers at the selected location
   getModifiersAt(selector: SmoSelector): StaffModifierBase[] {
     const rv: StaffModifierBase[] = [];
-    this.modifiers.forEach((mod) => {
+    this.renderableModifiers.forEach((mod) => {
       if (SmoSelector.sameNote(mod.startSelector, selector)) {
         rv.push(mod);
       }
@@ -784,20 +787,18 @@ export class SmoSystemStaff implements SmoObjectParams {
       measure.setChordAdjustWidth(adjustNoteWidth);
     });
   }
+  /**
+   * Add a copy of a text bracket, replacing a text bracket with the same endpoints.  The copy keeps
+   * the bracket's id, so that it can be found again (to edit, undo or remove it).
+   */
   addTextBracket(bracketParams: SmoStaffTextBracket) {
     const nb = new SmoStaffTextBracket(bracketParams);
-    const brackets = this.textBrackets.filter((tb) => SmoSelector.lteq(tb.startSelector, nb.startSelector)
-      || SmoSelector.gteq(tb.endSelector, nb.startSelector) || tb.position !== nb.position);
-   
-    brackets.push(new SmoStaffTextBracket(bracketParams));
-    this.textBrackets = brackets;
+    nb.attrs.id = bracketParams.attrs.id;
+    this.addStaffModifier(nb);
   }
-  removeTextBracket(bracketParams: SmoStaffTextBracket) {    
-    const nb = new SmoStaffTextBracket(bracketParams);
-    const brackets = this.textBrackets.filter((tb) => SmoSelector.lteq(tb.startSelector, nb.startSelector)
-      || SmoSelector.gteq(tb.endSelector, nb.startSelector) || tb.position !== nb.position);
-    brackets.push(new SmoStaffTextBracket(bracketParams));
-    this.textBrackets = brackets;
+  /** Remove the text bracket with these endpoints */
+  removeTextBracket(bracketParams: SmoStaffTextBracket) {
+    this.removeStaffModifier(bracketParams);
   }
   getTextBracketsStartingAt(selector: SmoSelector) {
     return this.textBrackets.filter((tb) => SmoSelector.eq(tb.startSelector, selector));
@@ -940,21 +941,20 @@ export class SmoSystemStaff implements SmoObjectParams {
   syncStaffModifiers(measureIndex: number, ostaff: SmoSystemStaff) {
     const mods: StaffModifierBase[] = [];
     // remove any modifiers in the stored score that aren't in the view score
-    this.modifiers.forEach((modifier) => {
+    this.renderableModifiers.forEach((modifier) => {
       if (modifier.startSelector.measure !== measureIndex) {
         mods.push(modifier);
       } else {
-        const omod = ostaff.modifiers.find((mm) => mm.attrs.id === modifier.attrs.id);
+        const omod = ostaff.renderableModifiers.find((mm) => mm.attrs.id === modifier.attrs.id);
         if (omod) {
           mods.push(omod);
         }
       }
     });
-    this.modifiers = mods;
-    const measureSelectors = ostaff.modifiers.filter((mm) => mm.startSelector.measure === measureIndex);
+    const measureSelectors = ostaff.renderableModifiers.filter((mm) => mm.startSelector.measure === measureIndex);
     // Add any new modifiers from a copy operation
     measureSelectors.forEach((modifier) => {
-      const dup = this.modifiers.find((mm) => 
+      const dup = mods.find((mm) =>
         mm.startSelector.measure === modifier.startSelector.measure &&
         mm.endSelector.measure === modifier.endSelector.measure &&
         mm.ctor === modifier.ctor);
@@ -964,9 +964,10 @@ export class SmoSystemStaff implements SmoObjectParams {
         des.attrs = JSON.parse(JSON.stringify(ser.attrs));
         des.startSelector.staff = this.staffId;
         des.endSelector.staff = this.staffId;
-        this.modifiers.push(des);
+        mods.push(des);
       }
     });
+    this._setRenderableModifiers(mods);
 
   }
   // ### deleteMeasure

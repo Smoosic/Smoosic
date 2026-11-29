@@ -35,6 +35,10 @@ export declare class SmoLibrary {
     static get libraryTypes(): string[];
     static get defaults(): Partial<LibraryParams>;
     static get parameterArray(): string[];
+    /**
+     * Fetch this library's contents from its url, once.
+     * @throws Error when the library cannot be fetched or read
+     */
     load(): Promise<void>;
     _inheritMetadata(parent: any): void;
 }

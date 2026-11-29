@@ -647,6 +647,9 @@ export class SmoStaffTextBracket extends StaffModifierBase {
   static OCTAVEDOWN = '8vb';
   static OCTAVEUP2 = '15va';
   static OCTAVE2DOWN = '15vb';
+  static isTextBracket(modifier: SmoModifierBase): modifier is SmoStaffTextBracket {
+    return modifier.ctor === 'SmoStaffTextBracket';
+  }
   static get defaults(): SmoStaffTextBracketParams {
     return JSON.parse(JSON.stringify({
       line: 1,

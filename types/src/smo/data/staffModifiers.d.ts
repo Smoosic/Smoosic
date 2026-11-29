@@ -373,6 +373,7 @@ export declare class SmoStaffTextBracket extends StaffModifierBase {
     static OCTAVEDOWN: string;
     static OCTAVEUP2: string;
     static OCTAVE2DOWN: string;
+    static isTextBracket(modifier: SmoModifierBase): modifier is SmoStaffTextBracket;
     static get defaults(): SmoStaffTextBracketParams;
     static get positions(): {
         TOP: number;
