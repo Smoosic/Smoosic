@@ -65,19 +65,7 @@ export const SuiNoteHeadDialog = (parameters: SuiDialogParams) => {
       await parameters.view.makeRest();
     }
   }
-  const shapeCb = async (button: DialogButtonDefinition) => {
-    transitionButtonState(button);
-    const note = parameters.view.tracker.selections[0].note;
-    if (note) {
-      if (button.id === 'slash') {
-        await parameters.view.toggleSlash();
-      } else if (button.id === 'delete') {
-        await parameters.view.deleteNote();
-      } else {
-        await parameters.view.makeRest();
-      }
-    }
-  }
+  // the head shape buttons (X, triangles, diamond, square) and the heads buttons all set the note head
   const headsCb = async (button: DialogButtonDefinition) => {
     transitionButtonState(button);
     const code = button.id === 'Default' ? '' : button.id;
@@ -157,7 +145,7 @@ export const SuiNoteHeadDialog = (parameters: SuiDialogParams) => {
   const shapes: DialogButtonDefinition[] = [
     {
       classes: '',
-      callback: shapeCb,
+      callback: headsCb,
       icon: 'icon-bravura icon-noteheadXBlack',
       label: 'X',
       id: 'CX',
@@ -166,7 +154,7 @@ export const SuiNoteHeadDialog = (parameters: SuiDialogParams) => {
     },
     {
       classes: '',
-      callback: shapeCb,
+      callback: headsCb,
       icon: 'icon-bravura icon-noteheadTriangleUpBlack',
       label: 'Triangle Up',
       id: 'TU',
@@ -174,7 +162,7 @@ export const SuiNoteHeadDialog = (parameters: SuiDialogParams) => {
       state: testSelectionState(matchesNoteHeadFcn('TU'))
     }, {
       classes: '',
-      callback: shapeCb,
+      callback: headsCb,
       icon: 'icon-bravura icon-noteheadTriangleDownBlack',
       label: 'Triangle Down',
       id: 'TD',
@@ -183,7 +171,7 @@ export const SuiNoteHeadDialog = (parameters: SuiDialogParams) => {
     }, {
       classes: '',
       icon: 'icon-bravura icon-noteheadDiamondBlack',
-      callback: shapeCb,
+      callback: headsCb,
       label: 'Diamond',
       id: 'D',
       group: 'shapes',
@@ -193,7 +181,7 @@ export const SuiNoteHeadDialog = (parameters: SuiDialogParams) => {
       icon: 'icon-bravura icon-noteheadSquareBlack',
       id: 'SQ',
       label: 'Square',
-      callback: shapeCb,
+      callback: headsCb,
       group: 'shapes',
       state: testSelectionState(matchesNoteHeadFcn('SQ'))
     }

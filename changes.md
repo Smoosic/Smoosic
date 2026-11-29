@@ -1,6 +1,16 @@
 <sub>[Github site](https://github.com/smoosic) | [change notes](https://smoosic.github.io//Smoosic/changes.html) | [application](https://smoosic.github.io//Smoosic/release/html/smoosic.html)<sub> 
 
 
+## 11-29-2026
+Browser checks for every major dialog, and three dialog fixes they found.
+
+* The [Demos](https://github.com/Smoosic/Demos) checks now open 44 of Smoosic's dialogs in the full editor, the way a user does (menus, ribbon, keys, or selecting a marking), and check that each one shows its controls, changes the score, and that Cancel, OK and Remove do what they should, with no errors.  They run with the other Demos checks: `npm run test:demos` here runs them against this checkout, so a dialog broken by an unrelated change shows up before it is published.
+* **Fixed:** in the Note Heads and Stems dialog, the head shape buttons (X, triangles, diamond, square) turned the note into a rest instead of changing its head.
+* **Fixed:** Cancel in the Score Information dialog did not undo the changes.
+* **Fixed:** the Ornaments dialog showed its title in quote marks.
+* Other problems the checks found are listed in `specs/045-dialog-regression-tests/issues.md` for later; among them, Score Layout changes to note spacing, zoom and measures per system are not saved and Cancel does not undo them, and Cancel does not undo text typed in the lyric, chord and annotation editors.
+* No API changes.
+
 ## 11-28-2026 (2)
 Removed the old versions of dialogs that have been replaced.
 

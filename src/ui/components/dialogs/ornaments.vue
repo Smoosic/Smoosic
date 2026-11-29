@@ -19,7 +19,7 @@ const getId = (str: string) => {
 
 </script>
 <template>
-  <dialogContainer :domId="domId" :commitCb="commitCb" :cancelCb="cancelCb" label="'Ornaments'">
+  <dialogContainer :domId="domId" :commitCb="commitCb" :cancelCb="cancelCb" label="Ornaments">
     <div class="row nw-40">
       <buttonGroup :label="'Basic'" :buttonDefs="basic" :domId="getId('shape-buttons')"
         :commonClasses="'btn btn-sm btn-outline-dark me-2'" />

@@ -20,13 +20,13 @@ export const SuiScoreIdentificationDialogVue = (parameters: SuiDialogParams) => 
     label: 'Score Information',
     getScoreInfo
   };
-  let changed = false;
   const commitCb = async() => {
-    changed = true;
     await parameters.view.updateScoreInfo(scoreInfo);
   }
+  // The fields edit the score's own scoreInfo (through `reactive`), so Cancel must put back the
+  // copy taken when the dialog opened whenever anything differs from it.
   const cancelCb = async() => {
-    if (changed) {
+    if (JSON.stringify(scoreInfo) !== JSON.stringify(backup)) {
       await parameters.view.updateScoreInfo(backup);
     }
   }
