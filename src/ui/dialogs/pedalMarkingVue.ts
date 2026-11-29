@@ -1,8 +1,8 @@
 // [Smoosic](https://github.com/AaronDavidNewman/Smoosic)
 // Copyright (c) Aaron David Newman 2026.
 import { SuiDialogParams, InstallDialog } from './dialog';
-import { SuiPedalMarkingAdapter } from './pedalMarking';
 import { getModifierDialogPosition } from './adapter';
+import { SmoPedalMarking } from '../../smo/data/staffModifiers';
 import { SmoSelection } from '../../smo/xform/selections';
 import { UndoBuffer } from '../../smo/xform/undo';
 import { addOrReplacePedalMarking } from '../menus/staffModifier';
@@ -10,53 +10,55 @@ import pedalMarkingComp from '../components/dialogs/pedalMarking.vue';
 import { replaceVueRoot, modalContainerId } from '../common';
 
 /**
- * Vue-based replacement for SuiPedalMarkingDialog (src/ui/dialogs/pedalMarking.ts),
- * following the SuiTimeSignatureDialogVue creation-function pattern.
- * SuiPedalMarkingAdapter is reused unchanged; only the presentation layer is new.
+ * Organ pedal marking properties dialog.  Each edit is applied to the score as it is made;
+ * Cancel puts back the marking as it was when the dialog opened.
+ * @category SuiDialog
  */
 export const SuiPedalMarkingDialogVue = (parameters: SuiDialogParams) => {
   const rootId = replaceVueRoot(modalContainerId);
   const view = parameters.view;
-  const adapter = new SuiPedalMarkingAdapter(view, parameters.modifier);
+  const pedalMarking = parameters.modifier as SmoPedalMarking;
+  const backup = new SmoPedalMarking(pedalMarking.serialize());
+  backup.attrs.id = pedalMarking.attrs.id;
+  backup.associatedStaff = pedalMarking.associatedStaff;
+  view.groupUndo(true);
 
-  // Mirrors SuiPedalMarkingDialog.changed(): every field write must redraw the
-  // marking's full measure range, not just the modifier itself.
+  // Every field write redraws the marking's full measure range, not just the modifier itself.
   const redrawPedalMarking = async () => {
-    const redraw = SmoSelection.getMeasuresBetween(view.score, adapter.pedalMarking.startSelector,
-      adapter.pedalMarking.endSelector
+    const redraw = SmoSelection.getMeasuresBetween(view.score, pedalMarking.startSelector,
+      pedalMarking.endSelector
     );
-    view.undoStaffModifier('pedal marking', adapter.backup, UndoBuffer.bufferSubtypes.UPDATE);
-    await addOrReplacePedalMarking(view, adapter.pedalMarking);
+    view.undoStaffModifier('pedal marking', backup, UndoBuffer.bufferSubtypes.UPDATE);
+    await addOrReplacePedalMarking(view, pedalMarking);
     view._renderChangedMeasures(redraw);
     await view.updatePromise();
   };
   const updateBooleanCb = async (param: 'bracket' | 'startMark' | 'releaseMark', value: boolean) => {
-    adapter[param] = value;
+    pedalMarking[param] = value;
     await redrawPedalMarking();
   };
   const updateTextCb = async (param: 'depressText' | 'releaseText', value: string) => {
-    adapter[param] = value;
+    pedalMarking[param] = value.trim();
     await redrawPedalMarking();
   };
   const commitCb = async () => {
-    await adapter.commit();
   };
   const cancelCb = async () => {
-    await adapter.cancel();
+    await addOrReplacePedalMarking(view, backup);
   };
   const removeCb = async () => {
-    await adapter.remove();
+    await view.removeStaffModifier(pedalMarking);
   };
 
   const appParams = {
     domId: rootId,
     label: 'Pedal Marking Properties',
     initialPosition: getModifierDialogPosition(view, parameters.modifier),
-    bracket: adapter.bracket,
-    startMark: adapter.startMark,
-    releaseMark: adapter.releaseMark,
-    depressText: adapter.depressText,
-    releaseText: adapter.releaseText,
+    bracket: pedalMarking.bracket,
+    startMark: pedalMarking.startMark,
+    releaseMark: pedalMarking.releaseMark,
+    depressText: pedalMarking.depressText,
+    releaseText: pedalMarking.releaseText,
     updateBooleanCb,
     updateTextCb
   };

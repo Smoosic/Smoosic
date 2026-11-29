@@ -46,7 +46,6 @@ import { SuiPageLayoutDialogVue } from '../ui/dialogs/pageLayout';
 import { SuiScoreFontDialogVue } from '../ui/dialogs/fonts';
 import { SuiGlobalLayoutDialogVue } from '../ui/dialogs/globalLayout';
 import { SuiScoreViewDialogVue } from '../ui/dialogs/scoreView';
-import { SuiTieAttributesDialog } from '../ui/dialogs/tie';
 import { SuiStaffGroupDialogVue } from '../ui/dialogs/staffGroup';
 import { SuiOrnamentDialogVue } from '../ui/dialogs/ornament';
 import { SuiArticulationDialogVue } from '../ui/dialogs/articulation';
@@ -70,7 +69,6 @@ import { SuiTreeComponent } from '../ui/dialogs/components/tree';
 import { SuiPitchArrayComponent, SuiPitchArrayComponentTab, 
    SuiPitchComponent, SuiPitchComposite } from '../ui/dialogs/components/pitch';
 import { CheckboxDropdownComponent } from '../ui/dialogs/components/checkdrop';
-import { TieMappingComponent } from '../ui/dialogs/components/tie';
 import { StaffAddRemoveComponent,
     StaffCheckComponent} from '../ui/dialogs/components/staffComponents';
 import { SuiKeySignatureAdapter } from '../ui/dialogs/keySignature';
@@ -238,7 +236,6 @@ export * from '../ui/dialogs/components/rocker';
 export * from '../ui/dialogs/components/staffComponents';
 export * from '../ui/dialogs/components/textCheck';
 export * from '../ui/dialogs/components/textInput';
-export * from '../ui/dialogs/components/tie';
 export * from '../ui/dialogs/components/toggle';
 export * from '../ui/dialogs/components/tree';
 export * from '../ui/dialogs/dialog';
@@ -249,7 +246,7 @@ export * from '../ui/dialogs/fileDialogs';
 export * from '../ui/dialogs/fonts';
 export * from '../ui/dialogs/globalLayout';
 export * from '../ui/dialogs/gracenote';
-export * from '../ui/dialogs/hairpin';
+export * from '../ui/dialogs/hairpinVue';
 export * from '../ui/dialogs/instrument';
 export * from '../ui/dialogs/keySignature';
 export * from '../ui/dialogs/measureFormat';
@@ -258,21 +255,21 @@ export * from '../ui/dialogs/noteHead';
 export * from '../ui/dialogs/ornament';
 export * from '../ui/dialogs/pageLayout';
 export * from '../ui/dialogs/partInfo';
-export * from '../ui/dialogs/pedalMarking';
+export * from '../ui/dialogs/pedalMarkingVue';
 export * from '../ui/dialogs/pitch';
 export * from '../ui/dialogs/preferences';
 export * from '../ui/dialogs/recovery';
 export * from '../ui/dialogs/scoreId';
 export * from '../ui/dialogs/scoreView';
-export * from '../ui/dialogs/slur';
+export * from '../ui/dialogs/slurVue';
 export * from '../ui/dialogs/staffGroup';
 export * from '../ui/dialogs/tabStave';
 export * from '../ui/dialogs/tempo';
-export * from '../ui/dialogs/textBracket';
-export * from '../ui/dialogs/tie';
+export * from '../ui/dialogs/textBracketVue';
+export * from '../ui/dialogs/tieVue';
 export * from '../ui/dialogs/timeSignature';
 export * from '../ui/dialogs/transposeScore';
-export * from '../ui/dialogs/volta';
+export * from '../ui/dialogs/voltaVue';
 export * from '../ui/eventSource';
 export * from '../ui/exceptions';
 export * from '../ui/fileio/fileInput';
@@ -330,7 +327,7 @@ export const Smo = {
   SuiTransposeScoreDialogVue,
   SuiScoreFontDialogVue, SuiPageLayoutDialogVue, SuiMeasureFormatDialogVue, SuiInsertMeasuresVue, SuiPasteSpecialDialog, SuiDeleteSpecialDialog,
   SuiTimeSignatureDialogVue, 
-  SuiTieAttributesDialog, SuiStaffGroupDialogVue,
+  SuiStaffGroupDialogVue,
   SuiScorePreferencesDialogVue,
   SuiPartInfoDialogVue, SuiOrnamentDialogVue, 
   SuiArticulationDialogVue, 
@@ -348,7 +345,7 @@ export const Smo = {
   SuiToggleComposite, SuiButtonComposite, SuiRockerComposite, SuiTextInputComposite,
   SuiFontComponent,  
   SuiTextInputComponent, SuiReadOnlyTextComponent,
-  CheckboxDropdownComponent, TieMappingComponent, StaffAddRemoveComponent,
+  CheckboxDropdownComponent, StaffAddRemoveComponent,
   StaffCheckComponent, TextCheckComponent, SuiClefChangeDialog,
   SuiPitchArrayComponent, SuiPitchArrayComponentTab, SuiPitchComponent,
 

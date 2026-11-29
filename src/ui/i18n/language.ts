@@ -144,7 +144,6 @@ export class SmoTranslator {
       'SuiScoreViewDialog',
       'SuiStaffGroupDialog',
       'SuiTextBlockDialog',
-      'SuiTieAttributesDialog',
       'SuiTimeSignatureDialog'
     ];
   }

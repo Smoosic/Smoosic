@@ -1,7 +1,8 @@
 import { SuiDialogParams } from './dialog';
+export type SlurNumber = 'spacing' | 'thickness' | 'xOffset' | 'yOffset' | 'position' | 'position_end' | 'cp1x' | 'cp1y' | 'cp2x' | 'cp2y' | 'orientation';
 /**
- * Vue-based replacement for SuiSlurAttributesDialog (src/ui/dialogs/slur.ts),
- * following the SuiTimeSignatureDialogVue creation-function pattern.
- * SuiSlurAdapter is reused unchanged; only the presentation layer is new.
+ * Slur properties dialog.  Each edit is applied to the score as it is made; Cancel puts back
+ * the slur as it was when the dialog opened.
+ * @category SuiDialog
  */
 export declare const SuiSlurAttributesDialogVue: (parameters: SuiDialogParams) => void;

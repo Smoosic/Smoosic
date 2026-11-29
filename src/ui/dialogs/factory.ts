@@ -1,10 +1,9 @@
 
 import { SmoModifier } from '../../smo/data/score';
-import { SuiDialogBase, SuiDialogParams, createAndDisplayDialog, DialogTranslations, 
-  suiDialogTranslate } from './dialog';
+import { SuiDialogBase, SuiDialogParams } from './dialog';
 import { SuiLyricDialogVue } from './lyricVue';
 import { SuiChordChangeDialogVue } from './chordChangeVue';
-import { SuiTieAttributesDialog } from './tie';
+import { SuiTieAttributesDialogVue } from './tieVue';
 import { SuiDialogNotifier, SmoDynamicComponentCtor, SuiBaseComponentParams } from './components/baseComponent';
 import { SuiButtonComponent, SuiButtonComposite, SuiButtonCompositeParams, SuiButtonComponentParams } from './components/button';
 import { CheckboxDropdownComponent, CheckboxDropdownComponentParams } from './components/checkdrop';
@@ -17,7 +16,6 @@ import { StaffAddRemoveComponentParams, StaffAddRemoveComponent,  StaffCheckComp
 import { TextCheckComponentParams, TextCheckComponent } from './components/textCheck';
 import { SuiTextInputComponentParams, SuiTextInputComponent, 
   SuiTextInputCompositeParams, SuiTextInputComposite, SuiReadOnlyTextComponent } from './components/textInput';
-import { TieMappingComponentParams, TieMappingComponent } from './components/tie';
 import { SuiToggleComponentParams, SuiToggleComponent, SuiToggleCompositeParams, SuiToggleComposite } from './components/toggle';
 import { SuiTreeComponent, SuiTreeComponentParams } from './components/tree';
 import { SmoLyric } from '../../smo/data/noteModifiers';
@@ -59,7 +57,8 @@ export function isModifierWithDialog(modifier: SmoModifier) {
       SuiPedalMarkingDialogVue(parameters);
       return null;
     } else if (ctor === 'SmoTie') {
-      return createAndDisplayDialog(SuiTieAttributesDialog, parameters);
+      SuiTieAttributesDialogVue(parameters);
+      return null;
     } else if (ctor === 'SmoSlur') {
       SuiSlurAttributesDialogVue(parameters);
       return null;
@@ -137,8 +136,11 @@ export function isModifierWithDialog(modifier: SmoModifier) {
   }
 }
 
+/**
+ * Registered the translation text of the dialogs built on SuiDialogBase.  None of the
+ * built-in dialogs use it any more, so there is nothing to register.
+ */
 export const initDialogTranslationElements = () => {
-  DialogTranslations.push(suiDialogTranslate(SuiTieAttributesDialog.dialogElements, 'SuiTieAttributesDialog'));
 }
 export const initDialogConstructors = () => {
   SmoDynamicComponentCtor['SuiButtonComponent'] = 
@@ -178,8 +180,6 @@ export const initDialogConstructors = () => {
   (dialog: SuiDialogNotifier, params: SuiTextInputCompositeParams) => new SuiTextInputComposite(dialog, params);
   SmoDynamicComponentCtor['SuiReadOnlyTextComponent'] = 
   (dialog: SuiDialogNotifier, params: SuiTextInputComponentParams) => new SuiReadOnlyTextComponent(dialog, params);
-  SmoDynamicComponentCtor['TieMappingComponent'] = 
-  (dialog: SuiDialogNotifier, params: TieMappingComponentParams) => new TieMappingComponent(dialog, params);
   SmoDynamicComponentCtor['SuiToggleComponent'] = 
   (dialog: SuiDialogNotifier, params: SuiToggleComponentParams) => new SuiToggleComponent(dialog, params);
   SmoDynamicComponentCtor['SuiToggleComposite'] = 

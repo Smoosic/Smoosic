@@ -1,45 +1,57 @@
 // [Smoosic](https://github.com/AaronDavidNewman/Smoosic)
 // Copyright (c) Aaron David Newman 2026.
 import { SuiDialogParams, InstallDialog } from './dialog';
-import { SuiTextBracketAdapter } from './textBracket';
-import { SmoTextBracketNumberType, SmoTextBracketStringType } from '../../smo/data/staffModifiers';
 import { getModifierDialogPosition } from './adapter';
+import { SmoStaffTextBracket, SmoTextBracketNumberType, SmoTextBracketStringType } from '../../smo/data/staffModifiers';
 import textBracketComp from '../components/dialogs/textBracket.vue';
 import { replaceVueRoot, modalContainerId } from '../common';
 
 /**
- * Vue-based replacement for SuiTextBracketDialog (src/ui/dialogs/textBracket.ts),
- * following the SuiTimeSignatureDialogVue creation-function pattern.
- * SuiTextBracketAdapter is reused unchanged; only the presentation layer is new.
+ * Text bracket properties dialog.  Each edit is applied to the score as it is made; Cancel puts
+ * back the bracket as it was when the dialog opened.
+ * @category SuiDialog
  */
 export const SuiTextBracketDialogVue = (parameters: SuiDialogParams) => {
   const rootId = replaceVueRoot(modalContainerId);
-  const adapter = new SuiTextBracketAdapter(parameters.view, parameters.modifier);
+  const view = parameters.view;
+  const bracket = parameters.modifier as SmoStaffTextBracket;
+  const backup = new SmoStaffTextBracket(bracket);
+  backup.attrs.id = bracket.attrs.id;
+  backup.associatedStaff = bracket.associatedStaff;
+  let changed = false;
 
-  const updateNumberCb = (param: SmoTextBracketNumberType, value: number) => {
-    adapter[param] = value;
+  const updateNumberCb = async (param: SmoTextBracketNumberType, value: number) => {
+    const current = new SmoStaffTextBracket(bracket);
+    bracket[param] = parseInt(value.toString(), 10);
+    changed = true;
+    await view.addOrUpdateStaffModifier(current, bracket);
   };
-  const updateTextCb = (param: SmoTextBracketStringType, value: string) => {
-    adapter[param] = value;
+  const updateTextCb = async (param: SmoTextBracketStringType, value: string) => {
+    const current = new SmoStaffTextBracket(bracket);
+    bracket[param] = value;
+    changed = true;
+    await view.addOrUpdateStaffModifier(current, bracket);
   };
   const commitCb = async () => {
-    await adapter.commit();
   };
   const cancelCb = async () => {
-    await adapter.cancel();
+    if (changed) {
+      await view.removeTextBracket(bracket);
+      await view.addOrReplaceTextBracket(backup);
+    }
   };
   const removeCb = async () => {
-    await adapter.remove();
+    await view.removeStaffModifier(bracket);
   };
 
   const appParams = {
     domId: rootId,
     label: 'Text Bracket Properties',
-    initialPosition: getModifierDialogPosition(parameters.view, parameters.modifier),
-    line: adapter.line,
-    position: adapter.position,
-    text: adapter.text,
-    superscript: adapter.superscript,
+    initialPosition: getModifierDialogPosition(view, parameters.modifier),
+    line: bracket.line,
+    position: bracket.position,
+    text: bracket.text,
+    superscript: bracket.superscript,
     updateNumberCb,
     updateTextCb
   };

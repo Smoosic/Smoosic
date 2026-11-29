@@ -5,7 +5,9 @@
 Removed the old versions of dialogs that have been replaced.
 
 * Most dialogs were rewritten some time ago, but the old versions they replaced were still in the source and still exported, though nothing opened them.  They are now gone.  The app works exactly as before.
-* The tie dialog still uses the older dialog framework, and so can your own dialogs: `SuiDialogBase`, `SuiDialogAdapterBase`, `SuiComponentAdapter`, `createAndDisplayDialog`, `DialogDefinition` and the `Sui…Component` controls are unchanged (the Demos project's custom dialog example still works as it was).
+* The **Tie** dialog is rewritten in the current style.  It has the same settings: for each pitch, which pitch of the next chord it is tied to (or no line), the two control points, the two X offsets, the Y offset and the tie spacing.  Changing the lines and then clicking Cancel now puts them back too.
+* The slur, hairpin, pedal marking, volta, text bracket and rehearsal mark dialogs no longer go through a separate adapter object; each dialog keeps its own state.  They work as before.
+* No built-in dialog uses the older dialog framework any more, but your own dialogs still can: `SuiDialogBase`, `SuiDialogAdapterBase`, `SuiComponentAdapter`, `createAndDisplayDialog`, `DialogDefinition` and the `Sui…Component` controls are unchanged (the Demos project's custom dialog example still works as it was).
 * **API changes.**  These exports are removed:
   * `SuiInsertMeasures`: use `SuiInsertMeasuresVue`.
   * `SuiTempoDialog`: use `SuiTempoDialogVue`.
@@ -20,7 +22,10 @@ Removed the old versions of dialogs that have been replaced.
   * `SuiTabStaveDialog` and `SuiTabStaveAdapter`: use `SuiTabStaveDialogVue`.
   * `SuiTabNoteDialog` and `SuiTabNoteAdapter` (the module `ui/dialogs/tabNote`): nothing replaces them; they were not used.
   * `SuiAudioSettingsDialog` and `SuiAudioSettingsAdapter` (the module `ui/dialogs/audioSettings`): nothing replaces them; they were not used.
-  * The adapters that the current dialogs use (`SuiTempoAdapter`, `SuiKeySignatureAdapter`, `SuiSlurAdapter` and the others) are kept.
+  * `SuiTieAttributesDialog`, `SuiTieAdapter` and the `TieMappingComponent` control: use `SuiTieAttributesDialogVue`.
+  * `SuiSlurAdapter`, `SuiHairpinAdapter`, `SuiPedalMarkingAdapter`, `SuiVoltaAdapter`, `SuiTextBracketAdapter` and `SuiRehearsalMarkAdapter`: open the dialog with its `Sui…DialogVue` function instead.  The modules `ui/dialogs/slur`, `hairpin`, `pedalMarking`, `volta`, `textBracket`, `rehearsalMark` and `tie` are gone.  The types `SlurNumber`, `SmoHairpinNumberParams`, `SmoVoltaNumberParam` and `TieNumber` are now exported from the `…Vue` modules.
+  * `initDialogTranslationElements()` is kept but now does nothing.
+  * The adapters that the tempo, key signature, custom tuplet and beam group dialogs use are kept.
 
 ## 11-28-2026
 Regression checks in the Demos project, and two fixes they found.

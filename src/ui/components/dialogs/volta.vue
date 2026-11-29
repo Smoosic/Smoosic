@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import numberInputApp from './numberInput.vue';
 import dialogContainer from './dialogContainer.vue';
-import { SmoVoltaNumberParam } from '../../dialogs/volta';
+import { SmoVoltaNumberParam } from '../../dialogs/voltaVue';
 
 interface Props {
   domId: string,

@@ -5,7 +5,7 @@ import selectComp from './select.vue';
 import toggle from './toggle.vue';
 import dialogContainer from './dialogContainer.vue';
 import { SelectOption } from '../../common';
-import { SlurNumber } from '../../dialogs/slur';
+import { SlurNumber } from '../../dialogs/slurVue';
 import { SmoSlur } from '../../../smo/data/staffModifiers';
 
 interface Props {

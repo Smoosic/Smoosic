@@ -11,5 +11,9 @@ export declare function isModifierWithDialog(modifier: SmoModifier): boolean;
 export declare class SuiModifierDialogFactory {
     static createModifierDialog(modifier: SmoModifier, parameters: SuiDialogParams): SuiDialogBase | null;
 }
+/**
+ * Registered the translation text of the dialogs built on SuiDialogBase.  None of the
+ * built-in dialogs use it any more, so there is nothing to register.
+ */
 export declare const initDialogTranslationElements: () => void;
 export declare const initDialogConstructors: () => void;

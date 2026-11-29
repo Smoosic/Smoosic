@@ -71,7 +71,7 @@
 
 - [X] T022 [US2] Run `npm run build`. Then run each `npm run test:*` suite and compare its result with `baseline.md`.
 - [X] T023 [US2] Run `npm run types` to regenerate `types/`, then run `npm run test:demos`. Compare the page, logic and visual counts with `baseline.md`.
-- [ ] T024 [US2] In Chromium, open the local app (or the Demos `demo.html`). Open these dialogs from the app, apply each one and cancel each one, as listed in quickstart §4: tempo, key signature, insert measures, library, custom tuplet, tab stave, slur, hairpin, pedal marking, volta, text bracket, rehearsal mark and tie. Record the results in `baseline.md`.
+- [X] T024 [US2] In Chromium, open the local app (or the Demos `demo.html`). Open these dialogs from the app, apply each one and cancel each one, as listed in quickstart §4: tempo, key signature, insert measures, library, custom tuplet, tab stave, slur, hairpin, pedal marking, volta, text bracket, rehearsal mark and tie. Record the results in `baseline.md`.
 
 ## Phase 5: User Story 3 - People who build their own dialogs are not affected (P2)
 
@@ -110,6 +110,7 @@ T017 T018 T019 T020                                                  # after the
 
 ## Implementation notes (2026-11-28)
 
-- T024 is partly done. Seven dialogs were opened and cancelled in Chromium by script: key signature, tempo, time signature, library, add measures, custom tuplet and tab stave. The marking dialogs (slur, hairpin, pedal marking, volta, text bracket, rehearsal mark, tie) still need a check by hand. See `baseline.md`.
+- T024 is done. The seven dialogs above were opened and cancelled first; the seven marking dialogs were checked after the follow-up below (each one opened, edited and cancelled). See `baseline.md`.
+- Follow-up (same day, at the user's request): the slur, hairpin, pedal marking, volta, text bracket and rehearsal mark dialogs keep their own state instead of going through an adapter, and the tie dialog was rewritten in the Vue style (`tieVue.ts`, `components/dialogs/tie.vue`). The modules `ui/dialogs/{slur,hairpin,pedalMarking,volta,textBracket,rehearsalMark,tie}` and `ui/dialogs/components/tie` are deleted.
 - T021 also removed unused `DialogDefinition` imports from `articulation.ts` and `staffGroup.ts`, and removed the deleted modules from `typedoc.ts`.
 - T023: `npm run types` rebuilds `build/smoosic.js` with a broken `library.vue` module. This was already the case at the last commit. Run `npm run build` after it. Stale declarations of the deleted modules were removed by hand. Details are in `baseline.md`.

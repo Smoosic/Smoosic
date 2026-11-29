@@ -1,41 +1,49 @@
 // [Smoosic](https://github.com/AaronDavidNewman/Smoosic)
 // Copyright (c) Aaron David Newman 2026.
 import { SuiDialogParams, InstallDialog } from './dialog';
-import { SuiVoltaAdapter, SmoVoltaNumberParam } from './volta';
 import { getModifierDialogPosition } from './adapter';
+import { SmoVolta } from '../../smo/data/measureModifiers';
 import voltaComp from '../components/dialogs/volta.vue';
 import { replaceVueRoot, modalContainerId } from '../common';
 
+export type SmoVoltaNumberParam = 'startBar' | 'endBar' | 'xOffsetStart' | 'xOffsetEnd' | 'yOffset' | 'number';
+
 /**
- * Vue-based replacement for SuiVoltaAttributeDialog (src/ui/dialogs/volta.ts),
- * following the SuiTimeSignatureDialogVue creation-function pattern.
- * SuiVoltaAdapter is reused unchanged; only the presentation layer is new.
+ * Volta (aka 2nd ending) properties dialog.  Each edit is applied to the score as it is made;
+ * Cancel puts back the volta as it was when the dialog opened.
+ * @category SuiDialog
  */
 export const SuiVoltaAttributeDialogVue = (parameters: SuiDialogParams) => {
   const rootId = replaceVueRoot(modalContainerId);
-  const adapter = new SuiVoltaAdapter(parameters.view, parameters.modifier);
+  const view = parameters.view;
+  const volta = parameters.modifier as SmoVolta;
+  const backup = new SmoVolta(volta);
+  let changed = false;
 
   const updateFieldCb = (param: SmoVoltaNumberParam, value: number) => {
-    adapter[param] = value;
+    volta[param] = value;
+    view.updateEnding(volta);
+    changed = true;
   };
   const commitCb = async () => {
-    await adapter.commit();
   };
   const cancelCb = async () => {
-    await adapter.cancel();
+    if (changed) {
+      await view.updateEnding(backup);
+    }
   };
   const removeCb = async () => {
-    await adapter.remove();
+    await view.removeEnding(volta);
   };
 
   const appParams = {
     domId: rootId,
     label: 'Volta Properties',
-    initialPosition: getModifierDialogPosition(parameters.view, parameters.modifier),
-    number: adapter.number,
-    xOffsetStart: adapter.xOffsetStart,
-    xOffsetEnd: adapter.xOffsetEnd,
-    yOffset: adapter.yOffset,
+    initialPosition: getModifierDialogPosition(view, parameters.modifier),
+    number: volta.number,
+    xOffsetStart: volta.xOffsetStart,
+    xOffsetEnd: volta.xOffsetEnd,
+    yOffset: volta.yOffset,
     updateFieldCb
   };
 

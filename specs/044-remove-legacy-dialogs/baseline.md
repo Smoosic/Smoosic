@@ -35,7 +35,15 @@ These were opened from the Demos `demo.html` page (local build) through the ribb
 - custom tuplet (Tuplets menu, after entering a note)
 - tab stave (Parts menu)
 
-Not opened by script: slur, hairpin, pedal marking, volta, text bracket, rehearsal mark and tie. These open from an existing marking in the score. Their files only lost an unused class and imports; the adapters they use are unchanged. A check by hand is still to do.
+### Follow-up: marking dialogs without adapters, tie dialog in Vue (2026-11-28)
+
+After the slur, hairpin, pedal marking, volta, text bracket and rehearsal mark dialogs were changed to keep their own state, and the tie dialog was rewritten in the Vue style:
+- `npx tsc --noEmit -p .`: clean. `npm run build`: compiled (run after `npm run types`).
+- Unit suites: all 27 passed.
+- `npm run test:demos`: exit 0; pages 9, logic 2 (35/35 and 5/5 QUnit), visual 12, the same as before.
+- In Chromium, on the Demos `demo.html` page (local build), each marking was added from the Lines, Measure or Text menu, selected with Alt+Right and opened with Enter. Each dialog opened, one field was changed, and Cancel closed it, with no page or console errors:
+  - slur (thickness), hairpin (height), tie (control point 1, and line 1 set to No Line), pedal marking (depress text), text bracket (superscript), volta (Y offset), rehearsal mark (symbol).
+  - For the tie, the arc disappeared from the score when the line was set to No Line, and came back after Cancel.
 
 ### Found along the way (not caused by this feature)
 
