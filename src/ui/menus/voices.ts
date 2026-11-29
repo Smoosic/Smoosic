@@ -1,6 +1,5 @@
 import { SuiMenuBase, SuiMenuParams, MenuDefinition, SuiMenuHandler, SuiMenuShowOption, 
   SuiConfiguredMenuOption, SuiConfiguredMenu, MenuChoiceDefinition } from './menu';
-import { createAndDisplayDialog } from '../dialogs/dialog';
 
 declare var $: any;
 /**

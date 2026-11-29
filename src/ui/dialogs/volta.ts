@@ -1,10 +1,8 @@
 // [Smoosic](https://github.com/AaronDavidNewman/Smoosic)
 // Copyright (c) Aaron David Newman 2021.
-import { DialogDefinition,SuiDialogParams } from './dialog';
 import { SuiScoreViewOperations } from '../../render/sui/scoreViewOperations';
-import { SvgBox } from '../../smo/data/common';
 import { SmoVolta } from '../../smo/data/measureModifiers';
-import { SuiComponentAdapter, SuiDialogAdapterBase } from './adapter';
+import { SuiComponentAdapter } from './adapter';
 
 export type SmoVoltaNumberParam = 'startBar' | 'endBar' | 'xOffsetStart' | 'xOffsetEnd' | 'yOffset' | 'number';
 
@@ -73,49 +71,3 @@ export class SuiVoltaAdapter extends SuiComponentAdapter {
     this.updateVolta('number', val);
   }
 }     
-/**
- * aka second ending
- * @category SuiDialog
- */
-export class SuiVoltaAttributeDialog extends SuiDialogAdapterBase<SuiVoltaAdapter> {
-
-  static dialogElements: DialogDefinition =
-      {
-        label: 'Volta Properties', elements:
-          [{
-            smoName: 'number',
-            defaultValue: 1,
-            control: 'SuiRockerComponent',
-            label: 'number'
-          }, {
-            smoName: 'xOffsetStart',
-            defaultValue: 0,
-            control: 'SuiRockerComponent',
-            label: 'X1 Offset'
-          }, {
-            smoName: 'xOffsetEnd',
-            defaultValue: 0,
-            control: 'SuiRockerComponent',
-            label: 'X2 Offset'
-          }, {
-            smoName: 'yOffset',
-            defaultValue: 0,
-            control: 'SuiRockerComponent',
-            label: 'Y Offset'
-          }],
-          staticText: []
-      };
-  static createAndDisplay(parameters: SuiDialogParams) {
-    if (parameters.modifier.logicalBox === null) {
-      return null;
-    }
-    const dg = new SuiVoltaAttributeDialog(parameters);
-    dg.display();
-    return dg;
-  }
-  constructor(parameters: SuiDialogParams) {
-    const adapter = new SuiVoltaAdapter(parameters.view, parameters.modifier)
-    super(SuiVoltaAttributeDialog.dialogElements, { adapter, ...parameters });
-    this.displayOptions = ['BINDCOMPONENTS', 'DRAGGABLE', 'KEYBOARD_CAPTURE', 'MODIFIERPOS'];
-  }
-}

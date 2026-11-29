@@ -2,7 +2,7 @@
  * @internal
  */
 export interface kvPair {
-    [key: string]: string;
+    [key: string]: string | string[];
 }
 /**
  * @category SuiFile
@@ -35,6 +35,6 @@ export declare class SmoLibrary {
     static get libraryTypes(): string[];
     static get defaults(): Partial<LibraryParams>;
     static get parameterArray(): string[];
-    load(): Promise<any>;
+    load(): Promise<void>;
     _inheritMetadata(parent: any): void;
 }

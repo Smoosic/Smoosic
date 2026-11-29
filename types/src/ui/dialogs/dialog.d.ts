@@ -28,6 +28,11 @@ export interface DialogInstallParams {
     commitCb: DialogCallback;
     cancelCb: DialogCallback;
     removeCb?: DialogCallback;
+    /**
+     * Called after the dialog has been committed, closed and unmounted (not on cancel).  Use this
+     * to do something that needs another dialog, which can't be shown until this one is gone.
+     */
+    afterCloseCb?: DialogCallback;
 }
 /**
  * The callbacks can be confusing.  Dialog CB button calls this callback,

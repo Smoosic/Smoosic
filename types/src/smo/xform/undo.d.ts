@@ -72,6 +72,12 @@ export declare class UndoBuffer {
     reconcile: number;
     opCount: number;
     _grouping: boolean;
+    /**
+     * Optional listener, called every time an undo step is recorded.  Recording an undo step
+     * means the score is about to be modified, so a view can use this to track unsaved changes.
+     * It is not cleared by {@link reset}.
+     */
+    onAddBuffer?: () => void;
     constructor();
     get grouping(): boolean;
     set grouping(val: boolean);

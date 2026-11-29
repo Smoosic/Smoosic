@@ -1,6 +1,5 @@
 import { SuiMenuBase, SuiMenuParams, MenuChoiceDefinition, MenuDefinition, 
   SuiConfiguredMenuOption, SuiConfiguredMenu } from './menu';
-import { createAndDisplayDialog } from '../dialogs/dialog';
 import { SuiScoreViewDialogVue } from '../dialogs/scoreView';
 import { SuiInstrumentDialogVue } from '../dialogs/instrument';
 import { SuiPartInfoDialogVue } from '../dialogs/partInfo';

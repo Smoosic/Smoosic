@@ -1,7 +1,6 @@
-import { DialogDefinition, SuiDialogParams } from './dialog';
 import { SmoSlur } from '../../smo/data/staffModifiers';
 import { SuiScoreViewOperations } from '../../render/sui/scoreViewOperations';
-import { SuiComponentAdapter, SuiDialogAdapterBase } from './adapter';
+import { SuiComponentAdapter } from './adapter';
 export type SlurNumber = 'spacing' | 'thickness' | 'xOffset' | 'yOffset' | 'position' | 'position_end' | 'cp1x' | 'cp1y' | 'cp2x' | 'cp2y' | 'orientation';
 /**
  * Slur properties
@@ -15,7 +14,7 @@ export declare class SuiSlurAdapter extends SuiComponentAdapter {
     constructor(view: SuiScoreViewOperations, slur: SmoSlur);
     writeSlurNumber(view: SuiScoreViewOperations, slur: SmoSlur, key: SlurNumber, value: number): void;
     cancel(): Promise<void>;
-    commit(): Promise<any>;
+    commit(): Promise<void>;
     get resetAll(): boolean;
     set resetAll(value: boolean);
     get resetDefaults(): boolean;
@@ -43,15 +42,4 @@ export declare class SuiSlurAdapter extends SuiComponentAdapter {
     get spacing(): number;
     set spacing(value: number);
     remove(): Promise<void>;
-}
-/**
- * @category SuiDialog
- */
-export declare class SuiSlurAttributesDialog extends SuiDialogAdapterBase<SuiSlurAdapter> {
-    static dialogElements: DialogDefinition;
-    disableClose(): void;
-    enableClose(): void;
-    modalPromise(): Promise<void>;
-    changed(): Promise<void>;
-    constructor(parameters: SuiDialogParams);
 }

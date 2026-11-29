@@ -1,5 +1,4 @@
 import { SuiMenuBase, SuiMenuParams, SuiConfiguredMenu, SuiConfiguredMenuOption } from './menu';
-import { createAndDisplayDialog } from '../dialogs/dialog';
 import {
   SuiFileSaveDialog ,  
   SuiFileUploadDialog,

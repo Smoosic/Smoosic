@@ -1,10 +1,8 @@
 // [Smoosic](https://github.com/AaronDavidNewman/Smoosic)
 // Copyright (c) Aaron David Newman 2021.
-import { DialogDefinition, SuiDialogParams } from './dialog';
 import { SmoStaffHairpin, } from '../../smo/data/staffModifiers';
 import { SuiScoreViewOperations } from '../../render/sui/scoreViewOperations';
-import { SvgBox } from '../../smo/data/common';
-import { SuiComponentAdapter, SuiDialogAdapterBase } from './adapter';
+import { SuiComponentAdapter } from './adapter';
 
 declare var $: any;
 
@@ -69,41 +67,5 @@ export class SuiHairpinAdapter extends SuiComponentAdapter {
   }
   set position(val: number) {
     this.updateValue('position', val);
-  }
-}
-/**
- * @category SuiDialog
- */
-export class SuiHairpinAttributesDialog extends SuiDialogAdapterBase<SuiHairpinAdapter> {
-  static dialogElements: DialogDefinition =
-      {
-        label: 'Hairpin Properties', elements:
-          [{
-            smoName: 'height',
-            defaultValue: 10,
-            control: 'SuiRockerComponent',
-            label: 'Height'
-          }, {
-            smoName: 'yOffset',
-            defaultValue: 0,
-            control: 'SuiRockerComponent',
-            label: 'Y Shift'
-          }, {
-            smoName: 'xOffsetRight',
-            defaultValue: 0,
-            control: 'SuiRockerComponent',
-            label: 'Right Shift'
-          }, {
-            smoName: 'xOffsetLeft',
-            defaultValue: 0,
-            control: 'SuiRockerComponent',
-            label: 'Left Shift'
-          }],
-          staticText: []
-      };
-  constructor(parameters: SuiDialogParams) {
-    const adapter = new SuiHairpinAdapter(parameters.view, parameters.modifier);
-    super(SuiHairpinAttributesDialog.dialogElements, { adapter, ...parameters });
-    this.displayOptions = ['BINDCOMPONENTS', 'DRAGGABLE', 'KEYBOARD_CAPTURE', 'MODIFIERPOS'];
   }
 }

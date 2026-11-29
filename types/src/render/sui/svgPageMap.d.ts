@@ -1,6 +1,7 @@
 import { StrokeInfo } from "./svgHelpers";
 import { SvgPoint, SvgBox, Renderable, ElementLike } from '../../smo/data/common';
 import { layoutDebug } from './layoutDebug';
+import { PageDivision } from './pageDivisions';
 import { layoutProvider } from "./mapper";
 import { SmoGlobalLayout, SmoPageLayout } from '../../smo/data/scoreModifiers';
 import { SmoSelection } from '../../smo/xform/selections';
@@ -103,7 +104,6 @@ export declare class MappedSystems extends SelectionMap<MappedMeasures, number> 
     findValueInMap(value: MappedMeasures, box: SvgBox): SmoSelection[];
     clearMeasure(selection: SmoSelection): void;
 }
-export declare function getDiv(dim: number, box: SvgBox, divSize: number, layoutSource: layoutProvider): number;
 export interface SvgPageParameters {
     renderer: Renderer;
     layoutSource: layoutProvider;
@@ -124,7 +124,10 @@ export declare class SvgPage {
     pageNumber: number;
     box: SvgBox;
     systemMap: MappedSystems;
-    modifierYKeys: number[];
+    /**
+     * The start/end of each of the `modifierDivs` divisions of this page, in score coordinates.
+     */
+    divisions: PageDivision[];
     modifierTabDivs: Record<number, ModifierTab[]>;
     debug: layoutDebug;
     static get defaultMap(): {
@@ -144,9 +147,10 @@ export declare class SvgPage {
     get divSize(): number;
     constructor(params: SvgPageParameters);
     /**
-     * Given SVG y, return the div for modifiers
-     * @param y
-     * @returns
+     * Given a position along the flow dimension (SVG y, or x in horizontal layout), return the
+     * index of the modifier division that contains it.
+     * @param dim
+     * @returns the division index, or -1 if the position is outside this page
      */
     divIndex(dim: number): number;
     /**

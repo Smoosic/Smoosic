@@ -31,6 +31,8 @@ export declare class NoteEntryCaret {
     static readonly DEFAULT_NOTE_DURATION: Ticks;
     static readonly DEFAULT_NOTE_MODE: 'note' | 'rest';
     caretBoundaryBox: SvgBox;
+    trackingTop: number | null;
+    trackingBottom: number | null;
     tracker: SuiTracker;
     view: SuiScoreViewOperations;
     selection: SmoSelection | null;
@@ -59,6 +61,23 @@ export declare class NoteEntryCaret {
     delegate: CaretDelegate | null;
     constructor(view: SuiScoreViewOperations, tracker: SuiTracker);
     setSelection(selection: SmoSelection, graceNote?: SmoGraceNote | null): void;
+    /**
+     * Work out where to stop tracking the mouse above and below the selected note's staff.  The caret
+     * leaves room for ledger lines, but if the staff above or below (or the previous or next system) is
+     * close, that room overlaps it, and the notes there could not be selected.  So tracking stops at the
+     * bottom of the staff above or previous system, or the top of the page, and at the top of the staff
+     * below or next system, or the bottom of the page, whichever comes first.
+     */
+    private _calculateTrackingLimits;
+    /**
+     * The vertical extent of a neighboring staff or system, for the part of it under `caretX`.
+     * @param measures the measures of the neighboring staff
+     * @param lineIndex which system to look in
+     * @param caretX the x position of the selected note, in absolute coordinates
+     * @returns the top and bottom of the measure that covers `caretX`; if none does, of all the measures
+     * in that system (so the stop is conservative); null if the system has no rendered measures
+     */
+    private static _neighborBounds;
     handleMouseDown(ev: any): void;
     handleMouseMove(ev: any): void;
     handleMouseUp(ev: any): void;
@@ -74,6 +93,11 @@ export declare class NoteEntryCaret {
     private _renderCursorRectangleElement;
     private _getCursorRectangleElement;
     containsPoint(ev: any): boolean;
+    /**
+     * The part of the caret box in which the mouse is tracked: the caret box, cut off vertically at the stop
+     * points (see {@link _calculateTrackingLimits}).  Local to the page, like the caret box.
+     */
+    private _getTrackingBox;
     private _renderPitchPreview;
     private _unrenderPitchPreview;
     renderPitchHighlight(pitchIndex: number, highlightType?: PitchHighlightType): void;
@@ -96,7 +120,23 @@ export declare class NoteEntryCaret {
     private _getVoiceCursorRectangleColor;
     private _getLedgerLinePositions;
     private _createLedgerLineElement;
+    /**
+     * The distance from the top of the caret box down to the lowest ledger position, for converting
+     * between y and staff line.
+     */
+    private static get _bottomOffset();
+    /**
+     * The staff line under the mouse.  The mouse position, once converted to SVG coordinates, is
+     * measured from the top of the first page, but the caret box is local to the page the selected note
+     * is on, so the caret's position has to be brought into the same coordinates first.  (Without that,
+     * every page after the first reports a staff line that is a whole page too low.)
+     */
     private _calculateStaffLineFromY;
+    /**
+     * The y of a staff line, local to the page the selected note is on (the same coordinates the
+     * caret box and the elements drawn on the page use).  Callers must not subtract the page's
+     * offset again.
+     */
     private _calculateYFromStaffLine;
     private _unrender;
     resetInteraction(): void;

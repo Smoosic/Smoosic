@@ -58,8 +58,8 @@ export declare class VxMeasure implements VxMeasureIf {
      * @returns
      */
     createVexNote(smoNote: SmoNote, tickIndex: number, voiceIx: number): VxNote;
-    renderNoteGlyph(smoNote: SmoNote, textObj: SmoDynamicText): void;
-    renderDynamics(): void;
+    renderDynamicsForNote(smoNote: SmoNote, textObj: SmoDynamicText): void;
+    renderDynamicsForMeasure(): void;
     createRepeatSymbol(): void;
     /**
      * create an a array of VF.StaveNote objects to render the active voice.

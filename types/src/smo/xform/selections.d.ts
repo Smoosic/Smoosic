@@ -157,6 +157,30 @@ export declare class SmoSelection {
     static lastNoteSelectionNonRest(score: SmoScore, staffIndex: number, measureIndex: number, voiceIndex: number, tickIndex: number): SmoSelection | null;
     static nextNoteSelectionNonRest(score: SmoScore, staffIndex: number, measureIndex: number, voiceIndex: number, tickIndex: number): SmoSelection | null;
     static getMeasureList(selections: SmoSelection[]): SmoSelection[];
+    /**
+     * The (staff, measure) pairs that have at least one selection, in staff then measure order.
+     */
+    private static _selectedMeasurePairs;
+    /**
+     * Which voices the user can choose to select, given the current selection.  Only the voices
+     * that exist in at least one measure that has a selection are offered; if every such measure has
+     * a single voice there is nothing to choose between, so the result is empty.
+     * @param score the score the selections are in
+     * @param selections the current selection
+     * @returns the voice numbers (0-3) to offer
+     */
+    static voiceChoices(score: SmoScore, selections: SmoSelection[]): number[];
+    /**
+     * All the notes (including rests) of one voice, in every measure that currently has a selection,
+     * on every staff that has a selection.  The whole of each measure is used, not just the selected
+     * notes, since different voices can have different numbers of notes that overlap in different ways.
+     * A measure that does not have the voice contributes nothing, and the voice is never created.
+     * @param score the score the selections are in
+     * @param selections the current selection
+     * @param voice the voice to select (0-3)
+     * @returns a selector for each note of the voice, in staff, measure and tick order
+     */
+    static getVoiceSelectors(score: SmoScore, selections: SmoSelection[], voice: number): SmoSelector[];
     static getMeasuresBetween(score: SmoScore, fromSelector: SmoSelector, toSelector: SmoSelector): SmoSelection[];
     static selectionsSameMeasure(selections: SmoSelection[]): boolean;
     static selectionsSameStaff(selections: SmoSelection[]): boolean;

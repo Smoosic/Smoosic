@@ -2,10 +2,6 @@
 import { SmoModifier } from '../../smo/data/score';
 import { SuiDialogBase, SuiDialogParams, createAndDisplayDialog, DialogTranslations, 
   suiDialogTranslate } from './dialog';
-import { SuiHairpinAttributesDialog } from './hairpin';
-import { SuiSlurAttributesDialog } from './slur';
-import { SuiPedalMarkingDialog } from './pedalMarking';
-import { SuiVoltaAttributeDialog } from './volta';
 import { SuiLyricDialogVue } from './lyricVue';
 import { SuiChordChangeDialogVue } from './chordChangeVue';
 import { SuiTieAttributesDialog } from './tie';
@@ -142,11 +138,7 @@ export function isModifierWithDialog(modifier: SmoModifier) {
 }
 
 export const initDialogTranslationElements = () => {
-  DialogTranslations.push(suiDialogTranslate(SuiHairpinAttributesDialog.dialogElements, 'SuiHairpinAttributesDialog'));
-  DialogTranslations.push(suiDialogTranslate(SuiPedalMarkingDialog.dialogElements, 'SuiPedalMarkingDialog'));
   DialogTranslations.push(suiDialogTranslate(SuiTieAttributesDialog.dialogElements, 'SuiTieAttributesDialog'));
-  DialogTranslations.push(suiDialogTranslate(SuiSlurAttributesDialog.dialogElements, 'SuiSlurAttributesDialog'));
-  DialogTranslations.push(suiDialogTranslate(SuiVoltaAttributeDialog.dialogElements, 'SuiVoltaAttributeDialog'));
 }
 export const initDialogConstructors = () => {
   SmoDynamicComponentCtor['SuiButtonComponent'] = 

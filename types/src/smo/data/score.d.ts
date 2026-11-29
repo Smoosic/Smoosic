@@ -384,7 +384,6 @@ export declare class SmoScore {
      * of key, time signature etc.
      * @param measureIndex
      * @param staffIndex
-     * @param prototypeIndex
      * @returns
      */
     getPrototypeMeasure(measureIndex: number, staffIndex: number, prototypeIndex?: number): SmoMeasure;

@@ -1,10 +1,7 @@
 // [Smoosic](https://github.com/AaronDavidNewman/Smoosic)
 // Copyright (c) Aaron David Newman 2021.
 import { SuiScoreViewOperations } from '../../render/sui/scoreViewOperations';
-import { DialogDefinition, SuiDialogParams, InstallDialog } from './dialog';
-import { SuiComponentAdapter, SuiDialogAdapterBase } from './adapter';
-import { getButtonsFcn, SuiButtonArrayComponent, SuiButtonArrayParameters } from './components/buttonArray';
-import { SuiDialogNotifier, SuiBaseComponentParams } from './components/baseComponent';
+import { SuiDialogParams, InstallDialog } from './dialog';
 import { SmoMicrotone } from '../../smo/data/noteModifiers';
 import { replaceVueRoot, modalContainerId } from '../common';
 import { DialogButtonDefinition, DialogButtonState } from '../buttons/button';

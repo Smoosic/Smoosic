@@ -126,8 +126,6 @@ export class SmoTranslator {
       // file dialogs
       'SuiChordChangeDialog',
       'SuiGlobalLayoutDialog',
-      'SuiHairpinAttributesDialog',
-      'SuiInsertMeasures',
       'SuiInstrumentDialog',
       'SuiLoadFileDialog',
       'SuiLoadMxmlDialog',
@@ -144,13 +142,10 @@ export class SmoTranslator {
       'SuiScorePreferencesDialog',
       'SuiScoreIdentificationDialog',
       'SuiScoreViewDialog',
-      'SuiSlurAttributesDialog',
       'SuiStaffGroupDialog',
-      'SuiTempoDialog',
       'SuiTextBlockDialog',
       'SuiTieAttributesDialog',
-      'SuiTimeSignatureDialog',
-      'SuiVoltaAttributeDialog'
+      'SuiTimeSignatureDialog'
     ];
   }
 }

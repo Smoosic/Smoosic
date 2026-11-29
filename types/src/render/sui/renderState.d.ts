@@ -64,6 +64,13 @@ export declare class SuiRenderState implements SuiRendererBase {
      */
     replaceMeasures(): Promise<void>;
     preserveScroll(): Promise<void>;
+    /**
+     * Wait until `condition` is true, polling at the demon poll interval.  The redraw demon
+     * (see pollRedrawTask) advances the render state on its own timer, so there is nothing to
+     * await directly.  Rendering is un-suspended during the wait and restored afterwards.
+     * The condition is first tested after one interval, not immediately.
+     * @param condition the render state to wait for
+     */
     _renderStatePromise(condition: () => boolean): Promise<void>;
     renderPromise(): Promise<void>;
     updatePromise(): Promise<void>;

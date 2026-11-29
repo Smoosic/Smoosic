@@ -3,8 +3,7 @@
 import { SmoScore } from '../../smo/data/score';
 import { GlobalLayoutAttributes, SmoLayoutManager, SmoGlobalLayout } from '../../smo/data/scoreModifiers';
 import { SuiScoreViewOperations } from '../../render/sui/scoreViewOperations';
-import { SuiComponentAdapter, SuiDialogAdapterBase } from './adapter';
-import { DialogDefinition, SuiDialogBase, SuiDialogParams, InstallDialog } from './dialog';
+import { SuiDialogParams, InstallDialog } from './dialog';
 import { reactive, watch, ref } from 'vue';
 import { replaceVueRoot, modalContainerId } from '../common';
 import scoreTransposeApp from '../components/dialogs/scoreTranspose.vue';

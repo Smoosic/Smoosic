@@ -1,10 +1,8 @@
 // [Smoosic](https://github.com/AaronDavidNewman/Smoosic)
 // Copyright (c) Aaron David Newman 2021.
-import { SmoTempo, SmoTempoNumberAttribute, SmoTempoStringAttribute, SmoTempoBooleanAttribute } from '../../smo/data/measureModifiers';
 import { SmoSelection, SmoSelector } from '../../smo/xform/selections';
 import { SuiScoreViewOperations } from '../../render/sui/scoreViewOperations';
-import { DialogDefinition, SuiDialogParams } from './dialog';
-import { SuiComponentAdapter, SuiDialogAdapterBase } from './adapter';
+import { SuiComponentAdapter } from './adapter';
 import { SmoMeasure } from '../../smo/data/measure';
 import { SmoOperation } from '../../smo/xform/operations';
 
@@ -84,92 +82,5 @@ export class SuiKeySignatureAdapter extends SuiComponentAdapter {
   }
   set key(value: string) {
     this.keySignature = value;
-  }
-}
-/**
- * @category SuiDialog
- */
-export class SuiKeySignatureDialog extends SuiDialogAdapterBase<SuiKeySignatureAdapter> {
-  static dialogElements: DialogDefinition = 
-      {
-        label: 'Key Signature',
-        staticText: [],
-        elements: [
-          {
-            smoName: 'key',
-            defaultValue: 'C',
-            control: 'SuiDropdownComponent',
-            label: 'Tempo Mode',
-            options: [{
-              label: 'C Major',
-              value: 'c',
-            }, {
-              label: 'F Major',
-              value: 'f',
-            }, {
-              label: 'G Major',
-              value: 'g',
-            }, {
-              label: 'Bb Major',
-              value: 'bb'
-            }, {
-              label: 'D Major',
-              value: 'd'
-            }, {
-              label: 'Eb Major',
-              value: 'eb'
-            }, {
-              label: 'A Major',
-              value: 'a'
-            }, {
-              label: 'Ab Major',
-              value: 'ab'
-            }, {
-              label: 'E Major',
-              value: 'e'
-            }, {
-              label: 'Db Major',
-              value: 'db'
-            }, {
-              label: 'B Major',
-              value: 'b'
-            }, {
-              label: 'F# Major',
-              value: 'f#'
-            }, {
-              label: 'C# Major',
-              value: 'c#'
-            }, {
-              label: 'Gb Major',
-              value: 'gb'
-            }
-            ]
-          },          {
-            smoName: 'applyTo',
-            defaultValue: 'selections',
-            control: 'SuiDropdownComponent',
-            label: 'Apply to:',
-            options: [{
-              label: 'Current Selections',
-              value: 'selections',
-            }, {
-              label: 'Future Measures',
-              value: 'remaining',
-            },{
-              label: 'Full Score',
-              value: 'all',
-            }]
-          }
-        ]
-      };
-  async changed() {
-    await super.changed();
-  }
-  constructor(parameters: SuiDialogParams) {
-    const measures = SmoSelection.getMeasureList(parameters.view.tracker.selections)
-      .map((sel) => sel.measure);
-    const measure = measures[0];
-    const adapter = new SuiKeySignatureAdapter(parameters.view, measure);
-    super(SuiKeySignatureDialog.dialogElements, { adapter, ...parameters });
   }
 }

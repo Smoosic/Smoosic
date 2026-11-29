@@ -38,21 +38,15 @@ import { SuiPasteSpecialDialog } from '../ui/dialogs/pasteSpecial';
 import { SuiDeleteSpecialDialog } from '../ui/dialogs/deleteSpecial';
 import { SuiInstrumentDialogVue } from '../ui/dialogs/instrument';
 import { SuiTimeSignatureDialogVue } from '../ui/dialogs/timeSignature';
-import { SuiTempoDialog } from '../ui/dialogs/tempo';
 import { SuiNoteHeadDialog } from '../ui/dialogs/noteHead';
 import { SuiEndingsDialogVue } from '../ui/dialogs/endings';
 import { SuiScoreIdentificationDialogVue } from '../ui/dialogs/scoreId';
 import { SuiScorePreferencesDialogVue } from '../ui/dialogs/preferences';
 import { SuiPageLayoutDialogVue } from '../ui/dialogs/pageLayout';
-import { SuiTextBracketDialog } from '../ui/dialogs/textBracket';
 import { SuiScoreFontDialogVue } from '../ui/dialogs/fonts';
 import { SuiGlobalLayoutDialogVue } from '../ui/dialogs/globalLayout';
-import { SuiScoreViewDialogVue } from '../ui/dialogs/scoreView';import { SuiLibraryDialog } from '../ui/dialogs/library';
-import { SuiSlurAttributesDialog } from '../ui/dialogs/slur';
-import { SuiPedalMarkingDialog } from '../ui/dialogs/pedalMarking';
+import { SuiScoreViewDialogVue } from '../ui/dialogs/scoreView';
 import { SuiTieAttributesDialog } from '../ui/dialogs/tie';
-import { SuiVoltaAttributeDialog } from '../ui/dialogs/volta';
-import { SuiHairpinAttributesDialog } from '../ui/dialogs/hairpin';
 import { SuiStaffGroupDialogVue } from '../ui/dialogs/staffGroup';
 import { SuiOrnamentDialogVue } from '../ui/dialogs/ornament';
 import { SuiArticulationDialogVue } from '../ui/dialogs/articulation';
@@ -79,7 +73,7 @@ import { CheckboxDropdownComponent } from '../ui/dialogs/components/checkdrop';
 import { TieMappingComponent } from '../ui/dialogs/components/tie';
 import { StaffAddRemoveComponent,
     StaffCheckComponent} from '../ui/dialogs/components/staffComponents';
-import { SuiKeySignatureDialog, SuiKeySignatureAdapter } from '../ui/dialogs/keySignature';
+import { SuiKeySignatureAdapter } from '../ui/dialogs/keySignature';
 import { TextCheckComponent } from '../ui/dialogs/components/textCheck';
 // menus
 import { SuiMenuManager} from '../ui/menus/manager';
@@ -231,7 +225,6 @@ export * from '../ui/dialogs/addMeasure';
 export * from '../ui/dialogs/pasteSpecial';
 export * from '../ui/dialogs/deleteSpecial';
 export * from '../ui/dialogs/articulation';
-export * from '../ui/dialogs/audioSettings';
 export * from '../ui/dialogs/clefChange';
 export * from '../ui/dialogs/components/baseComponent';
 export * from '../ui/dialogs/components/button';
@@ -259,7 +252,6 @@ export * from '../ui/dialogs/gracenote';
 export * from '../ui/dialogs/hairpin';
 export * from '../ui/dialogs/instrument';
 export * from '../ui/dialogs/keySignature';
-export * from '../ui/dialogs/library';
 export * from '../ui/dialogs/measureFormat';
 export * from '../ui/dialogs/microtones';
 export * from '../ui/dialogs/noteHead';
@@ -274,7 +266,6 @@ export * from '../ui/dialogs/scoreId';
 export * from '../ui/dialogs/scoreView';
 export * from '../ui/dialogs/slur';
 export * from '../ui/dialogs/staffGroup';
-export * from '../ui/dialogs/tabNote';
 export * from '../ui/dialogs/tabStave';
 export * from '../ui/dialogs/tempo';
 export * from '../ui/dialogs/textBracket';
@@ -332,15 +323,14 @@ export const Smo = {
   // Dialogs
   SuiGraceNoteDialog,  SuiDurationNoteVue,
   SuiComponentAdapter, SuiDialogAdapterBase,
-  SuiTempoDialog, SuiInstrumentDialogVue, SuiModifierDialogFactory, SuiLibraryDialog,
-  SuiTextBracketDialog, SuiKeySignatureDialog, SuiKeySignatureAdapter,
+  SuiInstrumentDialogVue, SuiModifierDialogFactory,
+  SuiKeySignatureAdapter,
   SuiScoreViewDialogVue, SuiGlobalLayoutDialogVue, SuiScoreIdentificationDialogVue, 
   GlobalLayoutNumberAttributesArray,
   SuiTransposeScoreDialogVue,
   SuiScoreFontDialogVue, SuiPageLayoutDialogVue, SuiMeasureFormatDialogVue, SuiInsertMeasuresVue, SuiPasteSpecialDialog, SuiDeleteSpecialDialog,
   SuiTimeSignatureDialogVue, 
-  SuiSlurAttributesDialog, SuiPedalMarkingDialog, SuiTieAttributesDialog, SuiVoltaAttributeDialog,
-  SuiHairpinAttributesDialog, SuiStaffGroupDialogVue,
+  SuiTieAttributesDialog, SuiStaffGroupDialogVue,
   SuiScorePreferencesDialogVue,
   SuiPartInfoDialogVue, SuiOrnamentDialogVue, 
   SuiArticulationDialogVue, 

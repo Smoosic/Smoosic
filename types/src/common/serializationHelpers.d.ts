@@ -12,7 +12,7 @@ export class smoSerialize {
     static reverseMap(map: any): {};
     static get tokenValues(): {};
     static indentXml(xmlDoc: any): any;
-    static prettifyXml(xmlDoc: any): Document;
+    static prettifyXml(xmlDoc: any): any;
     static detokenize(json: any, dictionary: any): {};
     static incrementIdentifier(label: any): any;
     static jsonTokens(json: any): void;

@@ -1,4 +1,3 @@
-import { createAndDisplayDialog } from '../dialogs/dialog';
 import { SuiClefChangeDialog } from '../dialogs/clefChange';
 import { SuiNoteHeadDialog } from '../dialogs/noteHead';
 import { SuiOrnamentDialogVue } from '../dialogs/ornament';

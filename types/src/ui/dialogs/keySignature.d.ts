@@ -1,7 +1,6 @@
 import { SmoSelection } from '../../smo/xform/selections';
 import { SuiScoreViewOperations } from '../../render/sui/scoreViewOperations';
-import { DialogDefinition, SuiDialogParams } from './dialog';
-import { SuiComponentAdapter, SuiDialogAdapterBase } from './adapter';
+import { SuiComponentAdapter } from './adapter';
 import { SmoMeasure } from '../../smo/data/measure';
 /**
  * @category SuiDialog
@@ -22,12 +21,4 @@ export declare class SuiKeySignatureAdapter extends SuiComponentAdapter {
     commit(): Promise<void>;
     get key(): string;
     set key(value: string);
-}
-/**
- * @category SuiDialog
- */
-export declare class SuiKeySignatureDialog extends SuiDialogAdapterBase<SuiKeySignatureAdapter> {
-    static dialogElements: DialogDefinition;
-    changed(): Promise<void>;
-    constructor(parameters: SuiDialogParams);
 }

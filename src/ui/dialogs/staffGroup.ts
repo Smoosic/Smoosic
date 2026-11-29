@@ -1,6 +1,6 @@
 // [Smoosic](https://github.com/AaronDavidNewman/Smoosic)
 // Copyright (c) Aaron David Newman 2021.
-import { DialogDefinition, SuiDialogParams, InstallDialog } from './dialog';
+import { SuiDialogParams, InstallDialog } from './dialog';
 import { SmoSystemGroup } from '../../smo/data/scoreModifiers';
 import { SmoSelection } from '../../smo/xform/selections';
 import { replaceVueRoot, modalContainerId } from '../common';

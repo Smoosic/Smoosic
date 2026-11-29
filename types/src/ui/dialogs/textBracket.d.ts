@@ -1,7 +1,6 @@
-import { DialogDefinition, SuiDialogParams } from './dialog';
 import { SmoStaffTextBracket, SmoTextBracketNumberType, SmoTextBracketStringType } from '../../smo/data/staffModifiers';
 import { SuiScoreViewOperations } from '../../render/sui/scoreViewOperations';
-import { SuiComponentAdapter, SuiDialogAdapterBase } from './adapter';
+import { SuiComponentAdapter } from './adapter';
 /**
  * I think this is not used currently.  Allow the user to choose bracket settings for a
  * staff group.
@@ -14,7 +13,7 @@ export declare class SuiTextBracketAdapter extends SuiComponentAdapter {
     constructor(view: SuiScoreViewOperations, bracket: SmoStaffTextBracket);
     cancel(): Promise<void>;
     remove(): Promise<void>;
-    commit(): Promise<any>;
+    commit(): Promise<void>;
     updateValue(param: SmoTextBracketNumberType, val: number): Promise<void>;
     updateText(param: SmoTextBracketStringType, val: string): Promise<void>;
     get text(): string;
@@ -25,11 +24,4 @@ export declare class SuiTextBracketAdapter extends SuiComponentAdapter {
     set position(val: number);
     get line(): number;
     set line(val: number);
-}
-/**
- * @category SuiDialog
- */
-export declare class SuiTextBracketDialog extends SuiDialogAdapterBase<SuiTextBracketAdapter> {
-    static dialogElements: DialogDefinition;
-    constructor(parameters: SuiDialogParams);
 }

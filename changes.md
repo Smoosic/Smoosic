@@ -1,6 +1,27 @@
 <sub>[Github site](https://github.com/smoosic) | [change notes](https://smoosic.github.io//Smoosic/changes.html) | [application](https://smoosic.github.io//Smoosic/release/html/smoosic.html)<sub> 
 
 
+## 11-28-2026 (2)
+Removed the old versions of dialogs that have been replaced.
+
+* Most dialogs were rewritten some time ago, but the old versions they replaced were still in the source and still exported, though nothing opened them.  They are now gone.  The app works exactly as before.
+* The tie dialog still uses the older dialog framework, and so can your own dialogs: `SuiDialogBase`, `SuiDialogAdapterBase`, `SuiComponentAdapter`, `createAndDisplayDialog`, `DialogDefinition` and the `Sui…Component` controls are unchanged (the Demos project's custom dialog example still works as it was).
+* **API changes.**  These exports are removed:
+  * `SuiInsertMeasures`: use `SuiInsertMeasuresVue`.
+  * `SuiTempoDialog`: use `SuiTempoDialogVue`.
+  * `SuiKeySignatureDialog`: use `SuiKeySignatureDialogVue`.
+  * `SuiSlurAttributesDialog`: use `SuiSlurAttributesDialogVue`.
+  * `SuiHairpinAttributesDialog`: use `SuiHairpinAttributesDialogVue`.
+  * `SuiPedalMarkingDialog`: use `SuiPedalMarkingDialogVue`.
+  * `SuiVoltaAttributeDialog`: use `SuiVoltaAttributeDialogVue`.
+  * `SuiTextBracketDialog`: use `SuiTextBracketDialogVue`.
+  * `SuiLibraryDialog` and `SuiLibraryAdapter` (the module `ui/dialogs/library`): use `SuiLibraryDialogVue`.
+  * `SuiCustomTupletDialog`: use `SuiCustomTupletDialogVue`.
+  * `SuiTabStaveDialog` and `SuiTabStaveAdapter`: use `SuiTabStaveDialogVue`.
+  * `SuiTabNoteDialog` and `SuiTabNoteAdapter` (the module `ui/dialogs/tabNote`): nothing replaces them; they were not used.
+  * `SuiAudioSettingsDialog` and `SuiAudioSettingsAdapter` (the module `ui/dialogs/audioSettings`): nothing replaces them; they were not used.
+  * The adapters that the current dialogs use (`SuiTempoAdapter`, `SuiKeySignatureAdapter`, `SuiSlurAdapter` and the others) are kept.
+
 ## 11-28-2026
 Regression checks in the Demos project, and two fixes they found.
 

@@ -1,6 +1,5 @@
 import { SuiMenuBase, SuiMenuParams, MenuDefinition, SuiMenuHandler, SuiMenuShowOption,
   SuiConfiguredMenuOption, SuiConfiguredMenu } from './menu';
-import { createAndDisplayDialog } from '../dialogs/dialog';
 import { SmoDynamicText, SmoLyric } from '../../smo/data/noteModifiers';
 import { SmoTextGroup } from '../../smo/data/scoreText';
 import { SuiScoreViewOperations } from '../../render/sui/scoreViewOperations';

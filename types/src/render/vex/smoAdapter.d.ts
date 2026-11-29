@@ -17,13 +17,13 @@ export declare function VexTabNotePositions(stave: SmoTabStave, tabNote: SmoTabN
  * @param {SmoSystemGroup} athis
  * @return {*}
  */
-export declare function leftConnectorVx(athis: SmoSystemGroup): 0 | 1 | 4 | 2 | 3 | 5 | 8 | 6 | 7;
+export declare function leftConnectorVx(athis: SmoSystemGroup): 0 | 1 | 3 | 4 | 2 | 5 | 8 | 6 | 7;
 /**
  * convert from a SmoSystemGroup connector to Vex enumeration
  * @param athis
  * @returns
  */
-export declare function rightConnectorVx(athis: SmoSystemGroup): 0 | 1 | 4 | 2 | 3 | 5 | 8 | 6 | 7;
+export declare function rightConnectorVx(athis: SmoSystemGroup): 0 | 1 | 3 | 4 | 2 | 5 | 8 | 6 | 7;
 export declare const vexBarlineType: import("vexflow_smoosic").BarlineType[];
 export declare const vexBarlinePosition: import("vexflow_smoosic").StaveModifierPosition[];
 export declare function toVexBarlineType(athis: SmoBarline): number;

@@ -90,6 +90,15 @@ export declare class SuiTracker extends SuiMapper implements TrackerKeyHandler {
     _setArtifactAsSuggestion(artifact: SmoSelection): void;
     _highlightModifier(): void;
     _highlightActiveVoice(selection: SmoSelection): void;
+    /**
+     * Replace the selection with all the notes of one voice in every measure that has a selection.
+     * The whole of each measure is used, not just the selected notes.  Only notes that have been
+     * rendered can be selected.  This changes only the selection: it makes no change to the score,
+     * creates no voice, and records no undo.  If there are no notes to select, nothing changes.
+     * @param voice the voice to select (0-3)
+     * @returns true if the selection was replaced
+     */
+    selectVoice(voice: number): boolean;
     selectActiveVoice(): void;
     highlightSelection(): void;
     /**

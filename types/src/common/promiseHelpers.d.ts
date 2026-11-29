@@ -15,6 +15,8 @@ export interface PromiseParameters {
  */
 export declare function TEmptyPromise<T>(obj: T): Promise<T>;
 /**
+ * Helpers from before async/await was available.  The application itself no longer uses
+ * them; this class is kept, unchanged, for external applications that call it.
  * @internal
  */
 export declare class PromiseHelpers {

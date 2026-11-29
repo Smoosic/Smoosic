@@ -2,7 +2,7 @@
 // Copyright (c) Aaron David Newman 2021.
 import { SmoSelection } from '../../smo/xform/selections';
 import { SmoScore } from '../../smo/data/score';
-import { InstallDialog, DialogDefinition, SuiDialogParams } from './dialog';
+import { InstallDialog, SuiDialogParams } from './dialog';
 import { SmoArticulation } from '../../smo/data/noteModifiers';
 import { replaceVueRoot, modalContainerId } from '../common';
 import { DialogButtonDefinition } from '../buttons/button';

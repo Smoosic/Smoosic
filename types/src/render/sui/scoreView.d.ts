@@ -256,6 +256,10 @@ export declare abstract class SuiScoreView implements layoutProvider {
      * Update the staff ID when the view changes
      */
     setMappedStaffIds(): void;
+    /**
+     * Show the displayed part again, from the stored score.  Does nothing if a part is not displayed.
+     * A part can be several staves, e.g. a piano part, so a single displayed staff is not the test.
+     */
     resetPartView(): void;
     /**
      * Exposes a part:  hides non-part staves, shows part staves.

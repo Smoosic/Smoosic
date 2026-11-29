@@ -1,13 +1,11 @@
 // [Smoosic](https://github.com/AaronDavidNewman/Smoosic)
 // Copyright (c) Aaron David Newman 2021.
-import { SuiDialogBase, SuiDialogParams, DialogDefinition, InstallDialog } from './dialog';
+import { SuiDialogParams, InstallDialog } from './dialog';
 import { SmoScore } from '../../smo/data/score';
 import { SmoScoreArchive } from '../fileio/scoreArchive';
 import { XmlToSmo } from '../../smo/mxml/xmlToSmo';
 import { SmoToXml } from '../../smo/mxml/smoToXml';
 import { SuiScoreViewOperations } from '../../render/sui/scoreViewOperations';
-import { SuiFileDownloadComponent } from './components/fileDownload';
-import { SuiDialogAdapterBase, SuiComponentAdapter } from './adapter';
 import { addFileLink } from '../../common/htmlHelpers';
 import { SmoToMidi } from '../../smo/midi/smoToMidi';
 import { MidiToSmo } from '../../smo/midi/midiToSmo';

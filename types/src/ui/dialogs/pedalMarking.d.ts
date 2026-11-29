@@ -1,7 +1,6 @@
-import { DialogDefinition, SuiDialogParams } from './dialog';
 import { SmoPedalMarking } from '../../smo/data/staffModifiers';
 import { SuiScoreViewOperations } from '../../render/sui/scoreViewOperations';
-import { SuiComponentAdapter, SuiDialogAdapterBase } from './adapter';
+import { SuiComponentAdapter } from './adapter';
 /**
  * Organ pedal markings
  * @category SuiDialog
@@ -24,12 +23,4 @@ export declare class SuiPedalMarkingAdapter extends SuiComponentAdapter {
     set startMark(val: boolean);
     get releaseMark(): boolean;
     set releaseMark(val: boolean);
-}
-/**
- * @category SuiDialog
- */
-export declare class SuiPedalMarkingDialog extends SuiDialogAdapterBase<SuiPedalMarkingAdapter> {
-    static dialogElements: DialogDefinition;
-    constructor(parameters: SuiDialogParams);
-    changed(): Promise<void>;
 }

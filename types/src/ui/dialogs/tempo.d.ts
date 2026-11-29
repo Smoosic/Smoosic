@@ -1,7 +1,6 @@
 import { SmoTempo, SmoTempoNumberAttribute, SmoTempoStringAttribute, SmoTempoBooleanAttribute } from '../../smo/data/measureModifiers';
 import { SuiScoreViewOperations } from '../../render/sui/scoreViewOperations';
-import { DialogDefinition, SuiDialogParams } from './dialog';
-import { SuiComponentAdapter, SuiDialogAdapterBase } from './adapter';
+import { SuiComponentAdapter } from './adapter';
 import { SmoMeasure } from '../../smo/data/measure';
 /**
  * Manage tempo map for the score
@@ -22,7 +21,7 @@ export declare class SuiTempoAdapter extends SuiComponentAdapter {
     cancel(): Promise<void>;
     get applyToAll(): boolean;
     set applyToAll(val: boolean);
-    commit(): Promise<any>;
+    commit(): Promise<void>;
     get tempoText(): string;
     set tempoText(value: string);
     get tempoMode(): string;
@@ -37,14 +36,4 @@ export declare class SuiTempoAdapter extends SuiComponentAdapter {
     set beatDuration(value: number);
     get yOffset(): number;
     set yOffset(value: number);
-}
-/**
- * @category SuiDialog
- */
-export declare class SuiTempoDialog extends SuiDialogAdapterBase<SuiTempoAdapter> {
-    static dialogElements: DialogDefinition;
-    showHideCustom(): void;
-    changed(): Promise<void>;
-    initialValue(): void;
-    constructor(parameters: SuiDialogParams);
 }

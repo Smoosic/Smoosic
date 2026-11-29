@@ -27,7 +27,7 @@ export declare class SuiTieAdapter extends SuiComponentAdapter {
     set cp1(value: number);
     get cp2(): number;
     set cp2(value: number);
-    commit(): Promise<any>;
+    commit(): Promise<void>;
     cancel(): Promise<void>;
     remove(): Promise<void>;
 }
