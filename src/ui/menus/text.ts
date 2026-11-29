@@ -65,7 +65,7 @@ const chordChangeDialogMenuOption: SuiConfiguredMenuOption = {
       return;
     }
     const lyrics = note.getChords();
-    const lyric = lyrics.length > 0 ? null : lyrics[0];
+    const lyric = lyrics.length > 0 ? lyrics[0] : null;
     SuiChordChangeDialogVue(      {
         completeNotifier: menu.completeNotifier!,
         view: menu.view,
