@@ -328,14 +328,15 @@ export const SuiPitchDialogVue = (parameters: SuiDialogParams) => {
   }, {
     classes: '',
     icon: '',
-    id: 'moveLeft',
+    id: 'growLeft',
     hotkey: 'Shift \u2190',
     label: 'Grow Left',
     callback: letterCb,
     state: 'unselected',
     group: 'Letters'
   }]);
-  parameters.view.tracker.moveSelectionRight();
+  // The dialog acts on the selected notes.  A letter button moves the selection on, as typing the
+  // letter does (setPitch, when auto-advance is on); opening the dialog does not move it.
   // Undo on cancel for any changes made
   parameters.view.groupUndo(true);
   const commitCb = async () => {
