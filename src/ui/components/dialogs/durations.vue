@@ -35,7 +35,7 @@ lines.push(`<p class="text-muted">Use shift + arrow keys to select notes.</p>`);
           <span class="float-end" :for="getId('add-button')">Increase Duration</span>
         </div>
         <div class="col col-6">
-          <button :domId="getId('add-button')" @click.prevent="increaseDurationCb" :class="buttonClass">
+          <button :id="getId('add-button')" @click.prevent="increaseDurationCb" :class="buttonClass">
             <span class="icon icon-smo icon-duration_grow  me-2 h4"></span>
             <span class="ms-2 fs-1">.</span>
           </button>
@@ -46,7 +46,7 @@ lines.push(`<p class="text-muted">Use shift + arrow keys to select notes.</p>`);
           <span class="float-end" :for="getId('remove-button')">Decrease Duration</span>
         </div>
         <div class="col col-6">
-          <button :domId="getId('remove-button')" @click.prevent="decreaseDurationCb" :class="buttonClass">
+          <button :id="getId('remove-button')" @click.prevent="decreaseDurationCb" :class="buttonClass">
             <span class="icon icon-smo icon-duration_less  me-2 h4"></span>
             <span class="ms-2 fs-1 font-monospace">,</span>
           </button>
@@ -54,10 +54,10 @@ lines.push(`<p class="text-muted">Use shift + arrow keys to select notes.</p>`);
       </div>
       <div :class="rowClass">
         <div class="col col-6">
-          <span class="float-end" :for="getId('slash-button')">Add Dot</span>
+          <span class="float-end" :for="getId('add-dot-button')">Add Dot</span>
         </div>
         <div class="col col-6">
-          <button :domId="getId('slash-button')" @click.prevent="addDotCb" :class="buttonClass">
+          <button :id="getId('add-dot-button')" @click.prevent="addDotCb" :class="buttonClass">
             <div class="col align-self-start">
               <span class="icon icon-smo icon-duration_grow_dot  me-2 h4"></span>
               <span class="ms-2 fs-1">&gt;</span>
@@ -67,10 +67,10 @@ lines.push(`<p class="text-muted">Use shift + arrow keys to select notes.</p>`);
       </div>
       <div :class="rowClass">
         <div class="col col-6">
-          <span class="float-end" :for="getId('slash-button')">Remove Dot</span>
+          <span class="float-end" :for="getId('remove-dot-button')">Remove Dot</span>
         </div>
         <div class="col col-6">
-          <button :domId="getId('slash-button')" @click.prevent="removeDotCb" :class="buttonClass">
+          <button :id="getId('remove-dot-button')" @click.prevent="removeDotCb" :class="buttonClass">
             <div class="col align-self-start">
               <span class="icon icon-smo icon-duration_less_dot  me-2 h4"></span>
               <span class="ms-2 fs-1">&lt;</span>
