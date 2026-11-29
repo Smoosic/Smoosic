@@ -5,8 +5,9 @@ export declare const SuiFileUploadDialog: (parameters: SuiDialogParams) => Promi
  * Tell the user a file could not be opened.  The open score is left as it is.
  * @param parameters dialog parameters
  * @param message why the file could not be read
+ * @param headline title of the message
  */
-export declare const showLoadError: (parameters: SuiDialogParams, message: string) => Promise<void>;
+export declare const showLoadError: (parameters: SuiDialogParams, message: string, headline?: string) => Promise<void>;
 /**
  * Call before replacing the open score with another (New, Open, Import, Library).  If the score
  * has unsaved changes, ask the user whether to save first.  If they save in a lossy format

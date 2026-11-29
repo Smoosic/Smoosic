@@ -205,6 +205,11 @@ export declare class SmoSystemStaff implements SmoObjectParams {
     getTiedPitchesForNextMeasure(measureIndex: number): Pitch[];
     getTabStaveForMeasure(selector: SmoSelector): SmoTabStave | undefined;
     getTabStavesForMeasureRow(measures: SmoMeasure[]): SmoTabStave[];
+    /**
+     * Replace all the staff modifiers: text brackets go in `textBrackets`, everything else in `modifiers`.
+     * @param mods the slurs, ties, hairpins, text brackets and so on
+     */
+    _setRenderableModifiers(mods: StaffModifierBase[]): void;
     addStaffModifier(modifier: StaffModifierBase): void;
     removeStaffModifier(modifier: StaffModifierBase): void;
     /**
@@ -221,7 +226,12 @@ export declare class SmoSystemStaff implements SmoObjectParams {
     setLyricAdjustWidth(adjustNoteWidth: boolean): void;
     setChordFont(fontInfo: FontInfo): void;
     setChordAdjustWidth(adjustNoteWidth: boolean): void;
+    /**
+     * Add a copy of a text bracket, replacing a text bracket with the same endpoints.  The copy keeps
+     * the bracket's id, so that it can be found again (to edit, undo or remove it).
+     */
     addTextBracket(bracketParams: SmoStaffTextBracket): void;
+    /** Remove the text bracket with these endpoints */
     removeTextBracket(bracketParams: SmoStaffTextBracket): void;
     getTextBracketsStartingAt(selector: SmoSelector): SmoStaffTextBracket[];
     getSlursStartingAt(selector: SmoSelector): StaffModifierBase[];
