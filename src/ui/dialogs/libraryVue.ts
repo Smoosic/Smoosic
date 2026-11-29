@@ -6,7 +6,7 @@ import { SmoLibrary } from '../fileio/library';
 import { SmoUiConfiguration } from '../configuration';
 import libraryComp from '../components/dialogs/library.vue';
 import { replaceVueRoot, modalContainerId } from '../common';
-import { confirmReplaceScore } from './fileDialogs';
+import { confirmReplaceScore, showLoadError } from './fileDialogs';
 
 /**
  * Vue-based replacement for SuiLibraryDialog (src/ui/dialogs/library.ts),
@@ -24,9 +24,17 @@ export const SuiLibraryDialogVue = async (
   parameters: SuiDialogParams,
   config: SmoUiConfiguration
 ): Promise<void> => {
-  const rootId = replaceVueRoot(modalContainerId);
   const topLib: SmoLibrary = reactive(new SmoLibrary({ url: config.libraryUrl }));
-  await topLib.load();
+  try {
+    await topLib.load();
+  } catch (e: any) {
+    // for example when offline: say so, instead of showing nothing
+    console.warn(`could not load the music library ${config.libraryUrl}: ${e?.message ?? e}`);
+    await showLoadError(parameters,
+      'The music library could not be loaded.  Check the network connection and try again.', 'Music Library');
+    return;
+  }
+  const rootId = replaceVueRoot(modalContainerId);
 
   // The chosen score is loaded after the library dialog has closed, once the user has been
   // asked about any unsaved changes in the open score.

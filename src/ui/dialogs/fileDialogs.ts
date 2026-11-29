@@ -124,11 +124,13 @@ export const SuiFileUploadDialog = async (parameters: SuiDialogParams) => {
  * Tell the user a file could not be opened.  The open score is left as it is.
  * @param parameters dialog parameters
  * @param message why the file could not be read
+ * @param headline title of the message
  */
-export const showLoadError = async (parameters: SuiDialogParams, message: string) => {
+export const showLoadError = async (parameters: SuiDialogParams, message: string,
+  headline: string = 'Could not open file') => {
   const okCb = async () => {}
   const rootId = replaceVueRoot(modalContainerId);
-  const appParams = { domId: rootId, okCb, message, headline: 'Could not open file' };
+  const appParams = { domId: rootId, okCb, message, headline };
   await InstallDialog({
     root: rootId,
     app: messageDialog,

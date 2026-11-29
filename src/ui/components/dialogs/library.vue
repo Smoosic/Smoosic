@@ -52,7 +52,12 @@ const canLoad = computed<boolean>(() => selectedNode.value !== null && selectedN
 // is picked up automatically -- SmoLibrary itself is unmodified.
 const loadChildrenIfNeeded = async (node: SmoLibrary): Promise<void> => {
   if (node.format === 'library' && !node.loaded) {
-    await node.load();
+    try {
+      await node.load();
+    } catch (e: any) {
+      // a folder that cannot be fetched (for example offline) stays empty
+      console.warn(`could not load library folder ${node.url}: ${e?.message ?? e}`);
+    }
   }
 };
 const tags = computed<string[]>(() => {

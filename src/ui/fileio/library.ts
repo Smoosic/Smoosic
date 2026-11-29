@@ -80,20 +80,18 @@ export class SmoLibrary {
   static get parameterArray() {
     return ['children', 'metadata', 'format', 'url'];
   }
+  /**
+   * Fetch this library's contents from its url, once.
+   * @throws Error when the library cannot be fetched or read
+   */
   async load() {
-    const self = this;
     if (this.loaded) {
       return;
     }
     const loader = new SuiXhrLoader(this.url!);
-    return new Promise<void>((resolve) => {
-      loader.loadAsync().then(() => {
-        const jsonObj = JSON.parse(loader.value);
-        self.initialize(jsonObj);
-        self.loaded = true;
-        resolve();
-      });
-    });
+    const text = await loader.loadTextAsync();
+    this.initialize(JSON.parse(text));
+    this.loaded = true;
   }
   _inheritMetadata(parent: any) {
     // eslint-disable-next-line

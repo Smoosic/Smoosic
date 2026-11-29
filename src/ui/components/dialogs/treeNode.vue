@@ -18,7 +18,12 @@ const isExpanded = computed(() => !!props.expanded[props.node.url ?? '']);
 const isSelected = computed(() => !!props.node.url && props.node.url === props.selectedUrl);
 onMounted(async () => {
   if (isFolder.value && !props.node.loaded) {
-    await props.node.load();
+    try {
+      await props.node.load();
+    } catch (e: any) {
+      // a folder that cannot be fetched (for example offline) stays empty
+      console.warn(`could not load library folder ${props.node.url}: ${e?.message ?? e}`);
+    }
   }
 });
 

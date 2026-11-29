@@ -78,7 +78,23 @@ export class SuiXhrLoader {
    * @throws Error with a message that can be shown to the user
    */
   async loadScoreAsync(): Promise<string> {
-    const buffer = await new Promise<ArrayBuffer>((resolve, reject) => {
+    const buffer = await this._fetchBuffer();
+    this.value = await SmoScoreArchive.unpack(buffer);
+    return this.value;
+  }
+  /**
+   * Load a text file, such as a JSON library index.
+   * @returns promise resolved with the text of the file
+   * @throws Error with a message that can be shown to the user, when the file cannot be fetched
+   */
+  async loadTextAsync(): Promise<string> {
+    const buffer = await this._fetchBuffer();
+    this.value = new TextDecoder('utf-8').decode(buffer).replace(/^﻿/, '');
+    return this.value;
+  }
+  /** fetch the file, failing on a network error or an error status */
+  _fetchBuffer(): Promise<ArrayBuffer> {
+    return new Promise<ArrayBuffer>((resolve, reject) => {
       const req = new XMLHttpRequest();
       req.addEventListener('load', () => {
         if (req.status >= 400) {
@@ -92,7 +108,5 @@ export class SuiXhrLoader {
       req.open('GET', this.path);
       req.send();
     });
-    this.value = await SmoScoreArchive.unpack(buffer);
-    return this.value;
   }
 }
