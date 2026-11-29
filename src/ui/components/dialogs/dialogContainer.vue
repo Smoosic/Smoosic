@@ -12,7 +12,9 @@ interface Props {
   classes?: string,
   enable?: Boolean,
   enableCancelRemove?: Boolean,
-  initialPosition?: { top: number, left: number }
+  initialPosition?: { top: number, left: number },
+  /** one Close button instead of OK and Cancel, for dialogs that apply each change as it is made */
+  closeOnly?: Boolean
 };
 const props = defineProps<Props>();
 const enable = props.enable !== undefined ? toRef(props, 'enable') : ref(true);
@@ -35,7 +37,7 @@ const draggable = draggableSession(getDomId(), undefined, props.initialPosition)
       </div>
       <slot></slot>
       <DialogButtons :enable="enable" :enableCancelRemove="props.enableCancelRemove" :commitCb="props.commitCb"
-       :cancelCb="props.cancelCb" :removeCb="props.removeCb" />
+       :cancelCb="props.cancelCb" :removeCb="props.removeCb" :closeOnly="props.closeOnly" />
     </div>
   </div>
 </template>
