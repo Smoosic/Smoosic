@@ -288,8 +288,16 @@ export declare class SmoStaffHairpin extends StaffModifierBase {
     hairpinType: number;
     startSelector: SmoSelector;
     endSelector: SmoSelector;
+    /**
+     * Enumerations, saved by name
+     */
+    static get serializedEnums(): Record<string, Record<string, number>>;
+    /**
+     * offsets, saved as whole numbers
+     */
+    static get integerAttributes(): string[];
     serialize(): SmoStaffHairpinParamsSer;
-    constructor(params: SmoStaffHairpinParams);
+    constructor(hairpinParams: SmoStaffHairpinParams);
 }
 /**
  * constructor params for {@link SmoStaffTextBracket}
@@ -386,9 +394,13 @@ export declare class SmoStaffTextBracket extends StaffModifierBase {
     line: number;
     startSelector: SmoSelector;
     endSelector: SmoSelector;
+    /**
+     * Enumerations, saved by name
+     */
+    static get serializedEnums(): Record<string, Record<string, number>>;
     serialize(): SmoStaffTextBracketParamsSer;
     serializeWithId(): SmoStaffTextBracketParamsSer;
-    constructor(params: SmoStaffTextBracketParams);
+    constructor(bracketParams: SmoStaffTextBracketParams);
 }
 /**
  * used for debugging
@@ -525,9 +537,17 @@ export declare class SmoSlur extends StaffModifierBase {
     cp2y: number;
     startSelector: SmoSelector;
     endSelector: SmoSelector;
+    /**
+     * Enumerations, saved by name
+     */
+    static get serializedEnums(): Record<string, Record<string, number>>;
+    /**
+     * offsets and control points, saved as whole numbers
+     */
+    static get integerAttributes(): string[];
     serialize(): SmoSlurParamsSer;
     get controlPoints(): SvgPoint[];
-    constructor(params: SmoSlurParams);
+    constructor(slurParams: SmoSlurParams);
 }
 /**
  * Map pitch indices of the tie line
@@ -609,6 +629,10 @@ export declare class SmoTie extends StaffModifierBase {
     static get vexParameters(): string[];
     static isTie(modifier: SmoTie | SmoModifierBase): modifier is SmoTie;
     static createLines(fromNote: SmoNote, toNote: SmoNote): TieLine[];
+    /**
+     * offsets and control points, saved as whole numbers
+     */
+    static get integerAttributes(): string[];
     serialize(): SmoTieParamsSer;
     checkLines(fromNote: SmoNote, toNote: SmoNote): void;
     constructor(params: SmoTieParams);
@@ -725,6 +749,10 @@ export declare class SmoTabTie extends StaffModifierBase {
     };
     static get defaults(): SmoTabTieParams;
     static get parameterArray(): string[];
+    /**
+     * Enumerations, saved by name
+     */
+    static get serializedEnums(): Record<string, Record<string, number>>;
     constructor(params: SmoTabTieParams);
     serialize(): Partial<SmoTabTieParamsSer>;
 }

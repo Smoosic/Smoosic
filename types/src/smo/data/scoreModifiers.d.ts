@@ -462,6 +462,10 @@ export declare class SmoSystemGroup extends SmoScoreModifierBase {
     startSelector: SmoSelector;
     endSelector: SmoSelector;
     attrs: SmoAttrs;
+    /**
+     * Enumerations, saved by name
+     */
+    static get serializedEnums(): Record<string, Record<string, number>>;
     constructor(params: SmoSystemGroupParams);
     stavesOverlap(group: SmoSystemGroup): boolean;
     measuresOverlap(group: SmoSystemGroup): boolean;

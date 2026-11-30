@@ -257,6 +257,10 @@ export declare class SmoMeasure implements SmoMeasureParams, TickMappable {
     static get defaultAttributes(): string[];
     static get formattingOptions(): string[];
     static get columnMappedAttributes(): string[];
+    /**
+     * Display state: read when present (the undo buffer keeps it) but not saved with the score
+     */
+    static get displayAttributes(): string[];
     static get serializableAttributes(): any;
     /**
     // Return true if the time signatures are the same, for display purposes (e.g. if a time sig change

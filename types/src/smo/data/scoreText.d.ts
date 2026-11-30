@@ -84,6 +84,11 @@ export declare class SmoScoreText extends SmoScoreModifierBase {
     tryParseUnicode(): void;
     offsetX(offset: number): void;
     offsetY(offset: number): void;
+    /**
+     * The classes that are saved: the constructor adds the text's generated id, which is different each
+     * time the score is loaded, so it is left out.
+     */
+    static classesToSave(classes: string): string;
     serialize(): SmoScoreTextSer;
     static get attributes(): string[];
     static get simpleAttributes(): string[];
@@ -116,9 +121,10 @@ export interface SmoTextBlockSer {
      */
     text: SmoScoreTextSer;
     /**
-     * position relative to other blocks
+     * position relative to other blocks: the name of one of {@link SmoTextGroup.relativePositions}.
+     * Scores saved before names were used have the number.
      */
-    position: number;
+    position: string | number;
 }
 /**
  * Used to place text imported from other formats, e.g. music xml
@@ -237,7 +243,7 @@ export declare class SmoTextGroup extends SmoScoreModifierBase {
     };
     static get paginations(): {
         EVERY: number;
-        EVENT: number;
+        EVEN: number;
         ODD: number;
         ONCE: number;
         SUBSEQUENT: number;
@@ -287,6 +293,14 @@ export declare class SmoTextGroup extends SmoScoreModifierBase {
     static deserialize(jObj: SmoTextGroupParamsSer): SmoTextGroup;
     static deserializePreserveId(jObj: any): SmoTextGroup;
     static getPagedTextGroups(tg: SmoTextGroup, pages: number, pageHeight: number): SmoTextGroup[];
+    /**
+     * Enumerations, saved by name
+     */
+    static get serializedEnums(): Record<string, Record<string, number>>;
+    /**
+     * Enumerations of a text block, saved by name
+     */
+    static get blockSerializedEnums(): Record<string, Record<string, number>>;
     serialize(): SmoTextGroupParamsSer;
     constructor(params: SmoTextGroupParams);
     scaleText(scale: number): void;
