@@ -210,9 +210,24 @@ export class SmoScoreText extends SmoScoreModifierBase {
     this.y += offset;
   }
 
+  /**
+   * The classes that are saved: the constructor adds the text's generated id, which is different each
+   * time the score is loaded, so it is left out.
+   */
+  static classesToSave(classes: string): string {
+    return classes.split(/\s+/).filter((cls) => cls.length && !/^(auto|smo)\d+$/.test(cls)).join(' ');
+  }
   serialize(): SmoScoreTextSer {
     const params: Partial<SmoScoreTextSer> = {};
     smoSerialize.serializedMergeNonDefault(SmoScoreText.defaults, SmoScoreText.attributes, this, params);
+    if (typeof (params.classes) === 'string') {
+      params.classes = SmoScoreText.classesToSave(params.classes);
+      if (params.classes === SmoScoreText.defaults.classes) {
+        delete params.classes;
+      }
+    }
+    smoSerialize.serializeFontInfoNonDefault(params, SmoScoreText.defaults.fontInfo);
+    smoSerialize.roundAttributes(params, ['x', 'y'], SmoScoreText.defaults);
     params.ctor = 'SmoScoreText';
     if (!isSmoScoreTextSer(params)) {
       throw ('bad score text ')
@@ -231,7 +246,7 @@ export class SmoScoreText extends SmoScoreModifierBase {
     super('SmoScoreText');
     let rx = '';
     smoSerialize.serializedMerge(SmoScoreText.attributes, SmoScoreText.defaults, this);
-    smoSerialize.serializedMerge(SmoScoreText.attributes, parameters, this);
+    smoSerialize.serializedMerge(SmoScoreText.attributes, smoSerialize.coerceTypes({ ...parameters }, SmoScoreText.defaults), this);
 
     if (!this.classes) {
       this.classes = '';
@@ -274,9 +289,10 @@ export interface SmoTextBlockSer {
    */
   text: SmoScoreTextSer,
   /**
-   * position relative to other blocks
+   * position relative to other blocks: the name of one of {@link SmoTextGroup.relativePositions}.
+   * Scores saved before names were used have the number.
    */
-  position: number
+  position: string | number
 }
 /**
  * Used to place text imported from other formats, e.g. music xml
@@ -387,7 +403,7 @@ function isTextBlockSer(params: Partial<SmoTextBlockSer>): params is SmoTextBloc
   if (!params.text) {
     return false;
   }
-  if (!(typeof(params.position) === 'number')) {
+  if (!(typeof(params.position) === 'number' || typeof(params.position) === 'string')) {
     return false;
   }
   return true;
@@ -420,7 +436,7 @@ export class SmoTextGroup extends SmoScoreModifierBase {
     };
   }
   static get paginations() {
-    return { EVERY: 1, EVENT: 2, ODD: 3, ONCE: 4, SUBSEQUENT: 5 };
+    return { EVERY: 1, EVEN: 2, ODD: 3, ONCE: 4, SUBSEQUENT: 5 };
   }
 
   // The position of block n relative to block n-1.  Each block
@@ -740,16 +756,33 @@ export class SmoTextGroup extends SmoScoreModifierBase {
     }
     return rv;
   }
+  /**
+   * Enumerations, saved by name
+   */
+  static get serializedEnums(): Record<string, Record<string, number>> {
+    return {
+      justification: SmoTextGroup.justifications, relativePosition: SmoTextGroup.relativePositions,
+      pagination: SmoTextGroup.paginations, purpose: SmoTextGroup.purposes
+    };
+  }
+  /**
+   * Enumerations of a text block, saved by name
+   */
+  static get blockSerializedEnums(): Record<string, Record<string, number>> {
+    return { position: SmoTextGroup.relativePositions };
+  }
   serialize(): SmoTextGroupParamsSer {
     const params: Partial<SmoTextGroupParamsSer> = {
       textBlocks: []
     };
     smoSerialize.serializedMergeNonDefault(SmoTextGroup.defaults, SmoTextGroup.nonTextAttributes, this, params);
+    smoSerialize.roundAttributes(params, ['musicXOffset', 'musicYOffset'], SmoTextGroup.defaults);
+    smoSerialize.serializeEnums(params, SmoTextGroup.serializedEnums);
     this.textBlocks.forEach((blk: SmoTextBlock) => {
-      
-      const blockSer: Partial<SmoTextBlockSer> = {
+
+      const blockSer: Partial<SmoTextBlockSer> = smoSerialize.serializeEnums({
         position: blk.position
-      }
+      }, SmoTextGroup.blockSerializedEnums);
 
       blockSer.text = blk.text.serialize();
       if (!isTextBlockSer(blockSer)) {
@@ -771,9 +804,15 @@ export class SmoTextGroup extends SmoScoreModifierBase {
     }
     this.textBlocks = [];
     smoSerialize.serializedMerge(SmoTextGroup.nonTextAttributes, SmoTextGroup.defaults, this);
-    smoSerialize.serializedMerge(SmoTextGroup.nonTextAttributes, params, this);
+    smoSerialize.serializedMerge(SmoTextGroup.nonTextAttributes, smoSerialize.coerceTypes(
+      smoSerialize.deserializeEnums({ ...params }, SmoTextGroup.serializedEnums), SmoTextGroup.defaults), this);
     if (params.textBlocks) {
       params.textBlocks.forEach((block: SmoTextBlock) => {
+        // block positions are saved by name
+        smoSerialize.deserializeEnums(block, SmoTextGroup.blockSerializedEnums);
+        if (typeof (block.position) !== 'number') {
+          block.position = SmoTextGroup.relativePositions.RIGHT;
+        }
         this.textBlocks.push(block);
       });
     }

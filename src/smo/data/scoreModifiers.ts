@@ -820,10 +820,20 @@ export class SmoSystemGroup extends SmoScoreModifierBase {
   startSelector: SmoSelector = SmoSelector.default;
   endSelector: SmoSelector = SmoSelector.default;
   attrs: SmoAttrs;
+  /**
+   * Enumerations, saved by name
+   */
+  static get serializedEnums(): Record<string, Record<string, number>> {
+    return {
+      leftConnector: SmoSystemGroup.connectorTypes, rightConnector: SmoSystemGroup.connectorTypes,
+      mapType: SmoSystemGroup.mapTypes
+    };
+  }
   constructor(params: SmoSystemGroupParams) {
     super('SmoSystemGroup');
     smoSerialize.serializedMerge(SmoSystemGroup.attributes, SmoSystemGroup.defaults, this);
-    smoSerialize.serializedMerge(SmoSystemGroup.attributes, params, this);
+    smoSerialize.serializedMerge(SmoSystemGroup.attributes, smoSerialize.coerceTypes(
+      smoSerialize.deserializeEnums({ ...params }, SmoSystemGroup.serializedEnums), SmoSystemGroup.defaults), this);
     this.attrs = {
       id: getId().toString(),
       type: 'SmoSystemGroup'
@@ -845,6 +855,7 @@ export class SmoSystemGroup extends SmoScoreModifierBase {
   serialize(): SmoSystemGroupParamsSer {
     const params: Partial<SmoSystemGroupParamsSer> = {};
     smoSerialize.serializedMergeNonDefault(SmoSystemGroup.defaults, SmoSystemGroup.attributes, this, params);
+    smoSerialize.serializeEnums(params, SmoSystemGroup.serializedEnums);
     params.ctor = 'SmoSystemGroup';
     if (!isSmoSystemGroupParamsSer(params)) {
       throw 'bad system group ' + JSON.stringify(params);
