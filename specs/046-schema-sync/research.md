@@ -34,6 +34,7 @@ An inventory script loaded the default score and all 57 library scores (50 `.jso
 
 ### D4. Integers for coordinates and offsets, rounded on save
 - **Decision**: `serialize()` rounds XY coordinates and offsets: lyric `translateX/Y`, dynamic offsets, score text `x/y`, text group `musicXOffset/musicYOffset`, measure text `adjustX/Y`, repeat symbol, volta, tempo and hairpin offsets, slur offsets and control points, tie shifts and control points, measure format `customStretch/padLeft`. Values in memory are not rounded.
+- **Effect on the Demos pictures** (found while running the checks): the view copies a score by serializing it, so the rounding applies as soon as a score is opened. In 7 of the 8 reference scores the title or composer text had fractional positions and moves by under half a pixel, changing 65–407 pixels per page. Smoosic `main`, and this branch with only score text rounding turned off, match all the old baselines, so this is the only change. The maintainer approved new baselines for those 7 scores.
 - **Not integers** (a decision #59 did not cover): page width and height, margins and gaps, and other lengths and scales stay decimals. They are sizes, not positions, and A4 and millimeter margins are not whole pixels.
 
 ### D5. Display state is not saved; copy, paste and undo restore it separately
