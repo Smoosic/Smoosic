@@ -32,8 +32,8 @@ This is a completely new Github project.  It contains 5 repositories (so far):
 6. [SmoScores](https://github.com/Smoosic/SmoScores)  The repository for music written in SMO, or for the SMO application.  Scores loaded from the application library come from here.  Contributions and fixes to the default library are welcome.
 1. [vexflow_smoosic](https://github.com/Smoosic/vexflow_smoosic) repository contains the vexflow engraving library described above.
 2. [SmoSounds](https://github.com/Smoosic/SmoSounds) library contains .mp3 samples used for audio playback.
-4. [SmoSchema](https://github.com/Smoosic/SmoSchema) contains the definition of the Serializable Music Objects that Smoosic 
-uses to persist files. 
+4. [SmoSchema](https://github.com/Smoosic/SmoSchema) contains the JSON schema of the Serializable Music Objects that Smoosic 
+uses to persist files, and a validator.  It is the only copy of the schema.  Smoosic's tests use it as a dev dependency (`smoschema`), or the SmoSchema checkout beside this one if there is one, and check in strict mode that what Smoosic saves matches it.
 
 
 ## I'd like to help
