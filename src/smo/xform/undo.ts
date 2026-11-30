@@ -130,7 +130,7 @@ export class UndoBuffer {
     // a score is serialized in the abbreviated form, with shorter key names
     const keyOf = (name: string): string => {
       if (json.dictionary) {
-        const token = smoSerialize.tokenValues[name];
+        const token = (smoSerialize.tokenValues as Record<string, string>)[name];
         return typeof (token) === 'string' ? token : name;
       }
       return name;
