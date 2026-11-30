@@ -118,7 +118,7 @@
 - [X] T035 Update Smoosic/changes.md with the format and API changes
 - [X] T036 Run `npx tsc --noEmit`, every unit suite in package.json, `npm run types`, `npm run build` in Smoosic; commit types/ and changes.md (#61)
 - [X] T037 Run the SmoSchema validator on its sample in lenient and strict mode
-- [ ] T038 Push the four branches and open four PRs with dependencies, merge order, `Fixes` lines, small fixes found, and the lock-file note in the Smoosic PR
+- [X] T038 Push the four branches and open four PRs with dependencies, merge order, `Fixes` lines, small fixes found, and the lock-file note in the Smoosic PR
 
 ---
 
