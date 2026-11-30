@@ -564,6 +564,169 @@ export class smoSerialize {
     });
   }
 
+  /**
+   * Enumerations are numbers in memory and names in a saved score.  Replace each enumerated
+   * number in `params` with its name.  A number with no name is removed, so the default applies
+   * when the score is loaded.
+   * @param {*} params - serialized object, changed in place
+   * @param {Record<string, Record<string, number>>} enums - for each attribute, the map of names to numbers
+   * @returns params
+   */
+  static serializeEnums(params, enums) {
+    Object.keys(enums).forEach((attr) => {
+      const value = params[attr];
+      if (typeof (value) === 'number') {
+        const name = Object.keys(enums[attr]).find((key) => enums[attr][key] === value);
+        if (typeof (name) === 'string') {
+          params[attr] = name;
+        } else {
+          delete params[attr];
+        }
+      }
+    });
+    return params;
+  }
+
+  /**
+   * The inverse of serializeEnums, used when a score is loaded.  A name becomes its number.  Scores
+   * saved before names were used have numbers, which are kept; numbers saved as text ('1') become numbers.
+   * Anything else is removed, so the default applies.
+   * @param {*} params - constructor parameters, changed in place
+   * @param {Record<string, Record<string, number>>} enums - for each attribute, the map of names to numbers
+   * @returns params
+   */
+  static deserializeEnums(params, enums) {
+    if (!params || typeof (params) !== 'object') {
+      return params;
+    }
+    Object.keys(enums).forEach((attr) => {
+      const value = params[attr];
+      if (typeof (value) !== 'string') {
+        return;
+      }
+      if (typeof (enums[attr][value]) === 'number') {
+        params[attr] = enums[attr][value];
+      } else if (value.trim().length && Number.isFinite(Number(value))) {
+        params[attr] = Number(value);
+      } else {
+        delete params[attr];
+      }
+    });
+    return params;
+  }
+
+  /**
+   * Correct values saved with the wrong type in older scores: where the default is a number,
+   * a numeric string becomes a number; where it is a boolean, 'true' and 'false' become booleans.
+   * Values that can't be converted are removed, so the default applies.  Call deserializeEnums
+   * first, since enumeration names are strings whose defaults are numbers.
+   * @param {*} params - constructor parameters, changed in place
+   * @param {*} defaults - the class defaults, which give the expected types
+   * @returns params
+   */
+  static coerceTypes(params, defaults) {
+    if (!params || typeof (params) !== 'object') {
+      return params;
+    }
+    Object.keys(defaults).forEach((attr) => {
+      const def = defaults[attr];
+      const value = params[attr];
+      if (typeof (value) !== 'string') {
+        return;
+      }
+      if (typeof (def) === 'number') {
+        const num = Number(value);
+        if (value.trim().length && Number.isFinite(num)) {
+          params[attr] = num;
+        } else {
+          delete params[attr];
+        }
+      } else if (typeof (def) === 'boolean') {
+        if (value === 'true' || value === 'false') {
+          params[attr] = value === 'true';
+        } else {
+          delete params[attr];
+        }
+      }
+    });
+    return params;
+  }
+
+  /**
+   * Coordinates and offsets are saved as whole numbers.  Round the named attributes; if the rounded
+   * value is the default, leave it out, since defaults are not saved.
+   * @param {*} params - serialized object, changed in place
+   * @param {string[]} attrs - the attributes to round
+   * @param {*} defaults - optional class defaults
+   * @returns params
+   */
+  static roundAttributes(params, attrs, defaults) {
+    attrs.forEach((attr) => {
+      if (typeof (params[attr]) === 'number' && Number.isFinite(params[attr])) {
+        const rounded = Math.round(params[attr]) || 0;
+        if (defaults && defaults[attr] === rounded) {
+          delete params[attr];
+        } else {
+          params[attr] = rounded;
+        }
+      }
+    });
+    return params;
+  }
+
+  /**
+   * The saved form of a font: family, size, weight and style.  Fonts copied from the score's
+   * font list also carry name, purpose and custom, which don't belong to a single text, and very old
+   * scores used pointSize for size.
+   * @param {*} fontInfo - a font, possibly with extra properties
+   * @returns a new object with only the font properties
+   */
+  static serializeFontInfo(fontInfo) {
+    const rv = {};
+    if (!fontInfo || typeof (fontInfo) !== 'object') {
+      return rv;
+    }
+    if (typeof (fontInfo.family) === 'string') {
+      rv.family = fontInfo.family;
+    }
+    let size = fontInfo.size;
+    if (typeof (size) === 'undefined' || size === null) {
+      size = fontInfo.pointSize;
+    }
+    if (typeof (size) === 'string') {
+      size = parseFloat(size);
+    }
+    if (typeof (size) === 'number' && Number.isFinite(size)) {
+      rv.size = size;
+    }
+    if (typeof (fontInfo.weight) === 'string' || typeof (fontInfo.weight) === 'number') {
+      rv.weight = fontInfo.weight.toString();
+    }
+    if (typeof (fontInfo.style) === 'string') {
+      rv.style = fontInfo.style;
+    }
+    return rv;
+  }
+
+  /**
+   * Save `params.fontInfo` in its saved form (see serializeFontInfo), and leave it out if that is the
+   * class default.  Call after serializedMergeNonDefault, which compares the font before it is cleaned up.
+   * @param {*} params - serialized object, changed in place
+   * @param {*} defaultFont - the class default font
+   * @returns params
+   */
+  static serializeFontInfoNonDefault(params, defaultFont) {
+    if (params.fontInfo) {
+      const font = smoSerialize.serializeFontInfo(params.fontInfo);
+      if (JSON.stringify(font) === JSON.stringify(smoSerialize.serializeFontInfo(defaultFont))) {
+        delete params.fontInfo;
+      } else {
+        params.fontInfo = font;
+      }
+    }
+    return params;
+  }
+
   static stringifyAttrs(attrs, obj) {
     let rv = '';
     attrs.forEach((attr) => {

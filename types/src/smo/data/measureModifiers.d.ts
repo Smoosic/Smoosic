@@ -118,7 +118,11 @@ export declare class SmoMeasureFormat extends SmoMeasureModifierBase implements 
     measureIndex: number;
     eq(o: SmoMeasureFormatParams): boolean;
     get isDefault(): boolean;
-    constructor(parameters: SmoMeasureFormatParams);
+    constructor(formatParams: SmoMeasureFormatParams);
+    /**
+     * pixel offsets, saved as whole numbers
+     */
+    static get integerAttributes(): string[];
     serialize(): SmoMeasureFormatParamsSer;
 }
 /**
@@ -151,6 +155,10 @@ export declare class SmoBarline extends SmoMeasureModifierBase {
     static barlineString(inst: SmoBarline): string;
     static get defaults(): SmoBarlineParams;
     static get attributes(): string[];
+    /**
+     * Enumerations, saved by name
+     */
+    static get serializedEnums(): Record<string, Record<string, number>>;
     serialize(): SmoBarlineParamsSer;
     constructor(parameters: SmoBarlineParams | null);
     barline: number;
@@ -204,8 +212,16 @@ export declare class SmoRepeatSymbol extends SmoMeasureModifierBase {
     xOffset: number;
     yOffset: number;
     position: number;
+    /**
+     * Enumerations, saved by name
+     */
+    static get serializedEnums(): Record<string, Record<string, number>>;
+    /**
+     * offsets, saved as whole numbers
+     */
+    static get integerAttributes(): string[];
     serialize(): SmoRepeatSymbolParamsSer;
-    constructor(parameters: SmoRepeatSymbolParams);
+    constructor(symbolParams: SmoRepeatSymbolParams);
 }
 /**
  * Constructor parameters for {@link SmoVolta} (2nd ending)
@@ -264,6 +280,10 @@ export declare class SmoVolta extends SmoMeasureModifierBase {
     endSelector: SmoSelector | null;
     elements: ElementLike[];
     constructor(parameters: SmoVoltaParams);
+    /**
+     * offsets, saved as whole numbers
+     */
+    static get integerAttributes(): string[];
     get id(): string;
     get type(): string;
     static get attributes(): string[];
@@ -310,6 +330,14 @@ export declare class SmoMeasureText extends SmoMeasureModifierBase {
     adjustX: number;
     adjustY: number;
     fontInfo: FontInfo;
+    /**
+     * Enumerations, saved by name
+     */
+    static get serializedEnums(): Record<string, Record<string, number>>;
+    /**
+     * offsets, saved as whole numbers
+     */
+    static get integerAttributes(): string[];
     serialize(): SmoMeasureTextParamsSer;
     constructor(parameters: SmoMeasureTextParams | null);
 }
@@ -361,6 +389,10 @@ export declare class SmoRehearsalMark extends SmoMeasureModifierBase {
     increment: boolean;
     getIncrement(): string;
     getInitial(): "a" | "A" | "1";
+    /**
+     * Enumerations, saved by name
+     */
+    static get serializedEnums(): Record<string, Record<string, number>>;
     serialize(): SmoRehearsalMarkParamsSer;
     constructor(parameters: SmoRehearsalMarkParams);
 }

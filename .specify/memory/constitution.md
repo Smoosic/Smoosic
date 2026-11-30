@@ -17,6 +17,8 @@ A lower priority is rendering regression.  We want to make sure the logic is fre
 ### Principle #1: Serialization
 When features are added to Smoosic, we need to make sure that scores, measures and notes can be serialized and deserialized, including legacy scores that didn't know about these features.  This sometimes means adding default settings for features that are missing.
 
+When a feature adds or changes anything that is saved, update the SMO schema in SmoSchema to match, and keep the strict schema test passing.
+
 ### Principle #2: Music editing and transformation logic (non-UI)
 Transformations of music pitches and lengths, the calculations of selections, accidentals and clefs should be regression tested when new music features are added.
 

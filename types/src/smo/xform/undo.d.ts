@@ -68,6 +68,17 @@ export declare class UndoBuffer {
     };
     static get bufferTypeLabel(): string[];
     static serializeMeasure(measure: SmoMeasure): SmoMeasureParamsSer;
+    /**
+     * The active voice is display state, so a score doesn't save it, but undo should put it back.
+     * Add it to a serialized measure in the undo buffer; SmoMeasure.deserialize reads it.
+     */
+    static addMeasureDisplayState(measure: SmoMeasure, json: any, activeVoiceKey?: string): void;
+    /**
+     * Add display state to the measures of a serialized staff or score in the undo buffer
+     * @param obj a staff or score
+     * @param json its serialized form
+     */
+    static addDisplayState(obj: any, json: any): void;
     buffer: UndoSet[];
     reconcile: number;
     opCount: number;

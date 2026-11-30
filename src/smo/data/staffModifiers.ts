@@ -526,17 +526,33 @@ export class SmoStaffHairpin extends StaffModifierBase {
   hairpinType: number = SmoStaffHairpin.types.CRESCENDO;
   startSelector: SmoSelector = SmoSelector.default;
   endSelector: SmoSelector = SmoSelector.default;
+  /**
+   * Enumerations, saved by name
+   */
+  static get serializedEnums(): Record<string, Record<string, number>> {
+    return { position: SmoStaffHairpin.positions, hairpinType: SmoStaffHairpin.types };
+  }
+  /**
+   * offsets, saved as whole numbers
+   */
+  static get integerAttributes(): string[] {
+    return ['xOffsetLeft', 'xOffsetRight', 'yOffset'];
+  }
   serialize(): SmoStaffHairpinParamsSer {
     const params: Partial<SmoStaffHairpinParamsSer> = {};
     smoSerialize.serializedMergeNonDefault(SmoStaffHairpin.defaults, SmoStaffHairpin.attributes, this, params);
+    smoSerialize.roundAttributes(params, SmoStaffHairpin.integerAttributes, SmoStaffHairpin.defaults);
+    smoSerialize.serializeEnums(params, SmoStaffHairpin.serializedEnums);
     params.ctor = 'SmoStaffHairpin';
     if (!isSmoStaffHairpinParamsSer(params)) {
       throw 'bad hairpin ' + JSON.stringify(params);
     }
     return params;
   }
-  constructor(params: SmoStaffHairpinParams) {
+  constructor(hairpinParams: SmoStaffHairpinParams) {
     super('SmoStaffHairpin');
+    const params = smoSerialize.coerceTypes(
+      smoSerialize.deserializeEnums({ ...hairpinParams }, SmoStaffHairpin.serializedEnums), SmoStaffHairpin.defaults);
     smoSerialize.vexMerge(this, SmoStaffHairpin.defaults);
     smoSerialize.filteredMerge(SmoStaffHairpin.attributes, params, this);
     // If start/end selector on same note, make sure the hairpin extends
@@ -676,9 +692,16 @@ export class SmoStaffTextBracket extends StaffModifierBase {
   line: number = 1;
   startSelector: SmoSelector = SmoSelector.default;
   endSelector: SmoSelector = SmoSelector.default;
+  /**
+   * Enumerations, saved by name
+   */
+  static get serializedEnums(): Record<string, Record<string, number>> {
+    return { position: SmoStaffTextBracket.positions };
+  }
   serialize(): SmoStaffTextBracketParamsSer {
     const params: Partial<SmoStaffTextBracketParamsSer> = {};
     smoSerialize.serializedMergeNonDefault(SmoStaffTextBracket.defaults, SmoStaffTextBracket.attributes, this, params);
+    smoSerialize.serializeEnums(params, SmoStaffTextBracket.serializedEnums);
     params.ctor = 'SmoStaffTextBracket';
     if (!isSmoStaffTextBracketParamsSer(params)) {
       throw(' bad text bracket ' + JSON.stringify(params));
@@ -690,8 +713,10 @@ export class SmoStaffTextBracket extends StaffModifierBase {
     ser.attrs = JSON.parse(JSON.stringify(this.attrs));
     return ser;
   }
-  constructor(params: SmoStaffTextBracketParams) {
+  constructor(bracketParams: SmoStaffTextBracketParams) {
     super('SmoStaffTextBracket');
+    const params = smoSerialize.coerceTypes(
+      smoSerialize.deserializeEnums({ ...bracketParams }, SmoStaffTextBracket.serializedEnums), SmoStaffTextBracket.defaults);
     smoSerialize.serializedMerge(SmoStaffTextBracket.attributes, SmoStaffTextBracket.defaults, this);
     smoSerialize.serializedMerge(SmoStaffTextBracket.attributes, params, this);
     this.startSelector = JSON.parse(JSON.stringify(params.startSelector));
@@ -875,10 +900,24 @@ export class SmoSlur extends StaffModifierBase {
   startSelector: SmoSelector = SmoSelector.default;
   endSelector: SmoSelector = SmoSelector.default;
 
+  /**
+   * Enumerations, saved by name
+   */
+  static get serializedEnums(): Record<string, Record<string, number>> {
+    return { position: SmoSlur.positions, position_end: SmoSlur.positions, orientation: SmoSlur.orientations };
+  }
+  /**
+   * offsets and control points, saved as whole numbers
+   */
+  static get integerAttributes(): string[] {
+    return ['xOffset', 'yOffset', 'cp1x', 'cp1y', 'cp2x', 'cp2y'];
+  }
   serialize(): SmoSlurParamsSer {
     const params: Partial<SmoSlurParamsSer> = {};
     smoSerialize.serializedMergeNonDefault(SmoSlur.defaults,
       SmoSlur.parameterArray, this, params);
+    smoSerialize.roundAttributes(params, SmoSlur.integerAttributes, SmoSlur.defaults);
+    smoSerialize.serializeEnums(params, SmoSlur.serializedEnums);
     params.ctor = 'SmoSlur';
     if (!isSmoSlurParamsSer(params)) {
       throw('bad slur ' + JSON.stringify(params));
@@ -896,8 +935,10 @@ export class SmoSlur extends StaffModifierBase {
     return ar;
   }
 
-  constructor(params: SmoSlurParams) {
+  constructor(slurParams: SmoSlurParams) {
     super('SmoSlur');
+    const params = smoSerialize.coerceTypes(
+      smoSerialize.deserializeEnums({ ...slurParams }, SmoSlur.serializedEnums), SmoSlur.defaults);
     smoSerialize.serializedMerge(SmoSlur.parameterArray, SmoSlur.defaults, this);
     smoSerialize.serializedMerge(SmoSlur.parameterArray, params, this);
     this.startSelector = params.startSelector;
@@ -1032,10 +1073,17 @@ export class SmoTie extends StaffModifierBase {
     return lines;
   }
 
+  /**
+   * offsets and control points, saved as whole numbers
+   */
+  static get integerAttributes(): string[] {
+    return ['cp1', 'cp2', 'first_x_shift', 'last_x_shift', 'y_shift', 'tie_spacing'];
+  }
   serialize(): SmoTieParamsSer {
     const params: Partial<SmoTieParamsSer> = {};
     smoSerialize.serializedMergeNonDefault(SmoTie.defaults,
       SmoTie.parameterArray, this, params);
+    smoSerialize.roundAttributes(params, SmoTie.integerAttributes, SmoTie.defaults);
 
     params.ctor = 'SmoTie';
     if (!isSmoTieParamsSer(params)) {
@@ -1059,7 +1107,7 @@ export class SmoTie extends StaffModifierBase {
   constructor(params: SmoTieParams) {
     super('SmoTie');
     smoSerialize.serializedMerge(SmoTie.parameterArray, SmoTie.defaults, this);
-    smoSerialize.serializedMerge(SmoTie.parameterArray, params, this);
+    smoSerialize.serializedMerge(SmoTie.parameterArray, smoSerialize.coerceTypes({ ...params }, SmoTie.defaults), this);
     if (!this.attrs) {
       this.attrs = {
         id: getId().toString(),
@@ -1281,15 +1329,23 @@ export class SmoTabTie extends StaffModifierBase {
   static get parameterArray() {
     return ['startSelector', 'endSelector', 'hammerType', 'slideType', 'isTap', 'text'] 
   };
+  /**
+   * Enumerations, saved by name
+   */
+  static get serializedEnums(): Record<string, Record<string, number>> {
+    return { hammerType: SmoTabTie.hammerType, slideType: SmoTabTie.slideType };
+  }
   constructor(params: SmoTabTieParams) {
     super('SmoTabTie');
     smoSerialize.serializedMerge(SmoTabTie.parameterArray, SmoTabTie.defaults, this);
-    smoSerialize.serializedMerge(SmoTabTie.parameterArray, params, this);
+    smoSerialize.serializedMerge(SmoTabTie.parameterArray, smoSerialize.coerceTypes(
+      smoSerialize.deserializeEnums({ ...params }, SmoTabTie.serializedEnums), SmoTabTie.defaults), this);
   }
   serialize() {
     const params: Partial<SmoTabTieParamsSer> = { ctor: 'SmoTabTie' };
     smoSerialize.serializedMergeNonDefault(SmoTabTie.defaults,
       SmoTabTie.parameterArray, this, params);
+    smoSerialize.serializeEnums(params, SmoTabTie.serializedEnums);
     return params;
   }
 }
@@ -1346,7 +1402,7 @@ export class SmoPedalMarking extends StaffModifierBase {
     return JSON.parse(JSON.stringify(rv));
   }
   static get parameterArray() {
-    return ['startSelector', 'endSelector', 'startMark', 'endMark', 'bracket', 'depressText', 'releaseText', 'releases'];
+    return ['startSelector', 'endSelector', 'startMark', 'releaseMark', 'bracket', 'depressText', 'releaseText', 'releases'];
   };
   constructor(params: SmoPedalMarkingParams) {
     super('SmoPedalMarking');

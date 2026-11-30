@@ -282,6 +282,12 @@ export class SmoScore {
   static get fontPurposes(): Record<string, number> {
     return { ENGRAVING: 1, SCORE: 2, CHORDS: 3, LYRICS: 4 };
   }
+  /**
+   * Enumerations of a score font, saved by name
+   */
+  static get fontSerializedEnums(): Record<string, Record<string, number>> {
+    return { purpose: SmoScore.fontPurposes };
+  }
   static get scoreInfoDefaults(): SmoScoreInfo {
     return JSON.parse(JSON.stringify({
       name: 'Smoosical',
@@ -506,6 +512,7 @@ export class SmoScore {
       obj.layoutManager.globalLayout.displayMode = 'vertical'; // horizontal mode is display-only
     }
     obj.metadata!.fonts = JSON.parse(JSON.stringify(this.fonts));
+    obj.metadata!.fonts.forEach((font) => smoSerialize.serializeEnums(font, SmoScore.fontSerializedEnums));
     obj.metadata!.renumberingMap = JSON.parse(JSON.stringify(this.renumberingMap));
     obj.metadata!.preferences = this.preferences.serialize();
     obj.metadata!.scoreInfo = JSON.parse(JSON.stringify(this.scoreInfo));
@@ -697,6 +704,11 @@ export class SmoScore {
     smoSerialize.serializedMerge(
       ['renumberingMap', 'fonts'],
       jsonObj.metadata, params);
+    // font purposes are saved by name; older scores have numbers
+    (params.fonts ?? []).forEach((font) => {
+      smoSerialize.deserializeEnums(font, SmoScore.fontSerializedEnums);
+      smoSerialize.coerceTypes(font, { size: 0, custom: false });
+    });
     if (jsonObj.metadata.preferences) {
       params.preferences = new SmoScorePreferences(jsonObj.metadata.preferences);
     } else {

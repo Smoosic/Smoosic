@@ -213,6 +213,10 @@ export declare class SmoScore {
     constructor(params: SmoScoreParams);
     static get engravingFonts(): Record<string, string>;
     static get fontPurposes(): Record<string, number>;
+    /**
+     * Enumerations of a score font, saved by name
+     */
+    static get fontSerializedEnums(): Record<string, Record<string, number>>;
     static get scoreInfoDefaults(): SmoScoreInfo;
     static get scoreMetadataDefaults(): ScoreMetadataSer;
     static get defaults(): SmoScoreParams;

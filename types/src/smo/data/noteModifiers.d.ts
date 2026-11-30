@@ -130,6 +130,10 @@ export declare class SmoGraceNote extends SmoNoteModifierBase implements Transpo
         keys: string[];
         slash: boolean;
     };
+    /**
+     * Enumerations, saved by name
+     */
+    static get serializedEnums(): Record<string, Record<string, number>>;
     serialize(): GraceNoteParamsSer;
     constructor(parameters: Partial<GraceNoteParams>);
 }
@@ -475,6 +479,14 @@ export declare class SmoLyric extends SmoNoteModifierBase {
     musicYOffset: number;
     hyphenX: number;
     deleted: boolean;
+    /**
+     * Enumerations, saved by name
+     */
+    static get serializedEnums(): Record<string, Record<string, number>>;
+    /**
+     * offsets, saved as whole numbers
+     */
+    static get integerAttributes(): string[];
     serialize(): SmoLyricParamsSer;
     get adjustNoteWidth(): boolean;
     set adjustNoteWidth(val: boolean);
@@ -486,7 +498,7 @@ export declare class SmoLyric extends SmoNoteModifierBase {
     isDash(): boolean | 0;
     static _chordGlyphFromCode(code: string): string;
     static _tokenizeChordString(str: string): string[];
-    constructor(parameters: SmoLyricParams);
+    constructor(lyricParams: SmoLyricParams);
 }
 /**
  * Used to create a {@link SmoBarline}
@@ -554,8 +566,12 @@ export declare class SmoDynamicText extends SmoNoteModifierBase {
     yOffsetPixels: number;
     xOffset: number;
     fontSize: number;
+    /**
+     * offsets, saved as whole numbers
+     */
+    static get integerAttributes(): string[];
     serialize(): object;
-    constructor(parameters: SmoDynamicTextParams);
+    constructor(dynamicParams: SmoDynamicTextParams);
 }
 /**
  * @category SmoObject
@@ -609,7 +625,11 @@ export declare class SmoTabNote extends SmoNoteModifierBase {
         number: number;
         x: number;
     };
-    constructor(params: SmoTabNoteParams);
+    /**
+     * Enumerations, saved by name
+     */
+    static get serializedEnums(): Record<string, Record<string, number>>;
+    constructor(tabParams: SmoTabNoteParams);
     serialize(): SmoTabNoteParamsSer;
 }
 export declare const noteModifierDynamicCtorInit: () => void;

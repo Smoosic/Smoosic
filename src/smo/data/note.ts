@@ -275,8 +275,14 @@ export function isSmoNote(transposable: Transposable): transposable is SmoNote {
  * @category SmoObject
  * */
 export class SmoNote implements Transposable {
-  constructor(params: SmoNoteParams) {
+  constructor(noteParams: SmoNoteParams) {
     const defs = SmoNote.defaults;
+    // Enumerations are saved by name; older scores have numbers, sometimes stored as text
+    const params: SmoNoteParams = smoSerialize.deserializeEnums({ ...noteParams }, SmoNote.serializedEnums);
+    smoSerialize.coerceTypes(params, defs);
+    if (params.ticks) {
+      params.ticks = smoSerialize.coerceTypes({ ...params.ticks }, defs.ticks);
+    }
     // Handle legacy beam state
     const aparam = params as any;
     if (typeof(aparam['endBeam']) === 'boolean') {
@@ -307,7 +313,8 @@ export class SmoNote implements Transposable {
     this.stemTicks = params.stemTicks ? params.stemTicks : defs.stemTicks;
     this.pitches = JSON.parse(JSON.stringify(pitches));
     this.clef = params.clef ? params.clef : defs.clef;
-    this.fillStyle = params.fillStyle ? params.fillStyle : '';
+    // fill style is display state and isn't saved: a hidden note is drawn faded in the editor
+    this.fillStyle = params.fillStyle ? params.fillStyle : (this.hidden ? SmoNote.hiddenFillStyle : '');
     // legacy tuplet, now we just need the tuplet id
     if ((params as any).tuplet) {
       this.tupletId = (params as any).tuplet.id;
@@ -330,6 +337,16 @@ export class SmoNote implements Transposable {
   static get beamStateMax() {
     return SmoNote.beamStates.secondary;
   }
+  /**
+   * Enumerations, saved by name
+   */
+  static get serializedEnums(): Record<string, Record<string, number>> {
+    return { flagState: SmoNote.flagStates, beamState: SmoNote.beamStates };
+  }
+  /**
+   * The editor draws hidden notes with this fill
+   */
+  static readonly hiddenFillStyle: string = '#aaaaaa7f';
   static get defaultAudioData() {
     return {
       volume: [],
@@ -379,8 +396,9 @@ export class SmoNote implements Transposable {
    * @internal
    */
   static get parameterArray() {
-    return ['ticks', 'pitches', 'noteType', 'tuplet', 'clef', 'isCue', 'stemTicks',
-      'beamBeats', 'flagState', 'beamState', 'noteHead', 'fillStyle', 'hidden', 'arpeggio', 'clefNote',
+    // fillStyle is display state and isn't saved
+    return ['ticks', 'pitches', 'noteType', 'clef', 'isCue', 'stemTicks',
+      'beamBeats', 'flagState', 'beamState', 'noteHead', 'hidden', 'arpeggio', 'clefNote',
     'tupletId'];
   }
   /**
@@ -804,7 +822,7 @@ export class SmoNote implements Transposable {
    */
   makeHidden(val: boolean) {
     this.hidden = val;
-    this.fillStyle = val ? '#aaaaaa7f' : '';
+    this.fillStyle = val ? SmoNote.hiddenFillStyle : '';
   }
 
   /**
@@ -943,6 +961,8 @@ export class SmoNote implements Transposable {
    */
   static clone(note: SmoNote) {
     var rv = SmoNote.deserialize(note.serialize());
+    // the fill is display state, which isn't saved, so copy it separately
+    rv.fillStyle = note.fillStyle;
 
     // make sure id is unique
     rv.attrs = {
@@ -1005,6 +1025,7 @@ export class SmoNote implements Transposable {
     if (params.ticks) {
       params.ticks = JSON.parse(JSON.stringify(params.ticks));
     }
+    smoSerialize.serializeEnums(params, SmoNote.serializedEnums);
     this._serializeModifiers(params);
     if (!isSmoNoteParamsSer(params)) {
       throw 'bad note ' + JSON.stringify(params);

@@ -106,7 +106,53 @@ export class UndoBuffer {
     Object.keys(columnMapped).forEach((key) => {
       (json as any)[key] = columnMapped[key];
     });
+    UndoBuffer.addMeasureDisplayState(measure, json);
     return json;
+  }
+  /**
+   * The active voice is display state, so a score doesn't save it, but undo should put it back.
+   * Add it to a serialized measure in the undo buffer; SmoMeasure.deserialize reads it.
+   */
+  static addMeasureDisplayState(measure: SmoMeasure, json: any, activeVoiceKey: string = 'activeVoice') {
+    if (measure.activeVoice) {
+      json[activeVoiceKey] = measure.activeVoice;
+    }
+  }
+  /**
+   * Add display state to the measures of a serialized staff or score in the undo buffer
+   * @param obj a staff or score
+   * @param json its serialized form
+   */
+  static addDisplayState(obj: any, json: any) {
+    if (!json || typeof (json) !== 'object') {
+      return;
+    }
+    // a score is serialized in the abbreviated form, with shorter key names
+    const keyOf = (name: string): string => {
+      if (json.dictionary) {
+        const token = (smoSerialize.tokenValues as Record<string, string>)[name];
+        return typeof (token) === 'string' ? token : name;
+      }
+      return name;
+    };
+    const measuresKey = keyOf('measures');
+    const activeVoiceKey = keyOf('activeVoice');
+    const addStaff = (staff: SmoSystemStaff, staffJson: any) => {
+      if (!staff || !Array.isArray(staff.measures) || !staffJson || !Array.isArray(staffJson[measuresKey])) {
+        return;
+      }
+      staff.measures.forEach((measure, ix) => {
+        if (staffJson[measuresKey][ix]) {
+          UndoBuffer.addMeasureDisplayState(measure, staffJson[measuresKey][ix], activeVoiceKey);
+        }
+      });
+    }
+    const stavesKey = keyOf('staves');
+    if (obj && Array.isArray(obj.staves) && Array.isArray(json[stavesKey])) {
+      obj.staves.forEach((staff: SmoSystemStaff, ix: number) => addStaff(staff, json[stavesKey][ix]));
+    } else {
+      addStaff(obj, json);
+    }
   }
   buffer: UndoSet[] = [];
   reconcile: number = -1;
@@ -210,6 +256,7 @@ export class UndoBuffer {
     } else {
       // staff or score or staffModifier
       undoObj.json = obj.serialize();
+      UndoBuffer.addDisplayState(obj, undoObj.json);
     }
     if (this.buffer.length >= UndoBuffer.bufferMax) {
       this.buffer.splice(0, 1);

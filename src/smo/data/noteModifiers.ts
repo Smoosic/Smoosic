@@ -234,10 +234,17 @@ export class SmoGraceNote extends SmoNoteModifierBase implements Transposable {
     return rv;
   }
 
+  /**
+   * Enumerations, saved by name
+   */
+  static get serializedEnums(): Record<string, Record<string, number>> {
+    return { flagState: SmoGraceNote.flagStates };
+  }
   serialize(): GraceNoteParamsSer {
     const params: Partial<GraceNoteParamsSer> = { ctor: 'SmoGraceNote' };
     smoSerialize.serializedMergeNonDefault(SmoGraceNote.defaults,
       SmoGraceNote.parameterArray, this, params);
+    smoSerialize.serializeEnums(params, SmoGraceNote.serializedEnums);
     if (!isGraceNoteParamsSer(params)) {
       throw 'bad grace note ' + JSON.stringify(params);
     }
@@ -245,8 +252,13 @@ export class SmoGraceNote extends SmoNoteModifierBase implements Transposable {
   }
   constructor(parameters: Partial<GraceNoteParams>) {
     super('SmoGraceNote');
+    const params: any = smoSerialize.deserializeEnums({ ...parameters }, SmoGraceNote.serializedEnums);
+    smoSerialize.coerceTypes(params, SmoGraceNote.defaults);
+    if (params.ticks) {
+      params.ticks = smoSerialize.coerceTypes({ ...params.ticks }, SmoGraceNote.defaults.ticks);
+    }
     smoSerialize.serializedMerge(SmoGraceNote.parameterArray, SmoGraceNote.defaults, this);
-    smoSerialize.serializedMerge(SmoGraceNote.parameterArray, parameters, this);
+    smoSerialize.serializedMerge(SmoGraceNote.parameterArray, params, this);
   }
 }
 export type SmoArpeggioType = 'directionless' | 'rasquedo_up' | 'rasquedo_down' 
@@ -945,10 +957,25 @@ export class SmoLyric extends SmoNoteModifierBase {
   hyphenX: number = 0;
   deleted: boolean = false;
 
+  /**
+   * Enumerations, saved by name
+   */
+  static get serializedEnums(): Record<string, Record<string, number>> {
+    return { parser: SmoLyric.parsers, verticalJustify: SmoLyric.annotationVerticalJustify };
+  }
+  /**
+   * offsets, saved as whole numbers
+   */
+  static get integerAttributes(): string[] {
+    return ['translateX', 'translateY'];
+  }
   serialize(): SmoLyricParamsSer {
     var params: Partial<SmoLyricParamsSer> = { ctor: 'SmoLyric' };
     smoSerialize.serializedMergeNonDefault(SmoLyric.defaults,
       SmoLyric.persistArray, this, params);
+    smoSerialize.serializeFontInfoNonDefault(params, SmoLyric.defaults.fontInfo);
+    smoSerialize.roundAttributes(params, SmoLyric.integerAttributes, SmoLyric.defaults);
+    smoSerialize.serializeEnums(params, SmoLyric.serializedEnums);
     if (!isSmoLyricPersist(params)) {
       throw 'bad lyric ' + JSON.stringify('params');
     }
@@ -1077,8 +1104,10 @@ export class SmoLyric extends SmoNoteModifierBase {
 
 
 
-  constructor(parameters: SmoLyricParams) {
+  constructor(lyricParams: SmoLyricParams) {
     super('SmoLyric');
+    const parameters: any = smoSerialize.deserializeEnums({ ...lyricParams }, SmoLyric.serializedEnums);
+    smoSerialize.coerceTypes(parameters, SmoLyric.defaults);
     smoSerialize.serializedMerge(SmoLyric.parameterArray, SmoLyric.defaults, this);
     smoSerialize.serializedMerge(SmoLyric.parameterArray, parameters, this);
     if (typeof(this.fontInfo.size) !== 'number') {
@@ -1227,14 +1256,22 @@ export class SmoDynamicText extends SmoNoteModifierBase {
   yOffsetPixels: number = 0;
   xOffset: number = 0;
   fontSize: number = defaultNoteScale;
+  /**
+   * offsets, saved as whole numbers
+   */
+  static get integerAttributes(): string[] {
+    return ['xOffset', 'yOffsetLine', 'yOffsetPixels'];
+  }
   serialize(): object {
     var params = {};
     smoSerialize.serializedMergeNonDefault(SmoDynamicText.defaults,
       SmoDynamicText.persistArray, this, params);
+    smoSerialize.roundAttributes(params, SmoDynamicText.integerAttributes, SmoDynamicText.defaults);
     return params;
   }
-  constructor(parameters: SmoDynamicTextParams) {
+  constructor(dynamicParams: SmoDynamicTextParams) {
     super('SmoDynamicText');
+    const parameters = smoSerialize.coerceTypes({ ...dynamicParams }, SmoDynamicText.defaults);
     smoSerialize.vexMerge(this, SmoDynamicText.defaults);
     smoSerialize.filteredMerge(SmoDynamicText.parameterArray, parameters, this);
 
@@ -1313,8 +1350,17 @@ export class SmoTabNote extends SmoNoteModifierBase {
   static get noteHeads() {
     return { number: 0, x: 1 };
   }
-  constructor(params: SmoTabNoteParams) {
+  /**
+   * Enumerations, saved by name
+   */
+  static get serializedEnums(): Record<string, Record<string, number>> {
+    return { flagState: SmoTabNote.flagStates, noteHead: SmoTabNote.noteHeads };
+  }
+  constructor(tabParams: SmoTabNoteParams) {
     super('SmoTabNote');
+    // Values left out of a saved tab note are defaults
+    const params: SmoTabNoteParams = { ...SmoTabNote.defaults,
+      ...smoSerialize.coerceTypes(smoSerialize.deserializeEnums({ ...tabParams }, SmoTabNote.serializedEnums), SmoTabNote.defaults) };
     this.positions = params.positions
     this.noteId =  params.noteId;
     this.isAssigned = params.isAssigned;
@@ -1326,6 +1372,7 @@ export class SmoTabNote extends SmoNoteModifierBase {
     var params = { ctor: 'SmoTabNote' };
     smoSerialize.serializedMergeNonDefault(SmoTabNote.defaults,
       ['positions', 'noteId', 'isAssigned', 'noteHead', 'flagState', 'flagThrough'], this, params);
+    smoSerialize.serializeEnums(params, SmoTabNote.serializedEnums);
     if (!isSmoTabNoteParamsSer(params)) {
       throw 'bad params in SmoTabNote';
     }

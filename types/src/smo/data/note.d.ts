@@ -236,7 +236,7 @@ export declare function isSmoNote(transposable: Transposable): transposable is S
  * @category SmoObject
  * */
 export declare class SmoNote implements Transposable {
-    constructor(params: SmoNoteParams);
+    constructor(noteParams: SmoNoteParams);
     static get flagStates(): {
         auto: number;
         up: number;
@@ -249,6 +249,14 @@ export declare class SmoNote implements Transposable {
         secondary: number;
     };
     static get beamStateMax(): number;
+    /**
+     * Enumerations, saved by name
+     */
+    static get serializedEnums(): Record<string, Record<string, number>>;
+    /**
+     * The editor draws hidden notes with this fill
+     */
+    static readonly hiddenFillStyle: string;
     static get defaultAudioData(): {
         volume: never[];
     };

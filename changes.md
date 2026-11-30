@@ -1,6 +1,26 @@
 <sub>[Github site](https://github.com/smoosic) | [change notes](https://smoosic.github.io//Smoosic/changes.html) | [application](https://smoosic.github.io//Smoosic/release/html/smoosic.html)<sub> 
 
 
+## 11-29-2026 (3)
+Saved scores match the SMO schema, and the library is up to date (GitHub issues #59–#62).
+
+* **The schema lives in [SmoSchema](https://github.com/Smoosic/SmoSchema) only.**  It now describes everything Smoosic saves, with the names the code uses, and has a strict mode that rejects anything it doesn't describe.  The copy in `tools/` is removed.  Smoosic's tests check saved scores against it in strict mode: a new score, a score that uses every feature, and every score in the library.
+* **What a saved score looks like** (`.smz`, and the 'Validation' `.json`):
+  * Enumerations are saved as names (`"endRepeat"`, `"CRESCENDO"`, `"chord"`) instead of numbers.  The names are the keys of each class's own map, such as `SmoBarline.barlines`.
+  * Coordinates and offsets (lyric and annotation offsets, text positions, slur and tie control points and so on) are saved as whole numbers.  Font sizes, page sizes, margins and scales keep their fractions.
+  * Display state isn't saved: a note's fill, a measure's active voice, and the screen boxes of a part's measure formats.  Copy, paste and undo still keep them.
+  * Lyric and text fonts save only family, size, weight and style.  Score text no longer saves the generated ids that collected in its classes on every save.
+* **Older scores load as before**, from files, the library, browser storage and autosave: enumerations saved as numbers, numbers saved as text, and the older font and class forms are read and saved again in the current form.
+* **The library** ([SmoScores](https://github.com/Smoosic/SmoScores)) is saved as `.smz` with the current Smoosic.  About 30 scores and MusicXML samples that weren't listed are in the library now, the shows (plays and movies) have their own list, and every link works.  `npm run convert:library -- <files or folders>` converts scores with the same code the app uses to open and save.
+* **Fixed:** a pedal marking's release mark setting was not saved.  A measure format could not load `false` for 'justify' or 'pad all in system'.  A tuplet that contained no notes (in an older score) is left out when the score loads.
+* **API changes.**
+  * Classes with enumerations have a static `serializedEnums` (attribute → name map).  Objects still hold numbers in memory; only the saved form changes.  Constructors accept the names, the numbers, and numbers as text.
+  * `SmoTextGroup.paginations.EVENT` is renamed `EVEN`.
+  * `SmoTextBlockSer.position` is a name (`string`); older numbers still load.
+  * New: `SmoNote.hiddenFillStyle`, `SmoMeasure.displayAttributes`, `SmoScore.fontSerializedEnums`, `SmoTextGroup.blockSerializedEnums`, `SmoScoreText.classesToSave()`, `UndoBuffer.addDisplayState()` and `addMeasureDisplayState()`, and in `smoSerialize`: `serializeEnums`, `deserializeEnums`, `coerceTypes`, `roundAttributes`, `serializeFontInfo`, `serializeFontInfoNonDefault`.
+  * `SmoNote.clone` and `SmoMeasure.clone` copy the fill and the active voice separately, since they aren't saved.
+* **For contributors:** the project constitution now says that a feature which changes what is saved updates the schema in SmoSchema, and the strict schema tests (`test:schema-default`, `test:schema-features`, `test:schema-library`, `test:enum-migration`) keep the two in step.
+
 ## 11-29-2026 (2)
 Fixes for dialog problems found by the dialog checks (GitHub issues #45–#52).
 

@@ -191,19 +191,28 @@ export class SmoMeasureFormat extends SmoMeasureModifierBase implements SmoMeasu
   get isDefault() {
     return this.eq(SmoMeasureFormat.defaults);
   }
-  constructor(parameters: SmoMeasureFormatParams) {
+  constructor(formatParams: SmoMeasureFormatParams) {
     super('SmoMeasureFormat');
     const def = SmoMeasureFormat.defaults;
+    const parameters: any = smoSerialize.coerceTypes({ ...formatParams }, def);
+    // A value that is present is used even when it is false or 0, since some defaults are true
     SmoMeasureFormatNumberKeys.forEach((param) => {
-      this[param] = parameters[param] ? parameters[param] : (def as any)[param];
+      this[param] = typeof (parameters[param]) === 'number' ? parameters[param] : (def as any)[param];
     });
     SmoMeasureFormatBooleanKeys.forEach((param) => {
-      this[param] = parameters[param] ? parameters[param] : (def as any)[param];
+      this[param] = typeof (parameters[param]) === 'boolean' ? parameters[param] : (def as any)[param];
     });
+  }
+  /**
+   * pixel offsets, saved as whole numbers
+   */
+  static get integerAttributes(): string[] {
+    return ['customStretch', 'padLeft'];
   }
   serialize(): SmoMeasureFormatParamsSer {
     const params: Partial<SmoMeasureFormatParamsSer> = { ctor: 'SmoMeasureFormat' };
     smoSerialize.serializedMergeNonDefault(SmoMeasureFormat.defaults, SmoMeasureFormat.attributes, this, params);
+    smoSerialize.roundAttributes(params, SmoMeasureFormat.integerAttributes, SmoMeasureFormat.defaults);
     if (!isSmoMeasureParamsSer(params)) {
       throw('bad type SmoMeasureFormatParamsSer');
     }
@@ -271,9 +280,16 @@ export class SmoBarline extends SmoMeasureModifierBase {
   static get attributes() {
     return ['position', 'barline', 'repeatBracket'];
   }
+  /**
+   * Enumerations, saved by name
+   */
+  static get serializedEnums(): Record<string, Record<string, number>> {
+    return { position: SmoBarline.positions, barline: SmoBarline.barlines, repeatBracket: SmoBarline.repeatBrackets };
+  }
   serialize(): SmoBarlineParamsSer {
     const params: any = {};
     smoSerialize.serializedMergeNonDefault(SmoBarline.defaults, SmoBarline.attributes, this, params);
+    smoSerialize.serializeEnums(params, SmoBarline.serializedEnums);
     params.ctor = 'SmoBarline';
     return params;
   }
@@ -283,6 +299,7 @@ export class SmoBarline extends SmoMeasureModifierBase {
     if (typeof (parameters) === 'undefined' || parameters === null) {
       ops = {};
     }
+    ops = smoSerialize.deserializeEnums({ ...ops }, SmoBarline.serializedEnums);
     smoSerialize.serializedMerge(SmoBarline.attributes, SmoBarline.defaults, this);
     smoSerialize.serializedMerge(SmoBarline.attributes, ops, this);
   }
@@ -370,17 +387,33 @@ export class SmoRepeatSymbol extends SmoMeasureModifierBase {
   yOffset: number = 30;
   position: number = SmoRepeatSymbol.positions.end;
 
+  /**
+   * Enumerations, saved by name
+   */
+  static get serializedEnums(): Record<string, Record<string, number>> {
+    return { symbol: SmoRepeatSymbol.symbols, position: SmoRepeatSymbol.positions };
+  }
+  /**
+   * offsets, saved as whole numbers
+   */
+  static get integerAttributes(): string[] {
+    return ['xOffset', 'yOffset'];
+  }
   serialize(): SmoRepeatSymbolParamsSer {
     const params: Partial<SmoRepeatSymbolParamsSer> = {};
     smoSerialize.serializedMergeNonDefault(SmoRepeatSymbol.defaults, SmoRepeatSymbol.attributes, this, params);
+    smoSerialize.roundAttributes(params, SmoRepeatSymbol.integerAttributes, SmoRepeatSymbol.defaults);
+    smoSerialize.serializeEnums(params, SmoRepeatSymbol.serializedEnums);
     params.ctor = 'SmoRepeatSymbol';
     if (!isSmoRepeatSymbolParamsSer(params)) {
       throw 'bad type SmoRepeatSymbolParamsSer';
     }
     return params;
   }
-  constructor(parameters: SmoRepeatSymbolParams) {
+  constructor(symbolParams: SmoRepeatSymbolParams) {
     super('SmoRepeatSymbol');
+    const parameters: SmoRepeatSymbolParams = smoSerialize.coerceTypes(
+      smoSerialize.deserializeEnums({ ...symbolParams }, SmoRepeatSymbol.serializedEnums), SmoRepeatSymbol.defaults);
     if (typeof(parameters.symbol) !== 'number') {
       parameters.symbol = SmoRepeatSymbol.symbols.Coda;
     }
@@ -448,7 +481,13 @@ export class SmoVolta extends SmoMeasureModifierBase {
   constructor(parameters: SmoVoltaParams) {
     super('SmoVolta');
     smoSerialize.serializedMerge(SmoVolta.attributes, SmoVolta.defaults, this);
-    smoSerialize.serializedMerge(SmoVolta.attributes, parameters, this);
+    smoSerialize.serializedMerge(SmoVolta.attributes, smoSerialize.coerceTypes({ ...parameters }, SmoVolta.defaults), this);
+  }
+  /**
+   * offsets, saved as whole numbers
+   */
+  static get integerAttributes(): string[] {
+    return ['xOffsetStart', 'xOffsetEnd', 'yOffset'];
   }
   get id() {
     return this.attrs.id;
@@ -466,6 +505,7 @@ export class SmoVolta extends SmoMeasureModifierBase {
   serialize(): SmoVoltaParamsSer {
     const params: any = {};
     smoSerialize.serializedMergeNonDefault(SmoVolta.defaults, SmoVolta.attributes, this, params);
+    smoSerialize.roundAttributes(params, SmoVolta.integerAttributes, SmoVolta.defaults);
     params.ctor = 'SmoVolta';
     return params;
   }
@@ -547,9 +587,24 @@ export class SmoMeasureText extends SmoMeasureModifierBase {
     style: 'normal',
     weight: 'normal'
   };
+  /**
+   * Enumerations, saved by name
+   */
+  static get serializedEnums(): Record<string, Record<string, number>> {
+    return { position: SmoMeasureText.positions, justification: SmoMeasureText.justifications };
+  }
+  /**
+   * offsets, saved as whole numbers
+   */
+  static get integerAttributes(): string[] {
+    return ['adjustX', 'adjustY'];
+  }
   serialize(): SmoMeasureTextParamsSer {
     var params: Partial<SmoMeasureTextParamsSer> = {};
     smoSerialize.serializedMergeNonDefault(SmoMeasureText.defaults, SmoMeasureText.attributes, this, params);
+    smoSerialize.serializeFontInfoNonDefault(params, SmoMeasureText.defaults.fontInfo);
+    smoSerialize.roundAttributes(params, SmoMeasureText.integerAttributes, SmoMeasureText.defaults);
+    smoSerialize.serializeEnums(params, SmoMeasureText.serializedEnums);
     params.ctor = 'SmoMeasureText';
     return params as SmoMeasureTextParamsSer;  // trivial class, no 'is'
   }
@@ -559,6 +614,8 @@ export class SmoMeasureText extends SmoMeasureModifierBase {
     if (pobj === null) {
       pobj = SmoMeasureText.defaults;
     }
+    pobj = smoSerialize.coerceTypes(smoSerialize.deserializeEnums({ ...pobj }, SmoMeasureText.serializedEnums),
+      SmoMeasureText.defaults);
     smoSerialize.serializedMerge(SmoMeasureText.attributes, SmoMeasureText.defaults, this);
     smoSerialize.serializedMerge(SmoMeasureText.attributes, pobj, this);
 
@@ -651,9 +708,16 @@ export class SmoRehearsalMark extends SmoMeasureModifierBase {
     return this.cardinality === SmoRehearsalMark.cardinalities.capitals ? 'A' :
       (this.cardinality === SmoRehearsalMark.cardinalities.lowerCase ? 'a' : '1');
   }
+  /**
+   * Enumerations, saved by name
+   */
+  static get serializedEnums(): Record<string, Record<string, number>> {
+    return { position: SmoRehearsalMark.positions };
+  }
   serialize(): SmoRehearsalMarkParamsSer {
     var params: Partial<SmoRehearsalMarkParamsSer> = {};
     smoSerialize.serializedMergeNonDefault(SmoRehearsalMark.defaults, SmoRehearsalMark.attributes, this, params);
+    smoSerialize.serializeEnums(params, SmoRehearsalMark.serializedEnums);
     params.ctor = 'SmoRehearsalMark';
     return params as SmoRehearsalMarkParamsSer;
   }
@@ -663,6 +727,7 @@ export class SmoRehearsalMark extends SmoMeasureModifierBase {
     if (typeof (pobj) === 'undefined' || pobj === null) {
       pobj = SmoRehearsalMark.defaults;
     }
+    pobj = smoSerialize.deserializeEnums({ ...pobj }, SmoRehearsalMark.serializedEnums);
     smoSerialize.serializedMerge(SmoRehearsalMark.attributes, SmoRehearsalMark.defaults, this);
     smoSerialize.serializedMerge(SmoRehearsalMark.attributes, pobj, this);
     if (!pobj.symbol) {
@@ -850,6 +915,7 @@ export class SmoTempo extends SmoMeasureModifierBase implements SmoTempoParams {
   serialize(): SmoTempoParamsSer {
     var params: Partial<SmoTempoParamsSer> = {};
     smoSerialize.serializedMergeNonDefault(SmoTempo.defaults, SmoTempo.attributes, this, params);
+    smoSerialize.roundAttributes(params, ['yOffset'], SmoTempo.defaults);
     params.ctor = 'SmoTempo';
     return params as SmoTempoParamsSer;
   }
@@ -859,6 +925,7 @@ export class SmoTempo extends SmoMeasureModifierBase implements SmoTempoParams {
     if (typeof (pobj) === 'undefined' || pobj === null) {
       pobj = {};
     }
+    pobj = smoSerialize.coerceTypes({ ...pobj }, SmoTempo.defaults);
     smoSerialize.serializedMerge(SmoTempo.attributes, SmoTempo.defaults, this);
     smoSerialize.serializedMerge(SmoTempo.attributes, pobj, this);
   }

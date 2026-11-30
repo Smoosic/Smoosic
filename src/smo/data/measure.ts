@@ -384,8 +384,12 @@ export class SmoMeasure implements SmoMeasureParams, TickMappable {
 
     const defaults = SmoMeasure.defaults;
     SmoMeasureNumberParams.forEach((param) => {
-      if (typeof (params[param]) !== 'undefined') {
-        this[param] = params[param];
+      const value: any = params[param];
+      // older scores sometimes have numbers stored as text
+      if (typeof (value) === 'number') {
+        this[param] = value;
+      } else if (typeof (value) === 'string' && value.trim().length && Number.isFinite(Number(value))) {
+        this[param] = Number(value);
       }
     });
     SmoMeasureStringParams.forEach((param) => {
@@ -444,10 +448,17 @@ export class SmoMeasure implements SmoMeasureParams, TickMappable {
   static get columnMappedAttributes() {
     return ['timeSignature', 'keySignature', 'tempo'];
   }
+  /**
+   * Display state: read when present (the undo buffer keeps it) but not saved with the score
+   */
+  static get displayAttributes() {
+    return ['activeVoice'];
+  }
   static get serializableAttributes() {
     const rv: any = [];
     SmoMeasure.defaultAttributes.forEach((attr) => {
-      if (SmoMeasure.columnMappedAttributes.indexOf(attr) < 0 && attr !== 'format') {
+      if (SmoMeasure.columnMappedAttributes.indexOf(attr) < 0 && attr !== 'format'
+        && SmoMeasure.displayAttributes.indexOf(attr) < 0) {
         rv.push(attr);
       }
     });
@@ -673,6 +684,10 @@ export class SmoMeasure implements SmoMeasureParams, TickMappable {
       for (j = 0; j < jsonObj.tupletTrees.length; ++j) {
         const tupletTreeJson = jsonObj.tupletTrees[j];
         const tupletTree = SmoTupletTree.deserialize(tupletTreeJson);
+        // Some older scores have a tuplet that ends before it starts, so it contains no notes.  Leave it out.
+        if (tupletTree.endIndex < tupletTree.startIndex) {
+          continue;
+        }
         params.tupletTrees.push(tupletTree);
         SmoMeasure.fixTupletLengths(voices, tupletTree);
       }
@@ -743,7 +758,10 @@ export class SmoMeasure implements SmoMeasureParams, TickMappable {
   }
 
   static clone(measure: SmoMeasure): SmoMeasure {
-    return SmoMeasure.deserialize(measure.serialize());
+    const rv = SmoMeasure.deserialize(measure.serialize());
+    // the active voice isn't saved, so copy it separately
+    rv.activeVoice = measure.activeVoice < rv.voices.length ? measure.activeVoice : 0;
+    return rv;
   }
   static cloneForPasteOrUndo(measure: SmoMeasure) {
     const clonedMeasure = SmoMeasure.clone(measure);
