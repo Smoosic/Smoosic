@@ -222,6 +222,7 @@ export class SmoPartInfo extends StaffModifierBase {
   static deserialize(jsonObj: SmoPartInfoParamsSer): SmoPartInfo {
     const params = SmoPartInfo.defaults;
     smoSerialize.serializedMerge(SmoPartAttributesBasic, jsonObj, params);
+    smoSerialize.coerceTypes(params, SmoPartInfo.defaults);
     jsonObj.textGroups.forEach((tg) => {
       params.textGroups.push(SmoTextGroup.deserializePreserveId(tg));
     });
@@ -267,9 +268,21 @@ export class SmoPartInfo extends StaffModifierBase {
     if (this.midiDevice) {
       rv.midiDevice = this.midiDevice;
     }
+    // Save each format the way the score saves its own, and leave out formats that are all
+    // defaults: a measure with no entry uses the default format.
     Object.keys(this.measureFormatting).forEach((key) => {
       const numKey = parseInt(key, 10);
-      rv.measureFormatting![numKey] = this.measureFormatting[numKey];
+      const format = this.measureFormatting[numKey];
+      if (!format.isDefault) {
+        const ser = format.serialize();
+        // the key is the measure index; 0 is the default, so it isn't saved
+        if (numKey !== 0) {
+          ser.measureIndex = numKey;
+        } else {
+          delete (ser as any).measureIndex;
+        }
+        rv.measureFormatting![numKey] = ser;
+      }
     });
     if (!isSmoPartInfoParamsSer(rv)) {
       throw 'bad part info ' + JSON.stringify(rv);
