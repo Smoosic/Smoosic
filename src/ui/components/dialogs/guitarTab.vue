@@ -15,11 +15,12 @@ interface Props {
   updatePitchesCb: (pitch: Pitch[]) => Promise<void>,
   changeLineDistanceCb: (lines: number) => Promise<void>,
   toggleStemsCb: () => Promise<void>,
+  hideMusicStaveCb: (hide: boolean) => Promise<void>,
   commitCb: () => Promise<void>,
   cancelCb: () => Promise<void>
 }
 const props = defineProps<Props>();
-const { domId, label, tabStave, updatePitchesCb, changeLineDistanceCb, toggleStemsCb, commitCb, cancelCb } = props;
+const { domId, label, tabStave, updatePitchesCb, changeLineDistanceCb, toggleStemsCb, hideMusicStaveCb, commitCb, cancelCb } = props;
 const pitches = reactive(JSON.parse(JSON.stringify(tabStave.stringPitches)));
 const changePitch = async (xix: string | number, direction: number) => {
   const ix = parseInt(xix.toString(), 10);
@@ -36,6 +37,7 @@ const deletePitch = async (xix: string | number) => {
   await updatePitchesCb(pitches);
 }
 const showStems = ref(tabStave.showStems);
+const hideMusicStave = ref(tabStave.hideMusicStave);
 const reset = async () => {
   pitches.splice(0);
   const np: Pitch[] = SmoTabStave.defaultStringPitches.sort((a, b) => SmoMusic.smoPitchToInt(b) - SmoMusic.smoPitchToInt(a));
@@ -106,7 +108,16 @@ const getId = (str: string) => {
         <toggle :domId="getId('toggleStems')" :label="'Show Stems'" :initialValue="showStems"
           :changeCb="(value: boolean) => { showStems = value; toggleStemsCb(); }" />
       </div>
-      <div class="col col-8"></div>
+      <div class="col col-8">
+        <toggle :domId="getId('hideMusicStave')" :label="'Hide Music Stave'" :initialValue="hideMusicStave"
+          :changeCb="(value: boolean) => { hideMusicStave = value; hideMusicStaveCb(value); }" />
+      </div>
+    </div>
+    <div class="row ms-2 me-2 mb-2 text-start">
+      <div class="col col-12">
+        <span :id="getId('hideMusicStaveHelp')" class="small">A hidden music stave is drawn faint on screen, so you can
+          still edit it, and is left out when you print.</span>
+      </div>
     </div>
   </dialogContainer>
 </template>

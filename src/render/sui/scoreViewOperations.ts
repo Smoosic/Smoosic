@@ -695,7 +695,8 @@ export class SuiScoreViewOperations extends SuiScoreView {
     if (selections.length === 0) {
       return;
     }
-    this._undoSelections('updateTabStave', selections);
+    // Tab staves belong to the staff, not its measures, so a measure undo wouldn't restore them
+    this._undoScore('updateTabStave');
     const staff: number = selections[0].selector.staff;
     const altStaff = altSelections[0].selector.staff;
     const altTabStave = new SmoTabStave(tabStave.serialize());
@@ -713,7 +714,8 @@ export class SuiScoreViewOperations extends SuiScoreView {
     if (selections.length === 0) {
       return;
     }
-    this._undoSelections('updateTabStave', selections);
+    // Tab staves belong to the staff, not its measures, so a measure undo wouldn't restore them
+    this._undoScore('updateTabStave');
     const stavesToRemove: SmoTabStave[] = [];
     const altStavesToRemove: SmoTabStave[] = [];
     const added: Record<string, SmoTabStave> = {};

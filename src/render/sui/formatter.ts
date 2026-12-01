@@ -27,7 +27,9 @@ export interface SuiFormatterParameters {
   score: SmoScore,
   svg: SvgPageMap,
   renderedPages: Record<number, RenderedPage | null>,
-  debug: layoutDebug  
+  debug: layoutDebug,
+  /** true when laying out for printing: music staves hidden above a tab stave take no space */
+  printing?: boolean
 }
 /**
  * @category SuiRender
@@ -66,6 +68,7 @@ export interface RenderedPage {
  */
 export class SuiLayoutFormatter {
   score: SmoScore;
+  printing: boolean = false;
   systems: Record<number, LineRender> = {};
   columnMeasureMap: Record<number, SmoMeasure[]>;
   currentPage: number = 0;
@@ -77,6 +80,7 @@ export class SuiLayoutFormatter {
   measuresRenderedThisPage: number = 0;
   constructor(params: SuiFormatterParameters) {
     this.score = params.score;
+    this.printing = params.printing ?? false;
     this.svg = params.svg;
     this.columnMeasureMap = {};
     this.renderedPages = params.renderedPages;
@@ -263,6 +267,10 @@ export class SuiLayoutFormatter {
       if (tabStave) {
         const stemHeight = tabStave.showStems ? vexGlyph.dimensions['stem'].height : 0;
         tabHeight = stemHeight + tabStave.numLines * tabStave.spacing;
+        if (this.printing && tabStave.hideMusicStave) {
+          // The hidden music stave isn't printed, so the tab stave takes its place
+          measure.setBox(SvgHelpers.boxPoints(measure.staffX, y, measure.staffWidth, 0), 'render: hidden music stave');
+        }
         measure.svg.tabStaveBox = { x, y: measure.svg.logicalBox.y + measure.svg.logicalBox.height,
           width: measure.svg.logicalBox.width, height: tabHeight };
         offsets.belowBaseline += measure.svg.tabStaveBox.height;

@@ -39,6 +39,11 @@ export const  SuiTabStaveDialogVue= async(parameters: SuiDialogParams) => {
       tabStave.showStems = !tabStave.showStems;
       await parameters.view.updateTabStave(tabStave);
     }
+    const hideMusicStaveCb = async (hide: boolean) => {
+      tabStave.hideMusicStave = hide;
+      await parameters.view.updateTabStave(tabStave);
+      changed = true;
+    }
     const updatePitchesCb = async (pitches: Pitch[]) => {
       tabStave.stringPitches = pitches;
       tabStave.numLines = pitches.length;
@@ -55,6 +60,7 @@ export const  SuiTabStaveDialogVue= async(parameters: SuiDialogParams) => {
       label: 'Guitar Tab Properties',
       tabStave,
       toggleStemsCb,
+      hideMusicStaveCb,
       updatePitchesCb,
       changeLineDistanceCb
     }

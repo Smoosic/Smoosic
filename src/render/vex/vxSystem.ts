@@ -47,6 +47,8 @@ export class VxSystem {
   context: SvgPage;
   leftConnector: any[] = [null, null];
   score: SmoScore;
+  /** true while the system is drawn for printing */
+  printing: boolean = false;
   vxMeasures: VxMeasure[] = [];
   smoMeasures: SmoMeasure[] = [];
   lineIndex: number;
@@ -108,6 +110,24 @@ export class VxSystem {
    * @param smoNote
    * @returns the VexFlow tab note, or null
    */
+  /**
+   * Whether the music stave is hidden (faint on screen, not printed) in the measure of a selector
+   */
+  isMusicStaveHidden(selector: SmoSelector): boolean {
+    const staff = this.score.staves[selector.staff];
+    const tabStave = staff ? staff.getTabStaveForMeasure(selector) : undefined;
+    return tabStave !== undefined && tabStave.hideMusicStave;
+  }
+  /**
+   * Draw a group faint, or not at all when printing, for a music stave hidden above a tab stave
+   */
+  hideMusicStaveGroup(group: SVGElement) {
+    if (this.printing) {
+      group.setAttribute('visibility', 'hidden');
+    } else {
+      group.setAttribute('opacity', VxMeasure.hiddenStaveOpacity);
+    }
+  }
   getVxTabNote(smoNote: SmoNote): StemmableNote | null {
     if (!smoNote) {
       return null;
@@ -345,6 +365,11 @@ export class VxSystem {
     const staffMod = 'mod-' + smoStart.selector.staff;
     group.classList.add(measureMod);
     group.classList.add(staffMod);
+    // Lines on a hidden music stave are hidden with it; tab ties are on the tab stave, and a vibrato
+    // hides only its copy on the music stave
+    if (modifier.ctor !== 'SmoTabTie' && modifier.ctor !== 'SmoVibrato' && this.isMusicStaveHidden(smoStart.selector)) {
+      this.hideMusicStaveGroup(group);
+    }
     if (modifier.ctor === 'SmoStaffHairpin') {
       const hp = modifier as SmoStaffHairpin;
       if (!vxStart && !vxEnd) {
@@ -631,7 +656,16 @@ export class VxSystem {
         harsh: vibrato.harsh, vibrato_width: width, wave_height: 6, wave_width: 4, wave_girth: 2
       });
     };
-    draw(vxStart, vxEnd);
+    if (this.isMusicStaveHidden(smoStart.selector)) {
+      if (!this.printing) {
+        const musicGroup = context.openGroup();
+        this.hideMusicStaveGroup(musicGroup);
+        draw(vxStart, vxEnd);
+        context.closeGroup();
+      }
+    } else {
+      draw(vxStart, vxEnd);
+    }
     const tabStart = smoStart.note ? this.getVxTabNote(smoStart.note) : null;
     const tabEnd = smoEnd.note ? this.getVxTabNote(smoEnd.note) : null;
     if (tabStart || tabEnd) {
@@ -746,6 +780,7 @@ export class VxSystem {
   // Create the graphical (VX) notes and render them on svg.  Also render the tuplets and beam
   // groups
   renderMeasure(smoMeasure: SmoMeasure, printing: boolean, firstInColumn: boolean) {
+    this.printing = printing;
     if (smoMeasure.svg.hideMultimeasure) {
       return;
     }    

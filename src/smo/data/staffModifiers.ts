@@ -1149,7 +1149,11 @@ export interface SmoTabStaveParams {
   /**
    * The strings for each line
    */
-  stringPitches?: Pitch[]
+  stringPitches?: Pitch[],
+  /**
+   * Hide the music stave above the tab stave: drawn faint on screen, and left out when printing
+   */
+  hideMusicStave?: boolean
 }
 
 export interface SmoTabStaveParamsSer extends SmoTabStaveParams {
@@ -1167,6 +1171,7 @@ export class SmoTabStave extends StaffModifierBase {
   numLines: number = 6;
   showStems: boolean = true;
   allMeasures: boolean = true;
+  hideMusicStave: boolean = false;
   stringPitches: Pitch[];
   /** The default guitar tuning.  Different instruments could have different tuning */
   static get defaultStringPitches(): Pitch[] {
@@ -1224,10 +1229,12 @@ export class SmoTabStave extends StaffModifierBase {
       numLines: 6,
       showStems: true,
       allMeasures: true,
+      hideMusicStave: false,
       stringPitches: SmoTabStave.defaultStringPitches
     }
   }
-  static parameterArray: string[] = ['startSelector', 'endSelector', 'spacing', 'numLines', 'showStems', 'allMeasures'];
+  static parameterArray: string[] = ['startSelector', 'endSelector', 'spacing', 'numLines', 'showStems', 'allMeasures',
+    'hideMusicStave'];
   static featuresEqual(st1: SmoTabStave, st2: SmoTabStave): boolean {
     if (st1.numLines !== st2.numLines) {
       return false;
@@ -1263,7 +1270,8 @@ export class SmoTabStave extends StaffModifierBase {
   constructor(params: SmoTabStaveParams) {
     super('SmoTabStave');
     smoSerialize.serializedMerge(SmoTabStave.parameterArray, SmoTabStave.defaults, this);
-    smoSerialize.serializedMerge(SmoTabStave.parameterArray, params, this);
+    smoSerialize.serializedMerge(SmoTabStave.parameterArray,
+      smoSerialize.coerceTypes({ ...params }, SmoTabStave.defaults), this);
     if (!params.stringPitches) {
       this.stringPitches = SmoTabStave.defaultStringPitches;
     } else {

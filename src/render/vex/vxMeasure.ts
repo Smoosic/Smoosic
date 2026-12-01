@@ -55,6 +55,8 @@ export class VxMeasure implements VxMeasureIf {
   noteToVexMap: Record<string, Note> = {};
   /** the tab note drawn for each note, by note id, when the measure has a tab stave */
   noteToTabMap: Record<string, StemmableNote> = {};
+  /** how faint a music stave hidden above a tab stave is drawn on screen */
+  static readonly hiddenStaveOpacity = '0.3';
   beamToVexMap: Record<string, Beam> = {};
   tupletToVexMap: Record<string, Tuplet> = {};
   multimeasureRest: any | null = null;
@@ -686,6 +688,16 @@ export class VxMeasure implements VxMeasureIf {
       group.classList.add(this.smoMeasure.id);
       group.classList.add(mmClass);
       group.id = this.smoMeasure.id;
+      // A music stave hidden above a tab stave is drawn faint, so it can still be selected and
+      // edited, and isn't printed.  It is still drawn when printing so the tab notes line up with it.
+      if (this.smoTabStave && this.smoTabStave.hideMusicStave) {
+        if (this.printing) {
+          group.setAttribute('visibility', 'hidden');
+        } else {
+          group.setAttribute('opacity', VxMeasure.hiddenStaveOpacity);
+          group.classList.add('hidden-music-stave');
+        }
+      }
       this.stave!.draw();
       this.smoMeasure.svg.element = group;
 

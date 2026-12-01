@@ -84,11 +84,11 @@ description: "Tasks for finishing the guitar tab feature"
 
 **Goal**: faint on screen, left out when printing. **Independent test**: set the flag, save/load, undo; print render leaves out the music stave.
 
-- [ ] T033 [US6] Add `hideMusicStave` to `SmoTabStave` (default false, saved when true) in src/smo/data/staffModifiers.ts
-- [ ] T034 [US6] Faint music stave and staff modifiers on screen; not drawn when printing, in src/render/vex/vxMeasure.ts, src/render/vex/vxSystem.ts and src/render/sui/scoreRender.ts
-- [ ] T035 [US6] Tab stave takes the music stave's place when printing, in src/render/sui/formatter.ts (printing passed from src/render/sui/scoreRender.ts)
-- [ ] T036 [US6] "Hide music stave" checkbox in src/ui/dialogs/tabStave.ts and src/ui/components/dialogs/guitarTab.vue
-- [ ] T037 [US6] Unit checks: round trip, default not saved, undo of `updateTabStave`, in tests/guitarTab.ts
+- [X] T033 [US6] Add `hideMusicStave` to `SmoTabStave` (default false, saved when true) in src/smo/data/staffModifiers.ts
+- [X] T034 [US6] Faint music stave and staff modifiers on screen; not drawn when printing, in src/render/vex/vxMeasure.ts, src/render/vex/vxSystem.ts and src/render/sui/scoreRender.ts
+- [X] T035 [US6] Tab stave takes the music stave's place when printing, in src/render/sui/formatter.ts (printing passed from src/render/sui/scoreRender.ts)
+- [X] T036 [US6] "Hide music stave" checkbox in src/ui/dialogs/tabStave.ts and src/ui/components/dialogs/guitarTab.vue
+- [X] T037 [US6] Unit checks: round trip, default not saved, undo of `updateTabStave`, in tests/guitarTab.ts
 
 ## Phase 9: Polish and cross-cutting
 

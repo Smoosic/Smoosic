@@ -299,4 +299,25 @@ const vibratosOf = (score: SmoScore, staff: number): SmoVibrato[] =>
     bend.phrase.map((step) => step.type).join(',') === '1,1,0,1', bend.phrase.map((step) => step.type).join(','));
 }
 
+// --- #71: hiding the music stave
+{
+  const score = tabScore();
+  const tabStave = score.staves[0].tabStaves[0];
+  checks.check('a tab stave doesn\'t save the default hideMusicStave',
+    saveDocument(score).staves[0].tabStaves[0].hideMusicStave === undefined);
+  // the view records a score undo before changing a tab stave
+  const undo = new UndoBuffer();
+  undo.addBuffer('updateTabStave', UndoBuffer.bufferTypes.SCORE, SmoSelector.default, score, UndoBuffer.bufferSubtypes.NONE);
+  tabStave.hideMusicStave = true;
+  score.staves[0].updateTabStave(tabStave);
+  const saved = saveDocument(score);
+  checks.check('hiding the music stave is saved on the tab stave', saved.staves[0].tabStaves[0].hideMusicStave === true);
+  checks.check('and loads', load(saved).staves[0].tabStaves[0].hideMusicStave === true);
+  checks.check('the score saves the same after loading', roundTrips(score));
+  checks.check('hideMusicStave saved as text loads as a boolean',
+    new SmoTabStave({ ...SmoTabStave.defaults, hideMusicStave: 'true' as any }).hideMusicStave === true);
+  const undone = undo.undo(score, { 0: 0, 1: 1 }, true);
+  checks.check('undo puts the music stave back', undone.staves[0].tabStaves.length === 1 &&
+    !undone.staves[0].tabStaves[0].hideMusicStave);
+}
 checks.finish();
