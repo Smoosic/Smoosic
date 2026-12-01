@@ -182,11 +182,9 @@ export interface SmoVexStaveParams {
   context: any
 }
 export function createTabStave(box: SvgBox, spacing: number, numLines: number): TabStave {
-  // Text below the tab stave (annotations, articulations) goes below its last line, however many lines it has
   return new VF.TabStave(box.x, box.y, box.width, {
     spacing_between_lines_px: spacing,
-    num_lines: numLines,
-    bottom_text_position: numLines
+    num_lines: numLines
   });
 }
 /**
