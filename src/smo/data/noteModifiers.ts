@@ -1444,6 +1444,82 @@ export class SmoFretText extends SmoNoteModifierBase {
   }
 }
 
+/**
+ * One step of a bend: up or down, with its label, such as 'Full' or '1/2'
+ * @category SmoObject
+ */
+export interface SmoBendStep {
+  /** a value from SmoBend.bendTypes; saved by name */
+  type: number,
+  text: string
+}
+/**
+ * @category SmoObject
+ */
+export interface SmoBendParams {
+  phrase: SmoBendStep[]
+}
+/**
+ * A step as it is saved, with its type by name
+ * @category serialization
+ */
+export interface SmoBendStepSer {
+  type: string,
+  text: string
+}
+/**
+ * @category serialization
+ */
+export interface SmoBendParamsSer {
+  ctor: string,
+  phrase: SmoBendStepSer[]
+}
+/**
+ * A guitar bend on a note, drawn on its tab note: a phrase of steps, each up or down with a label
+ * @category SmoObject
+ */
+export class SmoBend extends SmoNoteModifierBase {
+  phrase: SmoBendStep[] = [];
+  static get bendTypes(): Record<string, number> {
+    return { UP: 0, DOWN: 1 };
+  }
+  static get defaults(): SmoBendParams {
+    return { phrase: [] };
+  }
+  /**
+   * Read a step's type: a name, a number, or a number saved as text.  Anything else is up.
+   */
+  static readType(type: any): number {
+    if (typeof (type) === 'string' && typeof (SmoBend.bendTypes[type]) === 'number') {
+      return SmoBend.bendTypes[type];
+    }
+    const num = Number(type);
+    if ((typeof (type) === 'number' || (typeof (type) === 'string' && type.trim().length)) &&
+      Object.values(SmoBend.bendTypes).includes(num)) {
+      return num;
+    }
+    return SmoBend.bendTypes.UP;
+  }
+  constructor(params: Partial<SmoBendParams> | SmoBendParamsSer) {
+    super('SmoBend');
+    const phrase: any[] = Array.isArray(params?.phrase) ? params.phrase : [];
+    this.phrase = phrase.map((step) => ({
+      type: SmoBend.readType(step?.type),
+      text: typeof (step?.text) === 'string' ? step.text : ''
+    }));
+  }
+  serialize(): SmoBendParamsSer {
+    const names = Object.keys(SmoBend.bendTypes);
+    return {
+      ctor: 'SmoBend',
+      phrase: this.phrase.map((step) => ({
+        type: names.find((name) => SmoBend.bendTypes[name] === step.type) ?? 'UP',
+        text: step.text
+      }))
+    };
+  }
+}
+
 export const noteModifierDynamicCtorInit = () => {
   SmoDynamicCtor['SmoArpeggio'] = (params: SmoArpeggioParams) => new SmoArpeggio(params);
   SmoDynamicCtor['SmoMicrotone'] = (params: SmoMicrotoneParams) => new SmoMicrotone(params);
@@ -1456,4 +1532,5 @@ export const noteModifierDynamicCtorInit = () => {
   SmoDynamicCtor['SmoTabNote'] = (params: SmoTabNoteParams) => new SmoTabNote(params);
   SmoDynamicCtor['SmoClefChange'] = (params: SmoClefChangeParams) => new SmoClefChange(params);
   SmoDynamicCtor['SmoFretText'] = (params: SmoFretTextParams) => new SmoFretText(params);
+  SmoDynamicCtor['SmoBend'] = (params: SmoBendParams) => new SmoBend(params);
 }

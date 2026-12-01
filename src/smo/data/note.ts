@@ -10,7 +10,7 @@ import { SmoNoteModifierBase, SmoArticulation, SmoLyric, SmoGraceNote, SmoMicrot
   SmoArpeggio, SmoArticulationParametersSer, GraceNoteParamsSer, SmoOrnamentParamsSer, SmoMicrotoneParamsSer,
   SmoClefChangeParamsSer, SmoClefChange, SmoLyricParamsSer, SmoDynamicTextSer, SmoTabNote,
   SmoTabNoteParamsSer,
-  SmoTabNoteParams, SmoFretText, SmoFretTextParamsSer, SmoFretTextEntry,
+  SmoTabNoteParams, SmoFretText, SmoFretTextParamsSer, SmoFretTextEntry, SmoBend, SmoBendParamsSer, SmoBendStep,
   SmoFretPosition} from './noteModifiers';
 import { SmoMusic } from './music';
 import { Ticks, Pitch, SmoAttrs, Transposable, PitchLetter, SvgBox, getId } from './common';
@@ -119,6 +119,10 @@ export interface SmoNoteParams {
    */
   fretText?: SmoFretText,
   /**
+   * a guitar bend, drawn on the tab note
+   */
+  bend?: SmoBend,
+  /**
    * fill, for the pretty
    */
   fillStyle: string | null,
@@ -219,6 +223,10 @@ export interface SmoNoteParamsSer  {
    */
   fretText?: SmoFretTextParamsSer,
   /**
+   * a guitar bend, drawn on the tab note
+   */
+  bend?: SmoBendParamsSer,
+  /**
     * does this note end the secondary beam group
     */
   endSecondaryBeam: boolean,
@@ -318,6 +326,10 @@ export class SmoNote implements Transposable {
     if (params.fretText) {
       this.setFretText(params.fretText.texts);
     }
+    if (params.bend) {
+      const bend = new SmoBend(params.bend);
+      this.bend = bend.phrase.length ? bend : undefined;
+    }
     const pitches = params.pitches ? params.pitches : defs.pitches;
     const ticks = params.ticks ? params.ticks : defs.ticks;
     this.ticks = JSON.parse(JSON.stringify(ticks));
@@ -376,6 +388,7 @@ export class SmoNote implements Transposable {
   arpeggio?: SmoArpeggio;
   tabNote?: SmoTabNote;
   fretText?: SmoFretText;
+  bend?: SmoBend;
   clef: string = 'treble';
   clefNote: SmoClefChange | null = null;
   graceNotes: SmoGraceNote[] = [];
@@ -721,6 +734,17 @@ export class SmoNote implements Transposable {
     this.fretText = undefined;
   }
   /**
+   * Set the guitar bend on the note.  An empty phrase removes it.
+   * @param phrase the steps of the bend
+   */
+  setBend(phrase: SmoBendStep[]) {
+    const bend = new SmoBend({ phrase });
+    this.bend = bend.phrase.length ? bend : undefined;
+  }
+  clearBend() {
+    this.bend = undefined;
+  }
+  /**
    * Toggle the ornament up/down/off
    * @param articulation
    */
@@ -1044,6 +1068,9 @@ export class SmoNote implements Transposable {
     }
     if (this.fretText && this.fretText.texts.length) {
       params.fretText = this.fretText.serialize();
+    }
+    if (this.bend && this.bend.phrase.length) {
+      params.bend = this.bend.serialize();
     }
     if (this.clefNote) {
       params.clefNote = this.clefNote.serialize();

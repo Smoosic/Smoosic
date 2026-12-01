@@ -73,12 +73,12 @@ description: "Tasks for finishing the guitar tab feature"
 
 **Goal**: bends drawn on tab notes. **Independent test**: add Up "Full" then Down, save/load.
 
-- [ ] T027 [US5] Add `SmoBend` (phrase of steps, types saved by name) and register it, in src/smo/data/noteModifiers.ts
-- [ ] T028 [US5] Add `bend` to `SmoNote` (params, serialize, deserialize, `setBend`/`clearBend`) in src/smo/data/note.ts
-- [ ] T029 [US5] Draw the bend on the tab note in src/render/vex/vxNote.ts
-- [ ] T030 [US5] Add `SmoOperation.setBend` and the `setBend` view operation with undo in src/smo/xform/operations.ts and src/render/sui/scoreViewOperations.ts
-- [ ] T031 [US5] Bend dialog in src/ui/dialogs/bendVue.ts and src/ui/components/dialogs/bend.vue; Notes menu entry hidden without a tab stave in src/ui/menus/note.ts
-- [ ] T032 [US5] Unit checks: round trip, numeric and text step types load, empty phrase removes, undo, copy and paste, in tests/guitarTab.ts
+- [X] T027 [US5] Add `SmoBend` (phrase of steps, types saved by name) and register it, in src/smo/data/noteModifiers.ts
+- [X] T028 [US5] Add `bend` to `SmoNote` (params, serialize, deserialize, `setBend`/`clearBend`) in src/smo/data/note.ts
+- [X] T029 [US5] Draw the bend on the tab note in src/render/vex/vxNote.ts
+- [X] T030 [US5] Add `SmoOperation.setBend` and the `setBend` view operation with undo in src/smo/xform/operations.ts and src/render/sui/scoreViewOperations.ts
+- [X] T031 [US5] Bend dialog in src/ui/dialogs/bendVue.ts and src/ui/components/dialogs/bend.vue; Notes menu entry hidden without a tab stave in src/ui/menus/note.ts
+- [X] T032 [US5] Unit checks: round trip, numeric and text step types load, empty phrase removes, undo, copy and paste, in tests/guitarTab.ts
 
 ## Phase 8: User Story 6 – Hide the music stave (P3, #71)
 

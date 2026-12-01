@@ -8,7 +8,7 @@ import { SmoMeasureParams, SmoMeasure, SmoVoice } from '../data/measure';
 import { SmoSystemStaff, SmoSystemStaffParams } from '../data/systemStaff';
 import { SmoArticulation, SmoGraceNote, SmoLyric, SmoMicrotone, SmoOrnament,
   SmoDynamicText, SmoNoteModifierBase,
-  SmoTabNote, SmoFretTextEntry} from '../data/noteModifiers';
+  SmoTabNote, SmoFretTextEntry, SmoBendStep} from '../data/noteModifiers';
 import {
   SmoRehearsalMark, SmoMeasureText, SmoVolta, SmoMeasureFormat, SmoTempo, SmoBarline,
   SmoTimeSignature, SmoRepeatSymbol
@@ -735,6 +735,18 @@ export class SmoOperation {
     selections.forEach((sel) => {
       if (sel.note) {
         sel.note.setFretText(texts);
+      }
+    });
+  }
+  /**
+   * Set the guitar bend on each selected note.  An empty phrase removes it.
+   * @param selections the notes
+   * @param phrase the steps of the bend
+   */
+  static setBend(selections: SmoSelection[], phrase: SmoBendStep[]) {
+    selections.forEach((sel) => {
+      if (sel.note) {
+        sel.note.setBend(phrase);
       }
     });
   }

@@ -5,7 +5,7 @@ import { layoutDebug } from '../sui/layoutDebug';
 import { SmoRepeatSymbol, SmoMeasureText, SmoBarline, SmoMeasureModifierBase, SmoRehearsalMark, SmoMeasureFormat } from '../../smo/data/measureModifiers';
 import { SourceSerifProFont } from '../../styles/font_metrics/ssp-serif-metrics';
 import { SmoOrnament, SmoArticulation, SmoDynamicText, SmoLyric, 
-  SmoArpeggio, SmoNoteModifierBase, VexAnnotationParams, SmoTabNote } from '../../smo/data/noteModifiers';
+  SmoArpeggio, SmoNoteModifierBase, VexAnnotationParams, SmoTabNote, SmoBend } from '../../smo/data/noteModifiers';
 import { SmoSelection } from '../../smo/xform/selections';
 import { SmoMeasure, MeasureTickmaps } from '../../smo/data/measure';
 import { SvgHelpers } from '../sui/svgHelpers';
@@ -314,6 +314,22 @@ export class VxNote {
     });
   }
 
+  /**
+   * A guitar bend is drawn on the tab note only
+   */
+  addBend() {
+    const bend = this.noteData.smoNote.bend;
+    const tabNote = this.fretTabNote;
+    if (!bend || !bend.phrase.length || !tabNote) {
+      return;
+    }
+    const phrase = bend.phrase.map((step) => ({
+      type: step.type === SmoBend.bendTypes.DOWN ? VF.Bend.DOWN : VF.Bend.UP,
+      text: step.text
+    }));
+    tabNote.addModifier(new VF.Bend('', false, phrase), 0);
+  }
+
   addModifiers() {
     this.createAccidentals();
     this.createLyric();
@@ -321,5 +337,6 @@ export class VxNote {
     this.createJazzOrnaments();
     this.createGraceNotes();
     this.addArticulations();
+    this.addBend();
   }
 }

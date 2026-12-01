@@ -15,7 +15,7 @@ import { SmoSystemGroup, SmoPageLayout, SmoGlobalLayout, SmoLayoutManager, SmoAu
 import { SmoTextGroup } from '../../smo/data/scoreText';
 import { SmoDynamicText, SmoNoteModifierBase, SmoGraceNote, SmoArticulation, 
   SmoOrnament, SmoLyric, SmoMicrotone, SmoArpeggio, SmoArpeggioType, SmoClefChange, 
-  SmoTabNote, SmoFretTextEntry} from '../../smo/data/noteModifiers';
+  SmoTabNote, SmoFretTextEntry, SmoBendStep} from '../../smo/data/noteModifiers';
 import { SmoTempo, SmoVolta, SmoBarline, SmoRepeatSymbol, 
   SmoRehearsalMark, SmoMeasureFormat, SmoTimeSignature } from '../../smo/data/measureModifiers';
 import { UndoBuffer } from '../../smo/xform/undo';
@@ -818,6 +818,23 @@ export class SuiScoreViewOperations extends SuiScoreView {
     this._undoSelections('fret text', measureSelections);
     SmoOperation.setFretText(selections, texts);
     SmoOperation.setFretText(altSelections, texts);
+    this.renderer.addToReplaceQueue(measureSelections);
+    await this.renderer.updatePromise();
+  }
+  /**
+   * Set the guitar bend on the selected notes.  An empty phrase removes it.
+   * @param phrase the steps of the bend
+   */
+  async setBend(phrase: SmoBendStep[]) {
+    const selections = this.tracker.selections.filter((sel) => sel.note !== null);
+    if (!selections.length) {
+      return;
+    }
+    const altSelections = this._getEquivalentSelections(selections);
+    const measureSelections = SmoSelection.getMeasureList(selections);
+    this._undoSelections('bend', measureSelections);
+    SmoOperation.setBend(selections, phrase);
+    SmoOperation.setBend(altSelections, phrase);
     this.renderer.addToReplaceQueue(measureSelections);
     await this.renderer.updatePromise();
   }

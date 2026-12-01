@@ -12,7 +12,7 @@ import { SmoOperation } from '../src/smo/xform/operations';
 import { SmoSelection, SmoSelector } from '../src/smo/xform/selections';
 import { UndoBuffer } from '../src/smo/xform/undo';
 import { PasteBuffer } from '../src/smo/xform/copypaste';
-import { SmoArticulation, SmoLyric, SmoTabNote, SmoFretText } from '../src/smo/data/noteModifiers';
+import { SmoArticulation, SmoLyric, SmoTabNote, SmoFretText, SmoBend } from '../src/smo/data/noteModifiers';
 import { SmoNote } from '../src/smo/data/note';
 import { SmoMeasure } from '../src/smo/data/measure';
 import { VexTabNotePositions } from '../src/render/vex/smoAdapter';
@@ -262,6 +262,41 @@ const vibratosOf = (score: SmoScore, staff: number): SmoVibrato[] =>
   buffer.pasteSelections({ staff: 0, measure: 2, voice: 0, tick: 1, pitches: [] });
   const pasted = vibratosOf(score, 0).filter((vv) => vv.startSelector.measure === 2);
   checks.check('paste copies a vibrato on the copied note', pasted.length === 1 && pasted[0].harsh);
+}
+
+// --- #70: bends
+{
+  const score = tabScore();
+  const phrase = [{ type: SmoBend.bendTypes.UP, text: 'Full' }, { type: SmoBend.bendTypes.DOWN, text: '' }];
+  SmoOperation.setBend([sel(score, 0, 1, 2)], phrase);
+  const saved = saveDocument(score);
+  const savedBend = saved.staves[0].measures[1].voices[0].notes[2].bend;
+  checks.check('a bend saves its steps with the types by name', JSON.stringify(savedBend) ===
+    JSON.stringify({ ctor: 'SmoBend', phrase: [{ type: 'UP', text: 'Full' }, { type: 'DOWN', text: '' }] }), JSON.stringify(savedBend));
+  const loaded = load(saved).staves[0].measures[1].voices[0].notes[2];
+  checks.check('and loads the same steps', JSON.stringify(loaded.bend?.phrase) === JSON.stringify(phrase));
+  checks.check('a note without a bend saves none', saved.staves[0].measures[1].voices[0].notes[0].bend === undefined);
+  checks.check('the score saves the same after loading', roundTrips(score));
+
+  const note = score.staves[0].measures[1].voices[0].notes[2];
+  checks.check('clone keeps a bend', JSON.stringify(SmoNote.clone(note).bend?.phrase) === JSON.stringify(phrase));
+  checks.check('a measure undo buffer keeps a bend', JSON.stringify(
+    SmoMeasure.deserialize(UndoBuffer.serializeMeasure(score.staves[0].measures[1])).voices[0].notes[2].bend?.phrase) === JSON.stringify(phrase));
+  const buffer = new PasteBuffer();
+  buffer.setSelections(score, [sel(score, 0, 1, 2)]);
+  buffer.pasteSelections({ staff: 0, measure: 2, voice: 0, tick: 2, pitches: [] });
+  checks.check('paste keeps a bend', JSON.stringify(score.staves[0].measures[2].voices[0].notes[2].bend?.phrase) === JSON.stringify(phrase));
+
+  SmoOperation.setBend([sel(score, 0, 1, 2)], []);
+  checks.check('a bend with no steps is removed', note.bend === undefined &&
+    saveDocument(score).staves[0].measures[1].voices[0].notes[2].bend === undefined);
+}
+{
+  // step types saved as numbers, as text, or unknown
+  const bend = new SmoBend({ phrase: [{ type: 1, text: 'a' }, { type: '1', text: 'b' }, { type: 'SIDEWAYS', text: 'c' },
+    { type: 'DOWN', text: 'd' }] } as any);
+  checks.check('bend step types load from numbers, numbers as text and names; anything else is up',
+    bend.phrase.map((step) => step.type).join(',') === '1,1,0,1', bend.phrase.map((step) => step.type).join(','));
 }
 
 checks.finish();
