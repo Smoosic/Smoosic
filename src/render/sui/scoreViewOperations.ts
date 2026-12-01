@@ -689,6 +689,27 @@ export class SuiScoreViewOperations extends SuiScoreView {
     this.renderer.setDirty();
     await this.renderer.updatePromise();
   }
+  /**
+   * Hide or show the music stave above a staff's guitar tablature, for all of its tab staves.  Used by
+   * the View Staves dialog; the Guitar Tablature dialog sets it for one tab stave.
+   * @param storeStaff the staff's index in the full score
+   * @param hide true to hide the music stave
+   */
+  async setMusicStaveHidden(storeStaff: number, hide: boolean) {
+    const staff = this.storeScore.staves[storeStaff];
+    if (!staff || staff.tabStaves.length === 0) {
+      return;
+    }
+    // Tab staves belong to the staff, not its measures, so a measure undo wouldn't restore them
+    this._undoScore('hide music stave');
+    staff.tabStaves.forEach((ts) => ts.hideMusicStave = hide);
+    const displayed = this.staffMap.indexOf(storeStaff);
+    if (displayed >= 0) {
+      this.score.staves[displayed].tabStaves.forEach((ts) => ts.hideMusicStave = hide);
+    }
+    this.renderer.setRefresh();
+    await this.renderer.updatePromise();
+  }
   async updateTabStave(tabStave: SmoTabStave) {
     const selections = SmoSelection.getMeasuresBetween(this.score, tabStave.startSelector, tabStave.endSelector);
     const altSelections = this._getEquivalentSelections(selections);

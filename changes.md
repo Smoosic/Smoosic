@@ -9,7 +9,7 @@ Guitar tablature does what VexFlow's tab examples show (GitHub issue #64 and #66
 * **Hammer-ons, pull-offs, slides and taps:** Lines > Tab tie adds one between each pair of adjacent selected notes.  Click a tie to change its kind or text.  These could already be saved, but weren't drawn (#68).
 * **Vibrato:** Lines > Vibrato draws a wavy line over the selected notes, on any staff, and over the tab stave too.  Click it to make it harsh (#69).
 * **Bends:** Notes > Bend adds a bend to the tab note: steps up or down, labelled "Full", "1/2" and so on (#70).
-* **Hide the music stave** above a tab stave, in the Guitar Tablature dialog.  On screen it is drawn faint, so you can still edit it; it's left out when you print, and the tab stave takes its place (#71).
+* **Hide the music stave** above a tab stave, in the Guitar Tablature dialog, or for the whole staff in View Staves (the View button, or Parts > Show/Hide Staves).  On screen it is drawn faint, so you can still edit it; it's left out when you print, and the tab stave takes its place (#71).
 * The tab-only menu entries (Tab tie, Fret Text, Bend) appear only when a selected note has a tab stave.
 * **Fixed:** a tab note saved with the `x` note head now shows X; it was saved but never drawn.  Undoing a change to a tab stave (adding, editing or removing it) did nothing; it now works.
 * **Saved form** (described in SmoSchema 2.1.0): `fretText` (`SmoFretText`) and `bend` (`SmoBend`, step types by name) on notes, `SmoVibrato` among staff modifiers, and `hideMusicStave` on tab staves.  Scores that don't use them save exactly as before.
@@ -18,7 +18,7 @@ Guitar tablature does what VexFlow's tab examples show (GitHub issue #64 and #66
   * `SmoTabTie.kind` (get and set) and `SmoTabTie.paramsForKind()`, with the type `SmoTabTieKind` and the list `SmoTabTieKinds`.
   * `SmoTabStave.hideMusicStave`.
   * `SmoSelection.hasTabStave(selections)`.
-  * `SmoOperation.tabTiePairs`, `addTabTies`, `createVibrato`, `setFretText` and `setBend`; view operations `addTabTies`, `addVibrato`, `setFretText` and `setBend`.
+  * `SmoOperation.tabTiePairs`, `addTabTies`, `createVibrato`, `setFretText` and `setBend`; view operations `addTabTies`, `addVibrato`, `setFretText`, `setBend` and `setMusicStaveHidden`.
   * `VxMeasure.noteToTabMap` and `VxSystem.getVxTabNote()`; `SuiFormatterParameters.printing`.
 
 ## 11-29-2026 (3)

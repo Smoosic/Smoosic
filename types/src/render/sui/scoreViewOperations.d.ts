@@ -198,6 +198,13 @@ export declare class SuiScoreViewOperations extends SuiScoreView {
     addOrUpdateStaffGroup(staffGroup: SmoSystemGroup): Promise<void>;
     removeStaffGroup(staffGroup: SmoSystemGroup): Promise<void>;
     clearSystemGroups(): Promise<void>;
+    /**
+     * Hide or show the music stave above a staff's guitar tablature, for all of its tab staves.  Used by
+     * the View Staves dialog; the Guitar Tablature dialog sets it for one tab stave.
+     * @param storeStaff the staff's index in the full score
+     * @param hide true to hide the music stave
+     */
+    setMusicStaveHidden(storeStaff: number, hide: boolean): Promise<void>;
     updateTabStave(tabStave: SmoTabStave): Promise<void>;
     removeTabStave(): Promise<void>;
     /**

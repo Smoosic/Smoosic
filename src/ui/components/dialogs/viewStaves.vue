@@ -10,14 +10,18 @@ interface Props {
   label: string,
   score: SmoScore,
   getViewMap: () => ViewMapEntry[],
-  getPreferences: () => SmoScorePreferences
+  getPreferences: () => SmoScorePreferences,
+  /** for staves with guitar tablature, by staff index: whether the music stave above the tab is shown */
+  getMusicStaves: () => Record<number, boolean>,
   commitCb: () => Promise<void>,
   cancelCb: () => Promise<void>
 }
 const props = defineProps<Props>();
-const { label, domId, score, getViewMap, getPreferences, commitCb, cancelCb } = props;
+const { label, domId, score, getViewMap, getPreferences, getMusicStaves, commitCb, cancelCb } = props;
 const viewMap = getViewMap();
 const preferences = getPreferences();
+const musicStaves = getMusicStaves();
+const hasTab = (ix: number) => typeof (musicStaves[ix]) === 'boolean';
 const getDomId = () => {
   return `attr-modal-dialog-${domId}`;
 }
@@ -54,6 +58,11 @@ const toggleStave = async (ix: number) => {
       <div class="col col-6 text-start">
         <toggle :domId="getStaffId('group-checkbox', ix)" :label="''" :initialValue="viewMap[ix].show"
           :changeCb="(value: boolean) => { viewMap[ix].show = value; toggleStave(ix); }" />
+      </div>
+      <div v-if="hasTab(ix)" class="col col-6 text-end small">Music stave above the tab</div>
+      <div v-if="hasTab(ix)" class="col col-6 text-start">
+        <toggle :domId="getStaffId('music-stave-checkbox', ix)" :label="''" :initialValue="musicStaves[ix]"
+          :changeCb="(value: boolean) => { musicStaves[ix] = value; }" />
       </div>
     </div>
   </dialogContainer>
