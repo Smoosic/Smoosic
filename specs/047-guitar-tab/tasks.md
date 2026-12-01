@@ -63,11 +63,11 @@ description: "Tasks for finishing the guitar tab feature"
 
 **Goal**: a vibrato line over a range of notes on any staff. **Independent test**: add over three notes, save/load, toggle harsh.
 
-- [ ] T022 [US4] Add `SmoVibrato` (start, end, harsh) and register it, in src/smo/data/staffModifiers.ts
-- [ ] T023 [US4] Draw `SmoVibrato` with VibratoBracket above the music stave and above the tab stave, in src/render/vex/vxSystem.ts
-- [ ] T024 [US4] Add `addVibrato()` view operation with undo in src/render/sui/scoreViewOperations.ts
-- [ ] T025 [US4] Vibrato dialog in src/ui/dialogs/vibratoVue.ts and src/ui/components/dialogs/vibrato.vue; register in src/ui/dialogs/factory.ts; Lines menu entry in src/ui/menus/staffModifier.ts
-- [ ] T026 [US4] Unit checks: round trip with and without harsh, undo, copy and paste, in tests/guitarTab.ts
+- [X] T022 [US4] Add `SmoVibrato` (start, end, harsh) and register it, in src/smo/data/staffModifiers.ts
+- [X] T023 [US4] Draw `SmoVibrato` with VibratoBracket above the music stave and above the tab stave, in src/render/vex/vxSystem.ts
+- [X] T024 [US4] Add `addVibrato()` view operation with undo in src/render/sui/scoreViewOperations.ts
+- [X] T025 [US4] Vibrato dialog in src/ui/dialogs/vibratoVue.ts and src/ui/components/dialogs/vibrato.vue; register in src/ui/dialogs/factory.ts; Lines menu entry in src/ui/menus/staffModifier.ts
+- [X] T026 [US4] Unit checks: round trip with and without harsh, undo, copy and paste, in tests/guitarTab.ts
 
 ## Phase 7: User Story 5 – Bends (P2, #70)
 

@@ -5,7 +5,7 @@ import { SmoSelection, SmoSelector } from '../../smo/xform/selections';
 import { SvgHelpers } from '../sui/svgHelpers';
 import { SmoLyric } from '../../smo/data/noteModifiers';
 import { SmoStaffHairpin, SmoSlur, StaffModifierBase, SmoTie, SmoStaffTextBracket, SmoPedalMarking,
-  SmoTabTie } from '../../smo/data/staffModifiers';
+  SmoTabTie, SmoVibrato } from '../../smo/data/staffModifiers';
 import { SmoScore } from '../../smo/data/score';
 import { SmoMusic } from '../../smo/data/music';
 import { leftConnectorVx, rightConnectorVx } from './smoAdapter';
@@ -526,6 +526,8 @@ export class VxSystem {
       }
     } else if (modifier.ctor === 'SmoTabTie') {
       this.renderTabTie(modifier as SmoTabTie, smoStart, smoEnd);
+    } else if (modifier.ctor === 'SmoVibrato') {
+      this.renderVibrato(modifier as SmoVibrato, vxStart, vxEnd, smoStart, smoEnd);
     } else if (modifier.ctor === 'SmoStaffTextBracket') {
       if (vxStart && !vxEnd) {
         vxEnd = vxStart;
@@ -599,6 +601,41 @@ export class VxSystem {
       context.setFont('Arial', 10, 'bold');
       context.fillText('T', tabStart.getAbsoluteX(), stave.getYForTopText(0));
       context.restore();
+    }
+  }
+
+  /**
+   * Draw a vibrato line above the staff, and above the tab stave too when the measures have one,
+   * the way VexFlow's VibratoBracket draws it.
+   * @param vibrato the vibrato
+   * @param vxStart the first note drawn in this system
+   * @param vxEnd the last note drawn in this system
+   * @param smoStart the first note of the vibrato drawn in this system
+   * @param smoEnd the last note of the vibrato drawn in this system
+   */
+  renderVibrato(vibrato: SmoVibrato, vxStart: Note | null, vxEnd: Note | null, smoStart: SmoSelection, smoEnd: SmoSelection) {
+    const startsHere = SmoSelector.sameNote(smoStart.selector, vibrato.startSelector);
+    const endsHere = SmoSelector.sameNote(smoEnd.selector, vibrato.endSelector);
+    const context = this.context.getContext();
+    const draw = (start: Note | null, stop: Note | null) => {
+      const stave = (start ?? stop)?.checkStave();
+      if (!stave) {
+        return;
+      }
+      // The line covers its last note.  If it continues from the previous system or into the next one,
+      // it runs from the start or to the end of the stave.
+      const startX = startsHere && start ? start.getAbsoluteX() : stave.getTieStartX();
+      const stopX = endsHere && stop ? stop.getAbsoluteX() + 12 : stave.getTieEndX() - 10;
+      const width = Math.max(stopX - startX, 8);
+      VF.Vibrato.renderVibrato(context, startX, stave.getYForTopText(1), {
+        harsh: vibrato.harsh, vibrato_width: width, wave_height: 6, wave_width: 4, wave_girth: 2
+      });
+    };
+    draw(vxStart, vxEnd);
+    const tabStart = smoStart.note ? this.getVxTabNote(smoStart.note) : null;
+    const tabEnd = smoEnd.note ? this.getVxTabNote(smoEnd.note) : null;
+    if (tabStart || tabEnd) {
+      draw(tabStart ?? tabEnd, tabEnd ?? tabStart);
     }
   }
 

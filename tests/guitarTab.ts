@@ -6,7 +6,7 @@
  * Run with: npm run test:guitar-tab
  */
 import { SmoScore } from '../src/smo/data/score';
-import { SmoTabStave, SmoInstrument, SmoTabTie, SmoTabTieKinds } from '../src/smo/data/staffModifiers';
+import { SmoTabStave, SmoInstrument, SmoTabTie, SmoTabTieKinds, SmoVibrato } from '../src/smo/data/staffModifiers';
 import { SmoSystemStaff } from '../src/smo/data/systemStaff';
 import { SmoOperation } from '../src/smo/xform/operations';
 import { SmoSelection, SmoSelector } from '../src/smo/xform/selections';
@@ -224,6 +224,44 @@ const pairText = (ties: SmoTabTie[]): string =>
     { pitchIndex: 1, text: 'x' }, { pitchIndex: -1, text: 'y' }] });
   checks.check('fret text keeps one entry per pitch, with no blanks or negative pitches',
     JSON.stringify(fretText.texts) === JSON.stringify([{ pitchIndex: 1, text: 'x' }]), JSON.stringify(fretText.texts));
+}
+
+// --- #69: vibrato
+const vibratosOf = (score: SmoScore, staff: number): SmoVibrato[] =>
+  score.staves[staff].modifiers.filter((mod) => mod.ctor === 'SmoVibrato') as SmoVibrato[];
+{
+  const score = tabScore();
+  // on a staff with no tab stave, and on one with a tab stave
+  score.staves[1].addStaffModifier(SmoOperation.createVibrato(sel(score, 1, 0, 0), sel(score, 1, 0, 2)));
+  const harsh = SmoOperation.createVibrato(sel(score, 0, 1, 1), sel(score, 0, 1, 1));
+  harsh.harsh = true;
+  score.staves[0].addStaffModifier(harsh);
+  const saved = saveDocument(score);
+  const savedVibrato = saved.staves[1].modifiers.find((mod: any) => mod.ctor === 'SmoVibrato');
+  checks.check('a vibrato saves its notes and leaves out the default harsh setting',
+    savedVibrato && savedVibrato.startSelector.tick === 0 && savedVibrato.endSelector.tick === 2 && savedVibrato.harsh === undefined,
+    JSON.stringify(savedVibrato));
+  const loaded = load(saved);
+  checks.check('a vibrato loads on a staff without a tab stave', vibratosOf(loaded, 1).length === 1 && !vibratosOf(loaded, 1)[0].harsh);
+  checks.check('a harsh vibrato on one note loads as harsh', vibratosOf(loaded, 0).length === 1 && vibratosOf(loaded, 0)[0].harsh &&
+    SmoSelector.eq(vibratosOf(loaded, 0)[0].startSelector, vibratosOf(loaded, 0)[0].endSelector));
+  checks.check('the score saves the same after loading', roundTrips(score));
+  checks.check('harsh saved as text loads as a boolean', new SmoVibrato({ harsh: 'true' as any }).harsh === true);
+
+  // undo of an added vibrato removes it
+  const undo = new UndoBuffer();
+  const added = vibratosOf(score, 1)[0];
+  undo.addBuffer('add', UndoBuffer.bufferTypes.STAFF_MODIFIER, SmoSelector.default,
+    { ...added.serialize(), attrs: added.attrs }, UndoBuffer.bufferSubtypes.ADD);
+  undo.undo(score, { 0: 0, 1: 1 }, true);
+  checks.check('undo removes an added vibrato', vibratosOf(score, 1).length === 0);
+
+  // copy and paste
+  const buffer = new PasteBuffer();
+  buffer.setSelections(score, [sel(score, 0, 1, 1)]);
+  buffer.pasteSelections({ staff: 0, measure: 2, voice: 0, tick: 1, pitches: [] });
+  const pasted = vibratosOf(score, 0).filter((vv) => vv.startSelector.measure === 2);
+  checks.check('paste copies a vibrato on the copied note', pasted.length === 1 && pasted[0].harsh);
 }
 
 checks.finish();

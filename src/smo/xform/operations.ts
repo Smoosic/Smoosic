@@ -15,7 +15,7 @@ import {
 } from '../data/measureModifiers';
 import { SmoStaffHairpin, SmoSlur, SmoTie, StaffModifierBase, SmoTieParams, SmoInstrument, SmoStaffHairpinParams,
   SmoSlurParams, SmoInstrumentMeasure, SmoStaffTextBracket, SmoStaffTextBracketParams,
-  SmoTabStave, SmoTabTie, SmoTabTieKind } from '../data/staffModifiers';
+  SmoTabStave, SmoTabTie, SmoTabTieKind, SmoVibrato } from '../data/staffModifiers';
 import { SmoSystemGroup } from '../data/scoreModifiers';
 import { SmoPartInfo } from '../data/partInfo';
 import { SmoTextGroup } from '../data/scoreText';
@@ -1219,6 +1219,17 @@ export class SmoOperation {
   }
   static createDimenuendoBracket(fromSelection: SmoSelection, toSelection: SmoSelection) {
     return SmoOperation.createTextBracket(fromSelection, toSelection, SmoStaffTextBracket.DIMENUENDO);
+  }
+  /**
+   * A vibrato line from the first note to the last
+   */
+  static createVibrato(fromSelection: SmoSelection, toSelection: SmoSelection) {
+    const params = SmoVibrato.defaults;
+    params.startSelector = JSON.parse(JSON.stringify(fromSelection.selector));
+    params.endSelector = JSON.parse(JSON.stringify(toSelection.selector));
+    params.startSelector.pitches = [];
+    params.endSelector.pitches = [];
+    return new SmoVibrato(params);
   }
   static createCrescendo(fromSelection: SmoSelection, toSelection: SmoSelection) {
     const params: SmoStaffHairpinParams = SmoStaffHairpin.defaults;

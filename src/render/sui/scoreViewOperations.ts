@@ -1968,6 +1968,13 @@ export class SuiScoreViewOperations extends SuiScoreView {
     this._renderChangedMeasures(measureSelections);
   }
   /**
+   * Add a vibrato line over the selected notes
+   */
+  async addVibrato(): Promise<void> {
+    this.lineOperation(SmoOperation.createVibrato);
+    return this.renderer.updatePromise();
+  }
+  /**
    * Add crescendo to selection
    */
   async crescendo(): Promise<void> {

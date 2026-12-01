@@ -211,8 +211,22 @@ const tabTieMenuOption: SuiConfiguredMenuOption = {
     value: 'tabTie'
   }
 }
+/**
+ * A vibrato line over the selected notes, for any staff
+ * @category SuiMenu
+ */
+const vibratoMenuOption: SuiConfiguredMenuOption = {
+  handler: async (menu: SuiMenuBase) => {
+    await menu.view.addVibrato();
+  }, display: (menu: SuiMenuBase) => true,
+  menuChoice: {
+    icon: '',
+    text: 'Vibrato',
+    value: 'vibrato'
+  }
+}
 const SuiStaffModifierMenuOptions: SuiConfiguredMenuOption[] = [
   crescendoMenuOption, decrescendoMenuOption, slurMenuOption, tieMenuOption,
   pedalMarkingMenuOption, endingMenuOption, dimenuendoMenuOption, crescendoBracketMenuOption,
-  accelMenuOption, ritardMenuOption, tabTieMenuOption
+  accelMenuOption, ritardMenuOption, vibratoMenuOption, tabTieMenuOption
 ];

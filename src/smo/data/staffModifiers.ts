@@ -1406,6 +1406,55 @@ export class SmoTabTie extends StaffModifierBase {
 /**
  * @category SmoObject
  */
+export interface SmoVibratoParams {
+  startSelector: SmoSelector,
+  endSelector: SmoSelector,
+  /** a harsh, sharp-cornered wave */
+  harsh: boolean
+}
+/**
+ * @category serialization
+ */
+export interface SmoVibratoParamsSer extends SmoVibratoParams {
+  ctor: string
+}
+/**
+ * A vibrato line over a range of notes, on any staff.  It is drawn above the staff, and above the
+ * tab stave as well when the measures have one.
+ * @category SmoObject
+ */
+export class SmoVibrato extends StaffModifierBase {
+  startSelector: SmoSelector = SmoSelector.default;
+  endSelector: SmoSelector = SmoSelector.default;
+  harsh: boolean = false;
+  static get defaults(): SmoVibratoParams {
+    return JSON.parse(JSON.stringify({
+      startSelector: SmoSelector.default,
+      endSelector: SmoSelector.default,
+      harsh: false
+    }));
+  }
+  static get parameterArray(): string[] {
+    return ['startSelector', 'endSelector', 'harsh'];
+  }
+  constructor(params: Partial<SmoVibratoParams>) {
+    super('SmoVibrato');
+    smoSerialize.serializedMerge(SmoVibrato.parameterArray, SmoVibrato.defaults, this);
+    smoSerialize.serializedMerge(SmoVibrato.parameterArray,
+      smoSerialize.coerceTypes({ ...params }, SmoVibrato.defaults), this);
+  }
+  serialize(): SmoVibratoParamsSer {
+    const params: Partial<SmoVibratoParamsSer> = { ctor: 'SmoVibrato' };
+    smoSerialize.serializedMergeNonDefault(SmoVibrato.defaults, SmoVibrato.parameterArray, this, params);
+    params.startSelector = JSON.parse(JSON.stringify(this.startSelector));
+    params.endSelector = JSON.parse(JSON.stringify(this.endSelector));
+    return params as SmoVibratoParamsSer;
+  }
+}
+
+/**
+ * @category SmoObject
+ */
 export interface SmoPedalMarkingParams {
   startSelector: SmoSelector,
   endSelector: SmoSelector,
@@ -1480,5 +1529,6 @@ export const staffModifierDynamicCtorInit = () => {
   SmoDynamicCtor['SmoTie'] = (params: SmoTieParams) => new SmoTie(params);
   SmoDynamicCtor['SmoTabStave'] = (params: SmoTabStaveParams) => new SmoTabStave(params);
   SmoDynamicCtor['SmoTabTie'] = (params: SmoTabTieParams) => new SmoTabTie(params);
+  SmoDynamicCtor['SmoVibrato'] = (params: SmoVibratoParams) => new SmoVibrato(params);
   SmoDynamicCtor['SmoPedalMarking'] = (params: SmoPedalMarkingParams) => new SmoPedalMarking(params);
 }
