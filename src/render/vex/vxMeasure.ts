@@ -53,6 +53,8 @@ export class VxMeasure implements VxMeasureIf {
   rendered: boolean = false;
   firstInColumn: boolean = false;
   noteToVexMap: Record<string, Note> = {};
+  /** the tab note drawn for each note, by note id, when the measure has a tab stave */
+  noteToTabMap: Record<string, StemmableNote> = {};
   beamToVexMap: Record<string, Beam> = {};
   tupletToVexMap: Record<string, Tuplet> = {};
   multimeasureRest: any | null = null;
@@ -258,6 +260,7 @@ export class VxMeasure implements VxMeasureIf {
     if (tabNote) {
       noteData.tabNote = tabNote;
       this.tabNotes.push(tabNote);
+      this.noteToTabMap[smoNote.attrs.id] = tabNote;
     }
     const modObj = new VxNote(noteData);
     modObj.addModifiers();
@@ -597,6 +600,7 @@ export class VxMeasure implements VxMeasureIf {
     this.voiceAr = [];
     this.vexNotes = [];
     this.noteToVexMap = {};
+    this.noteToTabMap = {};
 
     // If there are multiple voices, add them all to the formatter at the same time so they don't collide
     for (j = 0; j < this.smoMeasure.voices.length; ++j) {

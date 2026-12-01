@@ -18,7 +18,7 @@ import { SmoScoreText } from '../../smo/data/scoreText'
 import { SvgPage } from '../sui/svgPageMap';
 import { SuiScroller } from '../sui/scroller';
 import { VexFlow, Voice, Note, createHairpin, createSlur, createTie, PedalMarking, StaveNote,
-  Beam, Stem, StaveSection, VexTextMetrics
+  Beam, Stem, StaveSection, VexTextMetrics, StemmableNote
  } from '../../common/vex';
 import { toVexVolta, vexOptions } from './smoAdapter';
 const VF = VexFlow;
@@ -97,6 +97,24 @@ export class VxSystem {
       const mm = this.measures[i];
       if (mm.noteToVexMap[smoNote.attrs.id]) {
         return mm.noteToVexMap[smoNote.attrs.id];
+      }
+    }
+    return null;
+  }
+
+  /**
+   * The tab note drawn for a note, if its measure in this system has a tab stave
+   * @param smoNote
+   * @returns the VexFlow tab note, or null
+   */
+  getVxTabNote(smoNote: SmoNote): StemmableNote | null {
+    if (!smoNote) {
+      return null;
+    }
+    for (let i = 0; i < this.measures.length; ++i) {
+      const tabNote = this.measures[i].noteToTabMap[smoNote.attrs.id];
+      if (tabNote) {
+        return tabNote;
       }
     }
     return null;

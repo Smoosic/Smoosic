@@ -17,14 +17,14 @@ description: "Tasks for finishing the guitar tab feature"
 
 ## Phase 1: Setup
 
-- [ ] T001 Refresh the smoschema lock to the current SmoSchema in package-lock.json (done before Spec Kit, commit 15050eb)
-- [ ] T002 Add the `test:guitar-tab` script and an empty suite with the shared check helpers in package.json and tests/guitarTab.ts
+- [X] T001 Refresh the smoschema lock to the current SmoSchema in package-lock.json (done before Spec Kit, commit 15050eb)
+- [X] T002 Add the `test:guitar-tab` script and an empty suite with the shared check helpers in package.json and tests/guitarTab.ts
 
 ## Phase 2: Foundational (blocks all stories)
 
-- [ ] T003 Add `SmoSelection.hasTabStave(selections)` in src/smo/xform/selections.ts
-- [ ] T004 Keep a note-id → tab note map in src/render/vex/vxMeasure.ts (`noteToTabMap`) and add `getVxTabNote(smoNote)` in src/render/vex/vxSystem.ts
-- [ ] T005 [P] Unit checks for `hasTabStave` with and without a tab stave, across staves and measure ranges, in tests/guitarTab.ts
+- [X] T003 Add `SmoSelection.hasTabStave(selections)` in src/smo/xform/selections.ts
+- [X] T004 Keep a note-id → tab note map in src/render/vex/vxMeasure.ts (`noteToTabMap`) and add `getVxTabNote(smoNote)` in src/render/vex/vxSystem.ts
+- [X] T005 [P] Unit checks for `hasTabStave` with and without a tab stave, across staves and measure ranges, in tests/guitarTab.ts
 
 **Checkpoint**: tab notes can be found by note id; menus can tell whether a selection has a tab stave.
 
