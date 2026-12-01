@@ -98,6 +98,13 @@ export declare class SmoSelection {
     box: SvgBox | null;
     scrollBox: SvgPoint | null;
     static measureSelection(score: SmoScore, staffIndex: number, measureIndex: number): SmoSelection | null;
+    /**
+     * Whether any of the selections is in a measure that has a guitar tab stave.  Menu entries
+     * for tab-only features (tab ties, fret text, bends) are shown only when this is true.
+     * @param selections
+     * @returns true if a selected measure has a tab stave
+     */
+    static hasTabStave(selections: SmoSelection[]): boolean;
     static measuresInColumn(score: SmoScore, staffIndex: number): SmoSelection[];
     static noteSelection(score: SmoScore, staffIndex: number, measureIndex: number, voiceIndex: number, tickIndex: number): SmoSelection | null;
     static noteFromSelector(score: SmoScore, selector: SmoSelector): SmoSelection | null;

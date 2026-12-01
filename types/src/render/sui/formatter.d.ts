@@ -12,6 +12,8 @@ export interface SuiFormatterParameters {
     svg: SvgPageMap;
     renderedPages: Record<number, RenderedPage | null>;
     debug: layoutDebug;
+    /** true when laying out for printing: music staves hidden above a tab stave take no space */
+    printing?: boolean;
 }
 /**
  * @category SuiRender
@@ -51,6 +53,7 @@ export interface RenderedPage {
  */
 export declare class SuiLayoutFormatter {
     score: SmoScore;
+    printing: boolean;
     systems: Record<number, LineRender>;
     columnMeasureMap: Record<number, SmoMeasure[]>;
     currentPage: number;

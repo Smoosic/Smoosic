@@ -2,9 +2,9 @@ import { Pitch } from '../data/common';
 import { SmoNote } from '../data/note';
 import { SmoScore } from '../data/score';
 import { SmoSystemStaff, SmoSystemStaffParams } from '../data/systemStaff';
-import { SmoGraceNote, SmoDynamicText, SmoTabNote } from '../data/noteModifiers';
+import { SmoGraceNote, SmoDynamicText, SmoTabNote, SmoFretTextEntry, SmoBendStep } from '../data/noteModifiers';
 import { SmoRehearsalMark, SmoMeasureText, SmoVolta, SmoMeasureFormat, SmoTempo, SmoBarline, SmoTimeSignature, SmoRepeatSymbol } from '../data/measureModifiers';
-import { SmoStaffHairpin, SmoSlur, SmoTie, StaffModifierBase, SmoInstrument, SmoSlurParams, SmoStaffTextBracket, SmoTabStave } from '../data/staffModifiers';
+import { SmoStaffHairpin, SmoSlur, SmoTie, StaffModifierBase, SmoInstrument, SmoSlurParams, SmoStaffTextBracket, SmoTabStave, SmoTabTie, SmoTabTieKind, SmoVibrato } from '../data/staffModifiers';
 import { SmoSystemGroup } from '../data/scoreModifiers';
 import { SmoTextGroup } from '../data/scoreText';
 import { SmoSelection, SmoSelector, ModifierTab } from './selections';
@@ -127,6 +127,28 @@ export declare class SmoOperation {
     static halveDuration(selection: SmoSelection): boolean;
     static makeTuplet(selection: SmoSelection, params: MakeTupletOperation): void;
     static addStaffModifier(selection: SmoSelection, modifier: StaffModifierBase): void;
+    /**
+     * The pairs of adjacent notes a tab tie joins, for a set of selected notes.  Selected notes are
+     * grouped by staff and voice; each note and the next selected note make a pair when they are adjacent.
+     * A single selected note pairs with the note after it.  Rests have no tab note, so pairs with a rest
+     * are left out.
+     * @param score the score the selections are in
+     * @param selections the selected notes
+     * @returns the [first, second] note selections of each pair, in order
+     */
+    static tabTiePairs(score: SmoScore, selections: SmoSelection[]): SmoSelection[][];
+    /**
+     * Add a tab tie of one kind between each pair of adjacent selected notes, replacing a tab tie
+     * already on the same pair.
+     * @param score the score the selections are in
+     * @param selections the selected notes
+     * @param kind hammer-on, pull-off, slide up, slide down or tap
+     * @returns the tab ties added, and the ones they replaced
+     */
+    static addTabTies(score: SmoScore, selections: SmoSelection[], kind: SmoTabTieKind): {
+        added: SmoTabTie[];
+        replaced: SmoTabTie[];
+    };
     static toggleRest(selection: SmoSelection): void;
     static toggleSlash(selection: SmoSelection): void;
     static makeRest(selection: SmoSelection): void;
@@ -152,6 +174,18 @@ export declare class SmoOperation {
      */
     static transposeScore(score: SmoScore, offset: number): void;
     static updateTabNote(selections: SmoSelection[], tabNote: SmoTabNote): void;
+    /**
+     * Set the text drawn on the tab stave instead of fret numbers, on each selected note.  An empty list removes it.
+     * @param selections the notes
+     * @param texts text for each pitch position that has some
+     */
+    static setFretText(selections: SmoSelection[], texts: SmoFretTextEntry[]): void;
+    /**
+     * Set the guitar bend on each selected note.  An empty phrase removes it.
+     * @param selections the notes
+     * @param phrase the steps of the bend
+     */
+    static setBend(selections: SmoSelection[], phrase: SmoBendStep[]): void;
     static removeTabNote(selections: SmoSelection[]): void;
     static transpose(selection: SmoSelection, offset: number): boolean;
     static setPitch(selection: SmoSelection, pitches: Pitch[]): void;
@@ -218,6 +252,10 @@ export declare class SmoOperation {
     static createAccelerandoBracket(fromSelection: SmoSelection, toSelection: SmoSelection): SmoStaffTextBracket;
     static createCrescendoBracket(fromSelection: SmoSelection, toSelection: SmoSelection): SmoStaffTextBracket;
     static createDimenuendoBracket(fromSelection: SmoSelection, toSelection: SmoSelection): SmoStaffTextBracket;
+    /**
+     * A vibrato line from the first note to the last
+     */
+    static createVibrato(fromSelection: SmoSelection, toSelection: SmoSelection): SmoVibrato;
     static createCrescendo(fromSelection: SmoSelection, toSelection: SmoSelection): SmoStaffHairpin;
     static createDecrescendo(fromSelection: SmoSelection, toSelection: SmoSelection): SmoStaffHairpin;
     static createTie(fromSelection: SmoSelection, toSelection: SmoSelection): SmoTie;

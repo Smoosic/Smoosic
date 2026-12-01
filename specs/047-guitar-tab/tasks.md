@@ -94,7 +94,7 @@ description: "Tasks for finishing the guitar tab feature"
 
 - [X] T038 [P] SmoSchema: add SmoFretText, SmoBend, SmoVibrato, `fretText`/`bend` on SmoNote, `hideMusicStave`; version 2.1.0; README; `npm test` in SmoSchema/smoosic-schema.json, SmoSchema/package.json
 - [X] T039 Extend tests/featureScore.ts with fret text, a bend, a vibrato, each tab tie kind and a hidden music stave; strict schema suites pass
-- [ ] T040 Update changes.md and regenerate types/ (`npm run types`, `npm run build`)
+- [X] T040 Update changes.md and regenerate types/ (`npm run types`, `npm run build`)
 - [ ] T041 [P] Demos: `guitarTabDemo` (src/guitarTabDemo.ts, src/runner.ts, test/guitarTabDemo.html), localOnly visual check and baseline, pages check
 - [ ] T042 [P] Demos: dialog checks for the four new dialogs and the Hide music stave checkbox, localOnly, in checks/dialogCatalog.ts
 - [ ] T043 Run all checks (Smoosic tsc, unit suites, types/build, test:demos; SmoSchema npm test; Demos build + check against the published package) and record results

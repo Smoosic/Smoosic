@@ -6,7 +6,7 @@ import { SmoMeasure, MeasureTickmaps } from '../../smo/data/measure';
 import { Pitch } from '../../smo/data/common';
 import { SvgPage } from '../sui/svgPageMap';
 import { SmoTabStave } from '../../smo/data/staffModifiers';
-import { Stave, Note, Beam, Tuplet, Voice, Formatter, TabStave } from '../../common/vex';
+import { Stave, StemmableNote, Note, Beam, Tuplet, Voice, Formatter, TabStave } from '../../common/vex';
 import { VxMeasureIf, VxNote } from './vxNote';
 /**
  * This is the interface for VexFlow library that actually does the engraving.
@@ -23,6 +23,10 @@ export declare class VxMeasure implements VxMeasureIf {
     rendered: boolean;
     firstInColumn: boolean;
     noteToVexMap: Record<string, Note>;
+    /** the tab note drawn for each note, by note id, when the measure has a tab stave */
+    noteToTabMap: Record<string, StemmableNote>;
+    /** how faint a music stave hidden above a tab stave is drawn on screen */
+    static readonly hiddenStaveOpacity = "0.3";
     beamToVexMap: Record<string, Beam>;
     tupletToVexMap: Record<string, Tuplet>;
     multimeasureRest: any | null;

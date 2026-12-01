@@ -47,10 +47,19 @@ export declare class VxNote {
     createJazzOrnaments(): void;
     createOrnaments(): void;
     addLyricAnnotationToNote(vexNote: Note, lyric: SmoLyric): void;
-    addAnnotationToNote(vexNote: Note, annotation: SmoLyric): void;
+    /**
+     * The tab note to copy articulations, annotations and bends to: the note's tab note, when it has a
+     * tab stave and isn't a rest
+     */
+    get fretTabNote(): StemmableNote | null;
+    addAnnotationToNote(vexNote: Note, annotation: SmoLyric, onTab?: boolean): void;
     addChordChangeToNote(vexNote: Note, lyric: SmoLyric): void;
     createLyric(): void;
     createGraceNotes(): void;
     addArticulations(): void;
+    /**
+     * A guitar bend is drawn on the tab note only
+     */
+    addBend(): void;
     addModifiers(): void;
 }
