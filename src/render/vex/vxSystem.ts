@@ -9,6 +9,7 @@ import { SmoStaffHairpin, SmoSlur, StaffModifierBase, SmoTie, SmoStaffTextBracke
 import { SmoScore } from '../../smo/data/score';
 import { SmoMusic } from '../../smo/data/music';
 import { leftConnectorVx, rightConnectorVx } from './smoAdapter';
+import { vexGlyph } from './glyphDimensions';
 import { SmoMeasure, SmoVoice } from '../../smo/data/measure';
 import { SvgBox, ElementLike, RemoveElementLike } from '../../smo/data/common';
 import { SmoNote } from '../../smo/data/note';
@@ -619,14 +620,7 @@ export class VxSystem {
     }
     const context = this.context.getContext();
     vexTie.setContext(context).draw();
-    // A tap is marked with a 'T' above the first note, as VexFlow's own example does
-    if (kind === 'tap' && tabStart) {
-      const stave = tabStart.checkStave();
-      context.save();
-      context.setFont('Arial', 10, 'bold');
-      context.fillText('T', tabStart.getAbsoluteX(), stave.getYForTopText(0));
-      context.restore();
-    }
+    // a tap's 'T' is an annotation on the first tab note (VxNote.addTapMark)
   }
 
   /**
@@ -642,7 +636,7 @@ export class VxSystem {
     const startsHere = SmoSelector.sameNote(smoStart.selector, vibrato.startSelector);
     const endsHere = SmoSelector.sameNote(smoEnd.selector, vibrato.endSelector);
     const context = this.context.getContext();
-    const draw = (start: Note | null, stop: Note | null) => {
+    const draw = (start: Note | null, stop: Note | null, above: number = 0) => {
       const stave = (start ?? stop)?.checkStave();
       if (!stave) {
         return;
@@ -652,7 +646,7 @@ export class VxSystem {
       const startX = startsHere && start ? start.getAbsoluteX() : stave.getTieStartX();
       const stopX = endsHere && stop ? stop.getAbsoluteX() + 12 : stave.getTieEndX() - 10;
       const width = Math.max(stopX - startX, 8);
-      VF.Vibrato.renderVibrato(context, startX, stave.getYForTopText(1), {
+      VF.Vibrato.renderVibrato(context, startX, stave.getYForTopText(1) - above, {
         harsh: vibrato.harsh, vibrato_width: width, wave_height: 6, wave_width: 4, wave_girth: 2
       });
     };
@@ -669,7 +663,10 @@ export class VxSystem {
     const tabStart = smoStart.note ? this.getVxTabNote(smoStart.note) : null;
     const tabEnd = smoEnd.note ? this.getVxTabNote(smoEnd.note) : null;
     if (tabStart || tabEnd) {
-      draw(tabStart ?? tabEnd, tabEnd ?? tabStart);
+      // over the tab stave, and over its stems when they point up
+      const tabNotes = [tabStart, tabEnd].filter((nn) => nn !== null) as any[];
+      const stemsUp = tabNotes.some((nn) => nn.render_options?.draw_stem && nn.getStemDirection() === VF.Stem.UP);
+      draw(tabStart ?? tabEnd, tabEnd ?? tabStart, stemsUp ? vexGlyph.dimensions['stem'].height : 0);
     }
   }
 
