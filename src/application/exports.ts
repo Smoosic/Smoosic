@@ -115,7 +115,7 @@ import { UndoBuffer } from '../smo/xform/undo';
 import { SmoNote } from '../smo/data/note';
 
 import { SmoStaffHairpin, StaffModifierBase, SmoInstrument, SmoSlur, SmoTie, SmoStaffTextBracket,
-  SmoTabStave, SmoPedalMarking, staffModifierDynamicCtorInit
+  SmoTabStave, SmoPedalMarking, staffModifierDynamicCtorInit, SmoTabTie, SmoVibrato
  } from '../smo/data/staffModifiers';
 import { SmoMeasure } from '../smo/data/measure';
 import { SmoMusic } from '../smo/data/music';
@@ -123,7 +123,7 @@ import { SmoAudioPitch } from '../smo/data/music';
 import { SmoSelection, SmoSelector } from '../smo/xform/selections';
 import { SmoBeamer } from '../smo/xform/beamers';
 import { SmoOrnament, SmoArticulation, SmoDynamicText, SmoGraceNote, SmoMicrotone, SmoLyric,
-  SmoArpeggio, SmoClefChange, noteModifierDynamicCtorInit } from '../smo/data/noteModifiers';
+  SmoArpeggio, SmoClefChange, noteModifierDynamicCtorInit, SmoTabNote, SmoFretText, SmoBend } from '../smo/data/noteModifiers';
 import { SmoSystemStaff } from '../smo/data/systemStaff';
 import { SmoSystemGroup, SmoAudioPlayerSettings, SmoScorePreferences, scoreModifierDynamicCtorInit,
   GlobalLayoutNumberAttributesArray, displayMode
@@ -364,7 +364,7 @@ SuiPitchComposite,
   SmoSystemStaff,  SmoNote, IsPitchLetter, ScoreRoadMapBuilder,
   // staff modifier
   SmoStaffHairpin, StaffModifierBase,  SmoStaffTextBracket, staffModifierDynamicCtorInit,
-  SmoInstrument, SmoSlur, SmoPedalMarking, SmoTie, SmoTabStave, 
+  SmoInstrument, SmoSlur, SmoPedalMarking, SmoTie, SmoTabStave, SmoTabTie, SmoVibrato,
   // score modifiers
   SmoSystemGroup, SmoAudioPlayerSettings, SmoTextGroup,
   // measure modifiers
@@ -373,6 +373,7 @@ SuiPitchComposite,
   // note modifiers
   SmoOrnament, noteModifierDynamicCtorInit,
   SmoArticulation, SmoDynamicText, SmoGraceNote, SmoMicrotone, SmoLyric, SmoArpeggio, SmoClefChange,
+  SmoTabNote, SmoFretText, SmoBend,
   // Smo Transformers
   SmoSelection, SmoSelector, /*SmoDuration,*/ UndoBuffer, SmoToVex, SmoOperation, SmoBeamer,
   // new score bootstrap
