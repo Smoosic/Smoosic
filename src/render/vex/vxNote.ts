@@ -179,14 +179,28 @@ export class VxNote {
     }
     vexL.addClass(classString);
   }
-  addAnnotationToNote(vexNote: Note, annotation: SmoLyric) {
-    const classString = 'annotation annotation-' + annotation.verse;
+  /**
+   * The tab note to copy articulations, annotations and bends to: the note's tab note, when it has a
+   * tab stave and isn't a rest
+   */
+  get fretTabNote(): StemmableNote | null {
+    const tabNote = this.noteData.tabNote;
+    if (tabNote && tabNote.getCategory() === VF.TabNote.CATEGORY) {
+      return tabNote;
+    }
+    return null;
+  }
+  addAnnotationToNote(vexNote: Note, annotation: SmoLyric, onTab: boolean = false) {
+    const classString = onTab ? 'annotation tab-annotation' : 'annotation annotation-' + annotation.verse;
     const text = annotation.getText();
     if (annotation.skipRender || !text.length) {
       return;
     }
     const vexL: Annotation = new VF.Annotation(text);
-    vexL.setAttribute('id', annotation.attrs.id);
+    if (!onTab) {
+      // the id maps the annotation on the music stave to the score; the copy on the tab has none
+      vexL.setAttribute('id', annotation.attrs.id);
+    }
     vexL.setFont(annotation.fontInfo.family, annotation.fontInfo.size, annotation.fontInfo.weight,
       annotation.fontInfo.style
     );
@@ -227,8 +241,13 @@ export class VxNote {
       this.addChordChangeToNote(this.noteData.staveNote, chord);
     });
     const annotations = this.noteData.smoNote.getAnnotations();
+    const tabNote = this.fretTabNote;
     annotations.forEach((annotation) => {
       this.addAnnotationToNote(this.noteData.staveNote, annotation as SmoLyric);
+      // Text annotations are drawn on the tab note as well
+      if (tabNote) {
+        this.addAnnotationToNote(tabNote, annotation as SmoLyric, true);
+      }
     });
   }
   createGraceNotes() {
@@ -284,6 +303,13 @@ export class VxNote {
         const vexArt = SmoArticulation.articulationToVex[art.articulation];
         const vxArt = new VF.Articulation(vexArt).setPosition(position);
         vx.addModifier(vxArt, this.noteData.voiceIndex);
+        // The same articulation on the tab note.  An automatic position goes above the tab stave.
+        const tabNote = this.fretTabNote;
+        if (tabNote && smoNote.noteType === 'n') {
+          const tabPosition = art.position === SmoArticulation.positions.auto ? SmoArticulation.positions.above : art.position;
+          const tabArt = new VF.Articulation(vexArt).setPosition(SmoArticulation.positionToVex[tabPosition]);
+          tabNote.addModifier(tabArt, 0);
+        }
       }
     });
   }

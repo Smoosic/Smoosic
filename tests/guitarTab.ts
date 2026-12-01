@@ -10,7 +10,8 @@ import { SmoTabStave, SmoInstrument } from '../src/smo/data/staffModifiers';
 import { SmoSystemStaff } from '../src/smo/data/systemStaff';
 import { SmoOperation } from '../src/smo/xform/operations';
 import { SmoSelection } from '../src/smo/xform/selections';
-import { Checks, saveDocument } from './schemaHelpers';
+import { SmoArticulation, SmoLyric } from '../src/smo/data/noteModifiers';
+import { Checks, saveDocument, canonicalIds } from './schemaHelpers';
 
 const checks = new Checks();
 
@@ -39,6 +40,17 @@ const tabScore = (): SmoScore => {
   return score;
 }
 const load = (doc: any): SmoScore => SmoScore.deserialize(JSON.stringify(doc));
+/** The saved form without the score version and generated ids, which change on every load */
+const savedText = (doc: any): string => {
+  const copy = JSON.parse(JSON.stringify(doc));
+  delete copy.metadata.scoreInfo.version;
+  return canonicalIds(JSON.stringify(copy));
+}
+/** True if a score saves the same after another load: the first load settles values such as the version */
+const roundTrips = (score: SmoScore): boolean => {
+  const settled = saveDocument(load(saveDocument(score)));
+  return savedText(saveDocument(load(settled))) === savedText(settled);
+}
 const sel = (score: SmoScore, staff: number, measure: number, tick: number): SmoSelection =>
   SmoSelection.noteSelection(score, staff, measure, 0, tick)!;
 
@@ -54,6 +66,22 @@ const sel = (score: SmoScore, staff: number, measure: number, tick: number): Smo
   checks.check('no selection has none', !SmoSelection.hasTabStave([]));
   checks.check('a score with no tab stave saves without one',
     !JSON.stringify(saveDocument(SmoScore.getDefaultScore(SmoScore.defaults, null))).includes('SmoTabStave'));
+}
+
+// --- #66: articulations and annotations are drawn on tab notes; nothing new is saved
+{
+  const score = tabScore();
+  const note = score.staves[0].measures[1].voices[0].notes[0];
+  note.setArticulation(new SmoArticulation({ articulation: 'accent', position: 'auto' }), true);
+  const params = SmoLyric.defaults;
+  params.text = 'let ring';
+  params.parser = SmoLyric.parsers.annotation;
+  note.addAnnotation(new SmoLyric(params));
+  const saved = saveDocument(score);
+  const savedNote = saved.staves[0].measures[1].voices[0].notes[0];
+  checks.check('a note with an articulation and annotation saves them once, on the note',
+    savedNote.articulations.length === 1 && savedNote.textModifiers.length === 1 && !savedNote.tabNote);
+  checks.check('and saves the same after loading', roundTrips(score));
 }
 
 checks.finish();

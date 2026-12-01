@@ -32,9 +32,9 @@ description: "Tasks for finishing the guitar tab feature"
 
 **Goal**: articulations and text annotations on a note also appear on its tab note. **Independent test**: render a measure with a tab stave and check the tab note's modifiers.
 
-- [ ] T006 [US1] Add articulations to the tab note in `VxNote.addArticulations` (explicit position kept, auto → above) in src/render/vex/vxNote.ts
-- [ ] T007 [US1] Add text annotations to the tab note in `VxNote.createLyric` in src/render/vex/vxNote.ts
-- [ ] T008 [US1] Unit check that a saved score with articulations, annotations and a tab stave saves exactly as before (nothing new saved) in tests/guitarTab.ts
+- [X] T006 [US1] Add articulations to the tab note in `VxNote.addArticulations` (explicit position kept, auto → above) in src/render/vex/vxNote.ts
+- [X] T007 [US1] Add text annotations to the tab note in `VxNote.createLyric` in src/render/vex/vxNote.ts
+- [X] T008 [US1] Unit check that a saved score with articulations, annotations and a tab stave saves exactly as before (nothing new saved) in tests/guitarTab.ts
 
 ## Phase 4: User Story 2 – Tab ties (P1, #68)
 
