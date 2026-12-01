@@ -15,7 +15,8 @@ The settled decisions are on issue #64 and recorded in the spec's Clarifications
 ## Decisions
 
 ### D1. Articulations and annotations on the tab note
-- **Decision**: `VxNote.addArticulations` and `createLyric` add a second VexFlow `Articulation`/`Annotation` to `noteData.tabNote` when it is a `TabNote` (not a rest). Tab articulations use the articulation's explicit position; `auto` is drawn above the tab stave. Annotations keep their font and vertical justification.
+- **Decision**: `VxNote.addArticulations` and `createLyric` add a second VexFlow `Articulation`/`Annotation` to `noteData.tabNote` when it is a `TabNote` (not a rest). Annotations keep their font.
+- **Changed during implementation**: the plan was to draw tab articulations above the tab stave. The Demos picture showed that with tab stems up, marks above the tab run into the music stave. So the copies go on the side of the tab note away from its stem (below when stems are up, above otherwise). VexFlow places text below a note as if the stave had five lines 10 pixels apart, which puts it inside a tab stave, so `VxMeasure.placeTabBottomText` moves it below the last line.
 - **Rationale**: Drawing only (#64 decision); nothing new is saved.
 
 ### D2. Fret text is a note modifier keyed by pitch position
@@ -65,3 +66,12 @@ The settled decisions are on issue #64 and recorded in the spec's Clarifications
 ### D12. Demos
 - A new scripted demo, `guitarTabDemo`, builds a score in code with a tab stave and every new feature. Demos type-checks against the published Smoosic (2.0.6), which doesn't have the new classes, so the demo builds the score with the published API, then adds the new objects to its saved form and loads it again (`SmoScore.deserialize`). That code compiles against either version.
 - Its picture check and the dialog checks for the new dialogs are `localOnly`; the visual checks gain the same `localOnly` flag the dialog checks have.
+
+## Decisions made during implementation
+
+- **Tap mark**: a tap's 'T' is an annotation on its first tab note (`VxNote.addTapMark`), so VexFlow places it like the 'T' in its own example, rather than text drawn by the tie.
+- **Vibrato on the tab stave** is drawn above the tab stems when they point up. VexFlow's `VibratoBracket` stops before its last note, so the wave is drawn with `Vibrato.renderVibrato` and covers the last note; a vibrato on one note works.
+- **Fret text and bend dialogs apply on OK**, as one undo step for all selected notes, instead of applying each keystroke.
+- **Undo of tab stave changes**: the view recorded measure undo buffers, which don't hold tab staves, so undoing an added, edited or removed tab stave did nothing. `updateTabStave` and `removeTabStave` now record a score undo.
+- **Exports**: `SmoTabTie`, `SmoVibrato`, `SmoTabNote`, `SmoFretText` and `SmoBend` are added to the `Smo` export object for library users.
+- **Existing `x` note head**: `SmoTabNote.noteHead === x` was saved but never drawn; it now draws X on every string unless fret text replaces it.
