@@ -52,12 +52,12 @@ description: "Tasks for finishing the guitar tab feature"
 
 **Goal**: text in place of the fret number for a pitch. **Independent test**: set "x" on one pitch of a chord, save/load, transpose.
 
-- [ ] T016 [US3] Add `SmoFretText` (texts by pitch position) and register it, in src/smo/data/noteModifiers.ts
-- [ ] T017 [US3] Add `fretText` to `SmoNote` (params, serialize, deserialize, `setFretText`/`clearFretText`) in src/smo/data/note.ts
-- [ ] T018 [US3] Use fret text, and the saved `x` tab note head, in `VexTabNotePositions` in src/render/vex/smoAdapter.ts
-- [ ] T019 [US3] Add `SmoOperation.setFretText` and the `setFretText` view operation with undo in src/smo/xform/operations.ts and src/render/sui/scoreViewOperations.ts
-- [ ] T020 [US3] Fret text dialog in src/ui/dialogs/fretTextVue.ts and src/ui/components/dialogs/fretText.vue; Notes menu entry hidden without a tab stave in src/ui/menus/note.ts
-- [ ] T021 [US3] Unit checks: round trip, empty list removes, transposition keeps text by position, undo, copy and paste, clone, in tests/guitarTab.ts
+- [X] T016 [US3] Add `SmoFretText` (texts by pitch position) and register it, in src/smo/data/noteModifiers.ts
+- [X] T017 [US3] Add `fretText` to `SmoNote` (params, serialize, deserialize, `setFretText`/`clearFretText`) in src/smo/data/note.ts
+- [X] T018 [US3] Use fret text, and the saved `x` tab note head, in `VexTabNotePositions` in src/render/vex/smoAdapter.ts
+- [X] T019 [US3] Add `SmoOperation.setFretText` and the `setFretText` view operation with undo in src/smo/xform/operations.ts and src/render/sui/scoreViewOperations.ts
+- [X] T020 [US3] Fret text dialog in src/ui/dialogs/fretTextVue.ts and src/ui/components/dialogs/fretText.vue; Notes menu entry hidden without a tab stave in src/ui/menus/note.ts
+- [X] T021 [US3] Unit checks: round trip, empty list removes, transposition keeps text by position, undo, copy and paste, clone, in tests/guitarTab.ts
 
 ## Phase 6: User Story 4 – Vibrato (P2, #69)
 

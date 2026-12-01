@@ -8,7 +8,7 @@ import { SmoMeasureParams, SmoMeasure, SmoVoice } from '../data/measure';
 import { SmoSystemStaff, SmoSystemStaffParams } from '../data/systemStaff';
 import { SmoArticulation, SmoGraceNote, SmoLyric, SmoMicrotone, SmoOrnament,
   SmoDynamicText, SmoNoteModifierBase,
-  SmoTabNote} from '../data/noteModifiers';
+  SmoTabNote, SmoFretTextEntry} from '../data/noteModifiers';
 import {
   SmoRehearsalMark, SmoMeasureText, SmoVolta, SmoMeasureFormat, SmoTempo, SmoBarline,
   SmoTimeSignature, SmoRepeatSymbol
@@ -723,6 +723,18 @@ export class SmoOperation {
     selections.forEach((sel) => {
       if (sel.note) {
         sel.note.setTabNote(tabNote);
+      }
+    });
+  }
+  /**
+   * Set the text drawn on the tab stave instead of fret numbers, on each selected note.  An empty list removes it.
+   * @param selections the notes
+   * @param texts text for each pitch position that has some
+   */
+  static setFretText(selections: SmoSelection[], texts: SmoFretTextEntry[]) {
+    selections.forEach((sel) => {
+      if (sel.note) {
+        sel.note.setFretText(texts);
       }
     });
   }

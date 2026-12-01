@@ -12,7 +12,10 @@ import { SmoOperation } from '../src/smo/xform/operations';
 import { SmoSelection, SmoSelector } from '../src/smo/xform/selections';
 import { UndoBuffer } from '../src/smo/xform/undo';
 import { PasteBuffer } from '../src/smo/xform/copypaste';
-import { SmoArticulation, SmoLyric } from '../src/smo/data/noteModifiers';
+import { SmoArticulation, SmoLyric, SmoTabNote, SmoFretText } from '../src/smo/data/noteModifiers';
+import { SmoNote } from '../src/smo/data/note';
+import { SmoMeasure } from '../src/smo/data/measure';
+import { VexTabNotePositions } from '../src/render/vex/smoAdapter';
 import { Checks, saveDocument, canonicalIds } from './schemaHelpers';
 
 const checks = new Checks();
@@ -171,6 +174,56 @@ const pairText = (ties: SmoTabTie[]): string =>
   const pasted = tabTiesOf(score).filter((tie) => tie.startSelector.measure === 2);
   checks.check('paste copies a tab tie between the copied notes',
     pasted.length === 1 && pasted[0].kind === 'pullOff' && pairText(pasted) === '2.0-2.1', pairText(tabTiesOf(score)));
+}
+
+// --- #67: fret text
+{
+  const score = tabScore();
+  const chord = score.staves[0].measures[1].voices[0].notes[1];
+  SmoOperation.setFretText([sel(score, 0, 1, 1)], [{ pitchIndex: 0, text: 'x' }]);
+  const saved = saveDocument(score);
+  checks.check('fret text is saved on the note', JSON.stringify(saved.staves[0].measures[1].voices[0].notes[1].fretText) ===
+    JSON.stringify({ ctor: 'SmoFretText', texts: [{ pitchIndex: 0, text: 'x' }] }),
+    JSON.stringify(saved.staves[0].measures[1].voices[0].notes[1].fretText));
+  const loaded = load(saved).staves[0].measures[1].voices[0].notes[1];
+  checks.check('and loads', loaded.fretText?.textFor(0) === 'x' && loaded.fretText?.textFor(1) === null);
+  checks.check('a note without fret text saves none', saved.staves[0].measures[1].voices[0].notes[0].fretText === undefined);
+  checks.check('the score saves the same after loading', roundTrips(score));
+
+  // what the tab stave draws: the text for its pitch, numbers for the others
+  const tabStave = score.staves[0].getTabStaveForMeasure(sel(score, 0, 1, 1).selector)!;
+  const tabNote = tabStave.getTabNoteFromNote(chord, 0);
+  const frets = VexTabNotePositions(tabStave, tabNote, chord).map((pos) => pos.fret);
+  checks.check('the tab shows the text for its pitch and fret numbers for the others',
+    frets[0] === 'x' && typeof (frets[1]) === 'number', JSON.stringify(frets));
+  const xHead = new SmoTabNote({ ...tabNote, noteHead: SmoTabNote.noteHeads.x });
+  checks.check('a tab note with an x note head shows X on every string, unless it has fret text',
+    JSON.stringify(VexTabNotePositions(tabStave, xHead, chord).map((pos) => pos.fret)) === JSON.stringify(['x', 'X']));
+
+  // transposing keeps the text on the same pitch position; the frets follow the pitches
+  SmoNote.transpose(chord, [], 2, 'c', 'c');
+  checks.check('transposing keeps fret text by pitch position', chord.fretText?.textFor(0) === 'x');
+
+  // clone, the measure undo buffer and paste keep it
+  checks.check('clone keeps fret text', SmoNote.clone(chord).fretText?.textFor(0) === 'x');
+  checks.check('a measure undo buffer keeps fret text',
+    SmoMeasure.deserialize(UndoBuffer.serializeMeasure(score.staves[0].measures[1])).voices[0].notes[1].fretText?.textFor(0) === 'x');
+  const buffer = new PasteBuffer();
+  buffer.setSelections(score, [sel(score, 0, 1, 1)]);
+  buffer.pasteSelections({ staff: 0, measure: 2, voice: 0, tick: 1, pitches: [] });
+  checks.check('paste keeps fret text', score.staves[0].measures[2].voices[0].notes[1].fretText?.textFor(0) === 'x');
+
+  // an empty list removes it
+  SmoOperation.setFretText([sel(score, 0, 1, 1)], []);
+  checks.check('setting no fret text removes it', chord.fretText === undefined &&
+    saveDocument(score).staves[0].measures[1].voices[0].notes[1].fretText === undefined);
+}
+{
+  // values from older or hand-edited files: numbers saved as text, blank text, the same pitch twice
+  const fretText = new SmoFretText({ texts: [{ pitchIndex: '1' as any, text: ' 0 ' }, { pitchIndex: 0, text: '' },
+    { pitchIndex: 1, text: 'x' }, { pitchIndex: -1, text: 'y' }] });
+  checks.check('fret text keeps one entry per pitch, with no blanks or negative pitches',
+    JSON.stringify(fretText.texts) === JSON.stringify([{ pitchIndex: 1, text: 'x' }]), JSON.stringify(fretText.texts));
 }
 
 checks.finish();

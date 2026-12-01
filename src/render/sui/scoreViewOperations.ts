@@ -15,7 +15,7 @@ import { SmoSystemGroup, SmoPageLayout, SmoGlobalLayout, SmoLayoutManager, SmoAu
 import { SmoTextGroup } from '../../smo/data/scoreText';
 import { SmoDynamicText, SmoNoteModifierBase, SmoGraceNote, SmoArticulation, 
   SmoOrnament, SmoLyric, SmoMicrotone, SmoArpeggio, SmoArpeggioType, SmoClefChange, 
-  SmoTabNote} from '../../smo/data/noteModifiers';
+  SmoTabNote, SmoFretTextEntry} from '../../smo/data/noteModifiers';
 import { SmoTempo, SmoVolta, SmoBarline, SmoRepeatSymbol, 
   SmoRehearsalMark, SmoMeasureFormat, SmoTimeSignature } from '../../smo/data/measureModifiers';
 import { UndoBuffer } from '../../smo/xform/undo';
@@ -802,6 +802,23 @@ export class SuiScoreViewOperations extends SuiScoreView {
     SmoOperation.updateTabNote(selections, tabNote);
     SmoOperation.updateTabNote(altSelections, tabNote);
     this.renderer.addToReplaceQueue(selections);
+    await this.renderer.updatePromise();
+  }
+  /**
+   * Set the text drawn on the tab stave instead of fret numbers, on the selected notes.  An empty list removes it.
+   * @param texts text for each pitch position that has some
+   */
+  async setFretText(texts: SmoFretTextEntry[]) {
+    const selections = this.tracker.selections.filter((sel) => sel.note !== null);
+    if (!selections.length) {
+      return;
+    }
+    const altSelections = this._getEquivalentSelections(selections);
+    const measureSelections = SmoSelection.getMeasureList(selections);
+    this._undoSelections('fret text', measureSelections);
+    SmoOperation.setFretText(selections, texts);
+    SmoOperation.setFretText(altSelections, texts);
+    this.renderer.addToReplaceQueue(measureSelections);
     await this.renderer.updatePromise();
   }
   async removeTabNote() {
