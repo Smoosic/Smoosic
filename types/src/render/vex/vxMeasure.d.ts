@@ -95,6 +95,13 @@ export declare class VxMeasure implements VxMeasureIf {
      */
     format(voices: Voice[]): void;
     /**
+     * VexFlow places text below a note as if the stave had 5 lines 10 pixels apart, which puts it
+     * inside a tab stave.  Move the annotations below each tab note (copies of the note's
+     * annotations, and the 'T' of a tap) to just below the tab stave's last line.
+     * @param tabStave the measure's tab stave
+     */
+    placeTabBottomText(tabStave: TabStave): void;
+    /**
      * render is called after format.  Actually draw the things.
      */
     render(): void;

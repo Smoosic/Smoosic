@@ -24,6 +24,8 @@ export interface VexNoteModifierIf {
     tickIndex: number;
     tiedOverPitches: Pitch[];
     tabNote?: StemmableNote | TabNote;
+    /** the note starts a tapped tab tie */
+    tapStart?: boolean;
     hideAccidentals: boolean;
 }
 /**
@@ -52,6 +54,11 @@ export declare class VxNote {
      * tab stave and isn't a rest
      */
     get fretTabNote(): StemmableNote | null;
+    /**
+     * Whether the tab note draws a stem upward.  Marks copied to the tab note go on the side away
+     * from its stem, so they don't run into the stem or the music stave above.
+     */
+    get tabStemUp(): boolean;
     addAnnotationToNote(vexNote: Note, annotation: SmoLyric, onTab?: boolean): void;
     addChordChangeToNote(vexNote: Note, lyric: SmoLyric): void;
     createLyric(): void;
@@ -61,5 +68,9 @@ export declare class VxNote {
      * A guitar bend is drawn on the tab note only
      */
     addBend(): void;
+    /**
+     * A tap is marked with a 'T' over its first tab note, as in VexFlow's example
+     */
+    addTapMark(): void;
     addModifiers(): void;
 }
