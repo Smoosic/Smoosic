@@ -4,7 +4,8 @@ import { VxMeasure } from './vxMeasure';
 import { SmoSelection, SmoSelector } from '../../smo/xform/selections';
 import { SvgHelpers } from '../sui/svgHelpers';
 import { SmoLyric } from '../../smo/data/noteModifiers';
-import { SmoStaffHairpin, SmoSlur, StaffModifierBase, SmoTie, SmoStaffTextBracket, SmoPedalMarking } from '../../smo/data/staffModifiers';
+import { SmoStaffHairpin, SmoSlur, StaffModifierBase, SmoTie, SmoStaffTextBracket, SmoPedalMarking,
+  SmoTabTie } from '../../smo/data/staffModifiers';
 import { SmoScore } from '../../smo/data/score';
 import { SmoMusic } from '../../smo/data/music';
 import { leftConnectorVx, rightConnectorVx } from './smoAdapter';
@@ -18,7 +19,7 @@ import { SmoScoreText } from '../../smo/data/scoreText'
 import { SvgPage } from '../sui/svgPageMap';
 import { SuiScroller } from '../sui/scroller';
 import { VexFlow, Voice, Note, createHairpin, createSlur, createTie, PedalMarking, StaveNote,
-  Beam, Stem, StaveSection, VexTextMetrics, StemmableNote
+  Beam, Stem, StaveSection, VexTextMetrics, StemmableNote, TabNote
  } from '../../common/vex';
 import { toVexVolta, vexOptions } from './smoAdapter';
 const VF = VexFlow;
@@ -523,6 +524,8 @@ export class VxSystem {
         const tie = createTie(smoVexTieParams);
         tie.setContext(this.context.getContext()).draw();
       }
+    } else if (modifier.ctor === 'SmoTabTie') {
+      this.renderTabTie(modifier as SmoTabTie, smoStart, smoEnd);
     } else if (modifier.ctor === 'SmoStaffTextBracket') {
       if (vxStart && !vxEnd) {
         vxEnd = vxStart;
@@ -546,6 +549,57 @@ export class VxSystem {
       }
     }
     modifier.element = group;
+  }
+
+  /**
+   * Draw a hammer-on, pull-off, slide or tap between two tab notes.  If the notes are in different
+   * systems, each system draws its half.
+   * @param tie the tab tie
+   * @param smoStart the first note of the tie drawn in this system
+   * @param smoEnd the last note of the tie drawn in this system
+   */
+  renderTabTie(tie: SmoTabTie, smoStart: SmoSelection, smoEnd: SmoSelection) {
+    const startNote = smoStart.note && SmoSelector.sameNote(smoStart.selector, tie.startSelector) ?
+      this.getVxTabNote(smoStart.note) : null;
+    const endNote = smoEnd.note && SmoSelector.sameNote(smoEnd.selector, tie.endSelector) ?
+      this.getVxTabNote(smoEnd.note) : null;
+    const tabStart = startNote && startNote.getCategory() === VF.TabNote.CATEGORY ? startNote as TabNote : null;
+    const tabEnd = endNote && endNote.getCategory() === VF.TabNote.CATEGORY ? endNote as TabNote : null;
+    if (!tabStart && !tabEnd) {
+      return;
+    }
+    const counts: number[] = [];
+    if (tabStart) {
+      counts.push(tabStart.getPositions().length);
+    }
+    if (tabEnd) {
+      counts.push(tabEnd.getPositions().length);
+    }
+    const indices = Array.from({ length: Math.max(1, Math.min(...counts)) }, (_, ix) => ix);
+    const notes = { first_note: tabStart, last_note: tabEnd, first_indices: indices, last_indices: indices };
+    const kind = tie.kind;
+    let vexTie;
+    if (kind === 'slideUp') {
+      vexTie = VF.TabSlide.createSlideUp(notes);
+    } else if (kind === 'slideDown') {
+      vexTie = VF.TabSlide.createSlideDown(notes);
+    } else if (tie.text.length) {
+      vexTie = new VF.TabTie(notes, tie.text);
+    } else if (kind === 'hammerOn') {
+      vexTie = VF.TabTie.createHammeron(notes);
+    } else {
+      vexTie = VF.TabTie.createPulloff(notes);
+    }
+    const context = this.context.getContext();
+    vexTie.setContext(context).draw();
+    // A tap is marked with a 'T' above the first note, as VexFlow's own example does
+    if (kind === 'tap' && tabStart) {
+      const stave = tabStart.checkStave();
+      context.save();
+      context.setFont('Arial', 10, 'bold');
+      context.fillText('T', tabStart.getAbsoluteX(), stave.getYForTopText(0));
+      context.restore();
+    }
   }
 
   renderEndings(scroller: SuiScroller) {

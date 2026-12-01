@@ -6,10 +6,12 @@
  * Run with: npm run test:guitar-tab
  */
 import { SmoScore } from '../src/smo/data/score';
-import { SmoTabStave, SmoInstrument } from '../src/smo/data/staffModifiers';
+import { SmoTabStave, SmoInstrument, SmoTabTie, SmoTabTieKinds } from '../src/smo/data/staffModifiers';
 import { SmoSystemStaff } from '../src/smo/data/systemStaff';
 import { SmoOperation } from '../src/smo/xform/operations';
-import { SmoSelection } from '../src/smo/xform/selections';
+import { SmoSelection, SmoSelector } from '../src/smo/xform/selections';
+import { UndoBuffer } from '../src/smo/xform/undo';
+import { PasteBuffer } from '../src/smo/xform/copypaste';
 import { SmoArticulation, SmoLyric } from '../src/smo/data/noteModifiers';
 import { Checks, saveDocument, canonicalIds } from './schemaHelpers';
 
@@ -82,6 +84,93 @@ const sel = (score: SmoScore, staff: number, measure: number, tick: number): Smo
   checks.check('a note with an articulation and annotation saves them once, on the note',
     savedNote.articulations.length === 1 && savedNote.textModifiers.length === 1 && !savedNote.tabNote);
   checks.check('and saves the same after loading', roundTrips(score));
+}
+
+// --- #68: tab ties
+const tabTiesOf = (score: SmoScore, staff: number = 0): SmoTabTie[] =>
+  score.staves[staff].modifiers.filter((mod) => mod.ctor === 'SmoTabTie') as SmoTabTie[];
+const pairText = (ties: SmoTabTie[]): string =>
+  ties.map((tie) => `${tie.startSelector.measure}.${tie.startSelector.tick}-${tie.endSelector.measure}.${tie.endSelector.tick}`).join(' ');
+{
+  // each kind is saved, and loads as the same kind
+  SmoTabTieKinds.forEach((kind) => {
+    const score = tabScore();
+    SmoOperation.addTabTies(score, [sel(score, 0, 1, 0)], kind);
+    const loaded = load(saveDocument(score));
+    const ties = tabTiesOf(loaded);
+    checks.check(`a ${kind} tab tie saves and loads as a ${kind}`, ties.length === 1 && ties[0].kind === kind,
+      ties.map((tie) => tie.kind).join(','));
+  });
+  // a tie saved with no settings, as older scores may have, is a hammer-on
+  checks.check('a tab tie with no settings is a hammer-on', new SmoTabTie(SmoTabTie.defaults).kind === 'hammerOn');
+  const tap = new SmoTabTie({ ...SmoTabTie.defaults, ...SmoTabTie.paramsForKind('tap') });
+  checks.check('a tap is saved as a pull-off with tap set',
+    tap.isTap && tap.hammerType === SmoTabTie.hammerType.Pulloff && tap.slideType === SmoTabTie.slideType.None);
+}
+{
+  const score = tabScore();
+  SmoOperation.addTabTies(score, [sel(score, 0, 1, 0)], 'hammerOn');
+  checks.check('one selected note is tied to the note after it', pairText(tabTiesOf(score)) === '1.0-1.1', pairText(tabTiesOf(score)));
+}
+{
+  const score = tabScore();
+  SmoOperation.addTabTies(score, [sel(score, 0, 1, 0), sel(score, 0, 1, 1)], 'pullOff');
+  checks.check('two adjacent notes get one tie', pairText(tabTiesOf(score)) === '1.0-1.1', pairText(tabTiesOf(score)));
+}
+{
+  const score = tabScore();
+  const four = [sel(score, 0, 1, 2), sel(score, 0, 1, 0), sel(score, 0, 1, 3), sel(score, 0, 1, 1)];
+  SmoOperation.addTabTies(score, four, 'pullOff');
+  checks.check('four adjacent notes get a tie per pair, in any selection order',
+    pairText(tabTiesOf(score)) === '1.0-1.1 1.1-1.2 1.2-1.3', pairText(tabTiesOf(score)));
+}
+{
+  const score = tabScore();
+  SmoOperation.addTabTies(score, [sel(score, 0, 1, 3), sel(score, 0, 2, 0)], 'slideUp');
+  checks.check('adjacent notes across a bar line get a tie', pairText(tabTiesOf(score)) === '1.3-2.0', pairText(tabTiesOf(score)));
+}
+{
+  const score = tabScore();
+  SmoOperation.addTabTies(score, [sel(score, 0, 1, 0), sel(score, 0, 1, 2)], 'hammerOn');
+  checks.check('notes that are not adjacent get no tie', tabTiesOf(score).length === 0, pairText(tabTiesOf(score)));
+}
+{
+  const score = tabScore();
+  score.staves[0].measures[1].voices[0].notes[1].makeRest();
+  SmoOperation.addTabTies(score, [sel(score, 0, 1, 0), sel(score, 0, 1, 1)], 'hammerOn');
+  checks.check('a rest gets no tie', tabTiesOf(score).length === 0, pairText(tabTiesOf(score)));
+}
+{
+  // replacing a tie on the same pair, and undoing it in one step
+  const score = tabScore();
+  SmoOperation.addTabTies(score, [sel(score, 0, 1, 0), sel(score, 0, 1, 1)], 'hammerOn');
+  const undo = new UndoBuffer();
+  const result = SmoOperation.addTabTies(score, [sel(score, 0, 1, 0), sel(score, 0, 1, 1), sel(score, 0, 1, 2)], 'slideDown');
+  checks.check('adding a tie where there is one replaces it',
+    tabTiesOf(score).length === 2 && result.replaced.length === 1 && tabTiesOf(score).every((tie) => tie.kind === 'slideDown'),
+    tabTiesOf(score).map((tie) => tie.kind).join(','));
+  // record the undo the way the view does: one group
+  undo.grouping = true;
+  result.replaced.forEach((tie) => undo.addBuffer('replace', UndoBuffer.bufferTypes.STAFF_MODIFIER, SmoSelector.default,
+    { ...tie.serialize(), attrs: tie.attrs }, UndoBuffer.bufferSubtypes.REMOVE));
+  result.added.forEach((tie) => undo.addBuffer('add', UndoBuffer.bufferTypes.STAFF_MODIFIER, SmoSelector.default,
+    { ...tie.serialize(), attrs: tie.attrs }, UndoBuffer.bufferSubtypes.ADD));
+  undo.grouping = false;
+  undo.undo(score, { 0: 0, 1: 1 }, true);
+  checks.check('one undo removes the new ties and puts back the one replaced',
+    pairText(tabTiesOf(score)) === '1.0-1.1' && tabTiesOf(score)[0].kind === 'hammerOn',
+    `${pairText(tabTiesOf(score))} ${tabTiesOf(score).map((tie) => tie.kind).join(',')}`);
+}
+{
+  // copy and paste keeps tab ties between the copied notes
+  const score = tabScore();
+  SmoOperation.addTabTies(score, [sel(score, 0, 1, 0), sel(score, 0, 1, 1)], 'pullOff');
+  const buffer = new PasteBuffer();
+  buffer.setSelections(score, [sel(score, 0, 1, 0), sel(score, 0, 1, 1)]);
+  buffer.pasteSelections({ staff: 0, measure: 2, voice: 0, tick: 0, pitches: [] });
+  const pasted = tabTiesOf(score).filter((tie) => tie.startSelector.measure === 2);
+  checks.check('paste copies a tab tie between the copied notes',
+    pasted.length === 1 && pasted[0].kind === 'pullOff' && pairText(pasted) === '2.0-2.1', pairText(tabTiesOf(score)));
 }
 
 checks.finish();

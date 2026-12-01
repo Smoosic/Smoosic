@@ -1300,6 +1300,16 @@ export interface SmoTabTieParamsSer extends SmoTabTieParams {
 }
 
 /**
+ * The kinds of tab tie a user picks from: each sets the saved hammer type, slide type and tap
+ * @category SmoObject
+ */
+export type SmoTabTieKind = 'hammerOn' | 'pullOff' | 'slideUp' | 'slideDown' | 'tap';
+/**
+ * @category SmoObject
+ */
+export const SmoTabTieKinds: SmoTabTieKind[] = ['hammerOn', 'pullOff', 'slideUp', 'slideDown', 'tap'];
+/**
+ * A hammer-on, pull-off, slide or tap between two adjacent notes, drawn on the tab stave
  * @category SmoObject
  */
 export class SmoTabTie extends StaffModifierBase {
@@ -1334,6 +1344,49 @@ export class SmoTabTie extends StaffModifierBase {
    */
   static get serializedEnums(): Record<string, Record<string, number>> {
     return { hammerType: SmoTabTie.hammerType, slideType: SmoTabTie.slideType };
+  }
+  /**
+   * The saved settings for each kind of tab tie.  A tap is drawn as a pull-off with a 'T' over the first note.
+   */
+  static paramsForKind(kind: SmoTabTieKind): { hammerType: number, slideType: number, isTap: boolean } {
+    const none = { hammerType: SmoTabTie.hammerType.None, slideType: SmoTabTie.slideType.None, isTap: false };
+    switch (kind) {
+      case 'pullOff':
+        return { ...none, hammerType: SmoTabTie.hammerType.Pulloff };
+      case 'slideUp':
+        return { ...none, slideType: SmoTabTie.slideType.SlideUp };
+      case 'slideDown':
+        return { ...none, slideType: SmoTabTie.slideType.SlideDown };
+      case 'tap':
+        return { ...none, hammerType: SmoTabTie.hammerType.Pulloff, isTap: true };
+      case 'hammerOn':
+      default:
+        return { ...none, hammerType: SmoTabTie.hammerType.Hammeron };
+    }
+  }
+  /**
+   * The kind of tab tie, from its saved settings.  A tie with no settings, as older scores may have, is a hammer-on.
+   */
+  get kind(): SmoTabTieKind {
+    if (this.isTap) {
+      return 'tap';
+    }
+    if (this.slideType === SmoTabTie.slideType.SlideUp) {
+      return 'slideUp';
+    }
+    if (this.slideType === SmoTabTie.slideType.SlideDown) {
+      return 'slideDown';
+    }
+    if (this.hammerType === SmoTabTie.hammerType.Pulloff) {
+      return 'pullOff';
+    }
+    return 'hammerOn';
+  }
+  set kind(kind: SmoTabTieKind) {
+    const params = SmoTabTie.paramsForKind(kind);
+    this.hammerType = params.hammerType;
+    this.slideType = params.slideType;
+    this.isTap = params.isTap;
   }
   constructor(params: SmoTabTieParams) {
     super('SmoTabTie');

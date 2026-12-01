@@ -40,13 +40,13 @@ description: "Tasks for finishing the guitar tab feature"
 
 **Goal**: hammer-on, pull-off, slide up/down and tap drawn and added from the Lines menu. **Independent test**: add each kind, save/load, undo.
 
-- [ ] T009 [US2] Add `SmoTabTie.kinds` / `getKind()` / `setKind()` mapping the five dialog kinds to the saved fields, in src/smo/data/staffModifiers.ts
-- [ ] T010 [US2] Add `SmoOperation.addTabTies(selections, kind)` (one tie per adjacent pair, replacing an existing tab tie on the pair) in src/smo/xform/operations.ts
-- [ ] T011 [US2] Draw `SmoTabTie` in `VxSystem.renderModifier` with TabTie/TabSlide and the tap "T" annotation, using tab notes, in src/render/vex/vxSystem.ts
-- [ ] T012 [US2] Add `addTabTies(kind)` view operation with undo in src/render/sui/scoreViewOperations.ts
-- [ ] T013 [US2] Tab tie dialog (kind, text, remove, cancel) in src/ui/dialogs/tabTieVue.ts and src/ui/components/dialogs/tabTie.vue; register `SmoTabTie` in src/ui/dialogs/factory.ts
-- [ ] T014 [US2] Lines menu "Tab tie" submenu, hidden without a tab stave, in src/ui/menus/staffModifier.ts
-- [ ] T015 [US2] Unit checks: each kind round-trips, pairs for 2 and 4 notes, replacing on the same pair, undo, copy and paste, in tests/guitarTab.ts
+- [X] T009 [US2] Add `SmoTabTie.kinds` / `getKind()` / `setKind()` mapping the five dialog kinds to the saved fields, in src/smo/data/staffModifiers.ts
+- [X] T010 [US2] Add `SmoOperation.addTabTies(selections, kind)` (one tie per adjacent pair, replacing an existing tab tie on the pair) in src/smo/xform/operations.ts
+- [X] T011 [US2] Draw `SmoTabTie` in `VxSystem.renderModifier` with TabTie/TabSlide and the tap "T" annotation, using tab notes, in src/render/vex/vxSystem.ts
+- [X] T012 [US2] Add `addTabTies(kind)` view operation with undo in src/render/sui/scoreViewOperations.ts
+- [X] T013 [US2] Tab tie dialog (kind, text, remove, cancel) in src/ui/dialogs/tabTieVue.ts and src/ui/components/dialogs/tabTie.vue; register `SmoTabTie` in src/ui/dialogs/factory.ts
+- [X] T014 [US2] Lines menu "Tab tie" submenu, hidden without a tab stave, in src/ui/menus/staffModifier.ts
+- [X] T015 [US2] Unit checks: each kind round-trips, pairs for 2 and 4 notes, replacing on the same pair, undo, copy and paste, in tests/guitarTab.ts
 
 ## Phase 5: User Story 3 – Fret text (P2, #67)
 

@@ -36,7 +36,7 @@ import { SmoScoreArchive } from '../../ui/fileio/scoreArchive';
 import { PasteAttributeOptions } from '../../smo/xform/copypaste';
 import { SmoSelection, SmoSelector } from '../../smo/xform/selections';
 import { StaffModifierBase, 
-   SmoInstrument, SmoInstrumentParams, SmoStaffTextBracket, SmoTabStave } from '../../smo/data/staffModifiers';
+   SmoInstrument, SmoInstrumentParams, SmoStaffTextBracket, SmoTabStave, SmoTabTieKind } from '../../smo/data/staffModifiers';
 import { AutosaveEntry } from './autosave';
 import { SuiPiano } from './piano';
 import { SvgHelpers } from './svgHelpers';
@@ -2049,6 +2049,44 @@ export class SuiScoreViewOperations extends SuiScoreView {
     altModifier.attrs.id = modifier.attrs.id;
     ftAlt?.staff.addStaffModifier(altModifier);
     this.undoStaffModifier('add slur', modifier, UndoBuffer.bufferSubtypes.ADD);
+    this._renderChangedMeasures(measureSelections);
+    return this.renderer.updatePromise();
+  }
+  /**
+   * Add a tab tie (hammer-on, pull-off, slide or tap) between each pair of adjacent selected notes.
+   * One undo step removes them all.
+   * @param kind the kind of tab tie
+   */
+  async addTabTies(kind: SmoTabTieKind): Promise<void> {
+    const selections = this.tracker.selections.filter((sel) => sel.note !== null);
+    const altSelections = this._getEquivalentSelections(selections);
+    const measureSelections = SmoSelection.getMeasureList(selections);
+    const result = SmoOperation.addTabTies(this.score, selections, kind);
+    const altResult = SmoOperation.addTabTies(this.storeScore, altSelections, kind);
+    if (result.added.length === 0) {
+      return;
+    }
+    // the score and its backup share ids, so undo finds the same ties in both
+    result.added.forEach((tie, ix) => {
+      if (altResult.added[ix]) {
+        altResult.added[ix].attrs.id = tie.attrs.id;
+      }
+    });
+    this.storeUndo.grouping = true;
+    result.replaced.forEach((tie) => {
+      this.undoStaffModifier('replace tab tie', tie, UndoBuffer.bufferSubtypes.REMOVE);
+    });
+    result.added.forEach((tie) => {
+      this.undoStaffModifier('add tab tie', tie, UndoBuffer.bufferSubtypes.ADD);
+    });
+    this.storeUndo.grouping = false;
+    // the next note of a pair can be in the next measure
+    result.added.forEach((tie) => {
+      const end = SmoSelection.measureSelection(this.score, tie.endSelector.staff, tie.endSelector.measure);
+      if (end && !measureSelections.find((mm) => SmoSelector.sameMeasure(mm.selector, end.selector))) {
+        measureSelections.push(end);
+      }
+    });
     this._renderChangedMeasures(measureSelections);
     return this.renderer.updatePromise();
   }

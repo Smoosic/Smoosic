@@ -15,7 +15,7 @@ import {
 } from '../data/measureModifiers';
 import { SmoStaffHairpin, SmoSlur, SmoTie, StaffModifierBase, SmoTieParams, SmoInstrument, SmoStaffHairpinParams,
   SmoSlurParams, SmoInstrumentMeasure, SmoStaffTextBracket, SmoStaffTextBracketParams,
-  SmoTabStave } from '../data/staffModifiers';
+  SmoTabStave, SmoTabTie, SmoTabTieKind } from '../data/staffModifiers';
 import { SmoSystemGroup } from '../data/scoreModifiers';
 import { SmoPartInfo } from '../data/partInfo';
 import { SmoTextGroup } from '../data/scoreText';
@@ -447,6 +447,71 @@ export class SmoOperation {
   }
   static addStaffModifier(selection: SmoSelection, modifier: StaffModifierBase) {
     selection.staff.addStaffModifier(modifier);
+  }
+  /**
+   * The pairs of adjacent notes a tab tie joins, for a set of selected notes.  Selected notes are
+   * grouped by staff and voice; each note and the next selected note make a pair when they are adjacent.
+   * A single selected note pairs with the note after it.  Rests have no tab note, so pairs with a rest
+   * are left out.
+   * @param score the score the selections are in
+   * @param selections the selected notes
+   * @returns the [first, second] note selections of each pair, in order
+   */
+  static tabTiePairs(score: SmoScore, selections: SmoSelection[]): SmoSelection[][] {
+    const groups: Record<string, SmoSelection[]> = {};
+    selections.forEach((sel) => {
+      if (sel.note) {
+        const key = `${sel.selector.staff}-${sel.selector.voice}`;
+        groups[key] = groups[key] ?? [];
+        groups[key].push(sel);
+      }
+    });
+    const rv: SmoSelection[][] = [];
+    const isNote = (sel: SmoSelection | null) => sel !== null && sel.note !== null && !sel.note.isRest();
+    Object.keys(groups).forEach((key) => {
+      const group = groups[key].sort((a, b) => SmoSelector.gt(a.selector, b.selector) ? 1 : -1);
+      if (group.length === 1) {
+        const next = SmoSelection.nextNoteSelectionFromSelector(score, group[0].selector);
+        if (isNote(group[0]) && next !== null && isNote(next) && next.selector.voice === group[0].selector.voice) {
+          rv.push([group[0], next]);
+        }
+        return;
+      }
+      for (let i = 0; i < group.length - 1; ++i) {
+        const next = SmoSelection.nextNoteSelectionFromSelector(score, group[i].selector);
+        if (next !== null && SmoSelector.eq(next.selector, group[i + 1].selector) && isNote(group[i]) && isNote(group[i + 1])) {
+          rv.push([group[i], group[i + 1]]);
+        }
+      }
+    });
+    return rv;
+  }
+  /**
+   * Add a tab tie of one kind between each pair of adjacent selected notes, replacing a tab tie
+   * already on the same pair.
+   * @param score the score the selections are in
+   * @param selections the selected notes
+   * @param kind hammer-on, pull-off, slide up, slide down or tap
+   * @returns the tab ties added, and the ones they replaced
+   */
+  static addTabTies(score: SmoScore, selections: SmoSelection[], kind: SmoTabTieKind): { added: SmoTabTie[], replaced: SmoTabTie[] } {
+    const added: SmoTabTie[] = [];
+    const replaced: SmoTabTie[] = [];
+    SmoOperation.tabTiePairs(score, selections).forEach((pair) => {
+      const params = SmoTabTie.defaults;
+      params.startSelector = JSON.parse(JSON.stringify(pair[0].selector));
+      params.endSelector = JSON.parse(JSON.stringify(pair[1].selector));
+      params.startSelector.pitches = [];
+      params.endSelector.pitches = [];
+      const tie = new SmoTabTie({ ...params, ...SmoTabTie.paramsForKind(kind) });
+      const existing = pair[0].staff.getModifier(tie);
+      if (existing) {
+        replaced.push(existing as SmoTabTie);
+      }
+      pair[0].staff.addStaffModifier(tie);
+      added.push(tie);
+    });
+    return { added, replaced };
   }
   static toggleRest(selection: SmoSelection) {
     selection.note?.toggleRest();

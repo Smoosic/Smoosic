@@ -29,11 +29,14 @@ import { SuiPedalMarkingDialogVue } from './pedalMarkingVue';
 import { SuiHairpinAttributesDialogVue } from './hairpinVue';
 import { SuiDynamicModifierDialogVue } from './dynamicsVue';
 import { SuiAnnotationDialogVue } from './annotationVue';
+import { SuiTabTieDialogVue } from './tabTieVue';
 
 export type ModifiersWithDialogs = 'SmoStaffHairpin' | 'SmoTie' | 'SmoSlur' | 
-'SmoDynamicText' | 'SmoVolta' | 'SmoScoreText' | 'SmoLoadScore' | 'SmoLyric' | 'SmoPedalMarking' | 'SmoRehearsalMark';
+'SmoDynamicText' | 'SmoVolta' | 'SmoScoreText' | 'SmoLoadScore' | 'SmoLyric' | 'SmoPedalMarking' | 'SmoRehearsalMark' |
+'SmoTabTie';
 export var ModifiersWithDialogNames = ['SmoStaffHairpin', 'SmoTie', 'SmoSlur', 'SmoDynamicText', 'SmoVolta',
-  'SmoScoreText', 'SmoLoadScore', 'SmoLyric', 'SmoTextGroup', 'SmoStaffTextBracket', 'SmoPedalMarking', 'SmoRehearsalMark'];
+  'SmoScoreText', 'SmoLoadScore', 'SmoLyric', 'SmoTextGroup', 'SmoStaffTextBracket', 'SmoPedalMarking', 'SmoRehearsalMark',
+  'SmoTabTie'];
 
 export function isModifierWithDialog(modifier: SmoModifier) {
   return ModifiersWithDialogNames.indexOf(modifier.attrs.type) >= 0;
@@ -85,6 +88,9 @@ export function isModifierWithDialog(modifier: SmoModifier) {
       return null;
     } else if (ctor === 'SmoStaffTextBracket') {
       SuiTextBracketDialogVue(parameters);
+      return null;
+    } else if (ctor === 'SmoTabTie') {
+      SuiTabTieDialogVue(parameters);
       return null;
     } else {
       if (modifier.ctor !== 'SmoLyric') {
