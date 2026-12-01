@@ -7,7 +7,7 @@ import { SmoNote } from '../src/smo/data/note';
 import { SmoMeasureFormat, SmoBarline, SmoRepeatSymbol, SmoVolta, SmoMeasureText, SmoRehearsalMark,
   SmoTempo, SmoTimeSignature } from '../src/smo/data/measureModifiers';
 import { SmoGraceNote, SmoMicrotone, SmoArpeggio, SmoLyric, SmoDynamicText, SmoArticulation, SmoOrnament,
-  SmoClefChange, SmoTabNote } from '../src/smo/data/noteModifiers';
+  SmoClefChange, SmoTabNote, SmoBend } from '../src/smo/data/noteModifiers';
 import { SmoInstrument, SmoPedalMarking, SmoTabStave, SmoTabTie, SmoSlur } from '../src/smo/data/staffModifiers';
 import { SmoSystemGroup, SmoPageLayout } from '../src/smo/data/scoreModifiers';
 import { SmoTextGroup, SmoScoreText } from '../src/smo/data/scoreText';
@@ -123,6 +123,20 @@ export const buildFeatureScore = (): SmoScore => {
   tabTie.endSelector = JSON.parse(JSON.stringify(sel(0, 5, 3).selector));
   tabTie.hammerType = SmoTabTie.hammerType.Hammeron;
   SmoOperation.addStaffModifier(sel(0, 5, 2), new SmoTabTie(tabTie));
+  // every other kind of tab tie (pull-off, slides, tap), a tie per adjacent pair (specs/047-guitar-tab)
+  SmoOperation.addTabTies(score, [sel(0, 1, 0), sel(0, 1, 1)], 'pullOff');
+  SmoOperation.addTabTies(score, [sel(0, 1, 2), sel(0, 1, 3)], 'slideUp');
+  SmoOperation.addTabTies(score, [sel(0, 2, 0), sel(0, 2, 1)], 'slideDown');
+  SmoOperation.addTabTies(score, [sel(0, 5, 0), sel(0, 5, 1)], 'tap');
+  // fret text in place of a fret number, a bend, and vibrato on a staff with and without a tab stave
+  SmoOperation.setFretText([sel(0, 3, 1)], [{ pitchIndex: 1, text: 'x' }]);
+  SmoOperation.setBend([sel(0, 3, 2)], [{ type: SmoBend.bendTypes.UP, text: 'Full' }, { type: SmoBend.bendTypes.DOWN, text: '' }]);
+  const harshVibrato = SmoOperation.createVibrato(sel(0, 3, 2), sel(0, 3, 3));
+  harshVibrato.harsh = true;
+  SmoOperation.addStaffModifier(sel(0, 3, 2), harshVibrato);
+  SmoOperation.addStaffModifier(sel(1, 2, 0), SmoOperation.createVibrato(sel(1, 2, 0), sel(1, 2, 0)));
+  // the music stave above the tab stave hidden, for printing
+  score.staves[0].tabStaves[0].hideMusicStave = true;
   // --- measure modifiers: barlines, repeat symbols, an ending, measure text, rehearsal marks, tempo
   SmoOperation.setMeasureBarline(score, measureSel(0, 3), new SmoBarline({
     position: SmoBarline.positions.end, barline: SmoBarline.barlines.endRepeat }));
