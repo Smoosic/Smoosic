@@ -547,6 +547,14 @@ export declare class SmoSlur extends StaffModifierBase {
     static get integerAttributes(): string[];
     serialize(): SmoSlurParamsSer;
     get controlPoints(): SvgPoint[];
+    /**
+     * The grace note a slur end is on.  A selector whose `pitches` has a single entry points at that
+     * grace note of the note.  Anything else, including an index past the end of the grace notes or a
+     * note without grace notes, means the note itself, and returns -1.
+     * @param selector the slur's start or end selector
+     * @param note the note the selector is on
+     */
+    static graceIndex(selector: SmoSelector, note: SmoNote | null | undefined): number;
     constructor(slurParams: SmoSlurParams);
 }
 /**

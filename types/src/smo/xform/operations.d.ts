@@ -1,4 +1,4 @@
-import { Pitch } from '../data/common';
+import { Pitch, PitchLetter } from '../data/common';
 import { SmoNote } from '../data/note';
 import { SmoScore } from '../data/score';
 import { SmoSystemStaff, SmoSystemStaffParams } from '../data/systemStaff';
@@ -13,7 +13,7 @@ import { RebarResult } from './rebar';
 /**
  * supported operations for  {@link SmoOperation.batchSelectionOperation} to change a note's duration
  */
-export type BatchSelectionOperation = 'dotDuration' | 'undotDuration' | 'doubleDuration' | 'halveDuration' | 'doubleGraceNoteDuration' | 'halveGraceNoteDuration';
+export type BatchSelectionOperation = 'dotDuration' | 'undotDuration' | 'doubleDuration' | 'halveDuration' | 'doubleGraceNoteDuration' | 'halveGraceNoteDuration' | 'dotGraceNoteDuration' | 'undotGraceNoteDuration';
 export interface MakeTupletOperation {
     numNotes: number;
     notesOccupied: number;
@@ -154,13 +154,92 @@ export declare class SmoOperation {
     static makeRest(selection: SmoSelection): void;
     static makeNote(selection: SmoSelection): void;
     static setNoteHead(selections: SmoSelection[], noteHead: string): void;
+    /**
+     * Add a grace note before the note, at the given index among its grace notes.  Slurs that point at
+     * the grace notes after it are moved along so they stay on the same grace note.
+     * @param selection the note
+     * @param g the grace note
+     * @param offset where it goes; past the end means at the end
+     */
     static addGraceNote(selection: SmoSelection, g: SmoGraceNote, offset: number): void;
+    /**
+     * Remove one grace note.  A slur on it moves to the note; slurs on the grace notes after it are
+     * moved back so they stay on the same grace note.
+     * @param selection the note
+     * @param offset the index of the grace note
+     */
     static removeGraceNote(selection: SmoSelection, offset: number): void;
+    /**
+     * Remove several grace notes of one note, by index.
+     * @param selection the note
+     * @param indices indices of the grace notes, in any order
+     */
+    static removeGraceNotes(selection: SmoSelection, indices: number[]): void;
+    /**
+     * The slurs on a staff with an end on one of a note's grace notes (a single `pitches` entry)
+     * @param staff
+     * @param selector the note
+     */
+    static graceSlursAt(staff: SmoSystemStaff, selector: SmoSelector): SmoSlur[];
+    /**
+     * Keep slur ends on the same grace note after a grace note is added or removed.
+     * @param staff
+     * @param selector the note whose grace notes changed
+     * @param index the index of the grace note added or removed
+     * @param delta 1 if a grace note was added at index, -1 if the one at index was removed
+     */
+    static updateGraceSlurs(staff: SmoSystemStaff, selector: SmoSelector, index: number, delta: number): void;
+    /**
+     * Dot grace notes.  Grace notes are out of time, so no other note changes.  A grace note that is
+     * already dotted is left as it is.
+     */
+    static dotGraceNoteDuration(selection: SmoSelection, modifiers: SmoGraceNote[] | SmoGraceNote): void;
+    /**
+     * Remove the dot from dotted grace notes
+     */
+    static undotGraceNoteDuration(selection: SmoSelection, modifiers: SmoGraceNote[] | SmoGraceNote): void;
+    /**
+     * Set the pitch of grace notes from a letter, choosing the octave and accidental nearest the grace note's
+     * pitch in the key, as for notes
+     */
+    static setGraceNotePitch(selection: SmoSelection, modifiers: SmoGraceNote[], letter: PitchLetter): void;
+    /**
+     * Add a pitch to grace notes, making chords
+     * @param interval steps in the key, up when positive
+     */
+    static addGraceNoteInterval(selection: SmoSelection, modifiers: SmoGraceNote[], interval: number): void;
+    /**
+     * Set the beam state of grace notes (one of SmoGraceNote.beamStates)
+     */
+    static setGraceBeamState(modifiers: SmoGraceNote[], beamState: number): void;
+    /**
+     * Toggle the beam break after grace notes: 'end' becomes 'auto', anything else becomes 'end'
+     */
+    static toggleGraceBeamBreak(modifiers: SmoGraceNote[]): void;
+    /**
+     * Beam grace notes together: all but the last continue the beam, and the last ends it
+     * @param modifiers grace notes of one note, in order
+     */
+    static beamGraceNotes(modifiers: SmoGraceNote[]): void;
+    /**
+     * Create a slur that starts on a grace note.  If toIndex is a grace note index, it ends on that grace
+     * note of the same note; if it is -1, it ends on the note itself.
+     * @param score
+     * @param selection the note
+     * @param fromIndex grace note index of the start
+     * @param toIndex grace note index of the end, or -1 for the note
+     */
+    static createGraceSlur(score: SmoScore, selection: SmoSelection, fromIndex: number, toIndex: number): SmoSlur;
     static doubleGraceNoteDuration(selection: SmoSelection, modifiers: SmoGraceNote[]): void;
     static halveGraceNoteDuration(selection: SmoSelection, modifiers: SmoGraceNote[]): void;
     static toggleGraceNoteCourtesy(selection: any, modifiers: SmoGraceNote[]): void;
     static toggleGraceNoteEnharmonic(selection: SmoSelection, modifiers: SmoGraceNote[]): void;
-    static transposeGraceNotes(selection: SmoSelection, modifiers: SmoGraceNote[], offset: number): void;
+    /**
+     * Transpose grace notes
+     * @param offset half steps
+     * @param pitchIndex if a pitch of a grace chord is selected, only that pitch moves
+     */
+    static transposeGraceNotes(selection: SmoSelection, modifiers: SmoGraceNote[], offset: number, pitchIndex?: number): void;
     static slashGraceNotes(selections: ModifierTab[] | ModifierTab): void;
     static unmakeTuplet(selection: SmoSelection): void;
     static dotDuration(selection: SmoSelection): void;

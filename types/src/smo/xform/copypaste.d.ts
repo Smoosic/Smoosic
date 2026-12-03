@@ -173,6 +173,7 @@ export declare class PasteBuffer {
      * @returns
      */
     _populateModifier(srcSelector: SmoSelector, destSelector: SmoSelector, staff: SmoSystemStaff): void;
+    _populateOneModifier(mod: StaffModifierBase, srcSelector: SmoSelector, destSelector: SmoSelector): void;
     /**
      *
      * @param measure

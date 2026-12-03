@@ -1,6 +1,24 @@
 <sub>[Github site](https://github.com/smoosic) | [change notes](https://smoosic.github.io//Smoosic/changes.html) | [application](https://smoosic.github.io//Smoosic/release/html/smoosic.html)<sub> 
 
 
+## 12-03-2026
+Grace notes can be edited like notes (GitHub issue #73 and #74–#77).
+
+* **Grace note mode:** select a grace note (click it, or Alt+arrow) and the Grace Notes dialog opens.  It stays open while you work, and the keys act on the selected grace notes.  The arrow buttons move between the grace notes and stop at the first and last; **+** adds a grace note after the selected one and selects it; **x** deletes the selected grace notes; **Slur to note** slurs the first selected grace note to its note; **Slash** is as before.  Close, Escape, or selecting a note ends the mode (#74).
+* **Keys on grace notes:** pitch letters, intervals (chords), Shift+Up/Down to pick a pitch of a grace chord, transpose, `,` `.` (halve, double) and `<` `>` (undot, dot), and Delete act on the selected grace notes.  The left and right arrows move between them, Shift+arrow selects more.  Grace notes are out of time, so a length change changes only the grace note.  Shift+G selects the grace note it adds (#75).
+* **Beam breaks between grace notes:** `x` breaks the beam after the selected grace notes (or joins it again), and `X` beams them together.  A grace note of a quarter or longer is never beamed (#76).
+* **Slurs on grace notes:** Lines > Slur with several grace notes selected slurs from the first to the last; with one, from it to its note.  A slur can also end on a grace note.  Adding or deleting grace notes keeps slurs on the same grace note; a slur on a deleted grace note moves to its note.  Slurs on grace notes are drawn small, from note head to note head (#77).
+* **Fixed:** Shift+arrow over grace notes picked the wrong grace note when the selection didn't start at the first one.  Clicking a grace note of the selected note was taken by the note entry cursor.  Paste kept only one of several slurs ending on the same note.  Making a slur when a chord pitch that the slur's first note doesn't have was selected failed.
+* **Saved form** (described in SmoSchema 2.2.0):
+  * Grace notes save `beamState` by name (`"end"`, `"continue"`, `"secondary"`) instead of `endBeam`.  A score saved with `endBeam: true` loads as `"end"`.
+  * A slur's `startSelector` or `endSelector` with a single `pitches` entry points at that grace note of the note.  New slurs between notes save `pitches: []`.  When a score is loaded, a slur's `pitches` entry on a note without grace notes is cleared (three library slurs have one, left from the pitch selected when they were made).
+* **API changes.**
+  * `SmoGraceNote.beamState`, `SmoGraceNote.beamStates` and `SmoGraceNote.dots`; `SmoSlur.graceIndex()`; `SmoSystemStaff.clearStaleSlurPitches()` and `sameSlurEnds()`.
+  * `SmoNote.addGraceNote(graceNote, offset)` now inserts at `offset` (it used to add at the end).
+  * `SmoOperation.addGraceNote` and `removeGraceNote` keep slurs on the same grace note; new `removeGraceNotes`, `graceSlursAt`, `updateGraceSlurs`, `dotGraceNoteDuration`, `undotGraceNoteDuration`, `setGraceNotePitch`, `addGraceNoteInterval`, `setGraceBeamState`, `toggleGraceBeamBreak`, `beamGraceNotes` and `createGraceSlur`; `transposeGraceNotes` takes a pitch index.
+  * Tracker: `getSelectedGraceIndices`, `selectGraceNotes`, `moveGraceNoteSelection`, `getGracePitchIndex`.  View operations: `moveGraceNoteSelection`, `endGraceNoteMode`, `slurGraceNoteToNote`.
+  * `InstallDialog` takes `modeless` (and `replacedCb`) for a dialog that leaves the keyboard and mouse with the score.
+
 ## 12-01-2026
 Guitar tablature does what VexFlow's tab examples show (GitHub issue #64 and #66–#71).
 

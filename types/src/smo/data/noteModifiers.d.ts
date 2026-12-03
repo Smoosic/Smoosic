@@ -69,9 +69,9 @@ export interface GraceNoteParams extends SmoModifierBase {
      */
     beamBeats: number;
     /**
-     * same as for {@link SmoNote}.  Indicates break in beam group
+     * auto, continue, end or secondary, as for {@link SmoNote}.  Breaks the beam between grace notes.
      */
-    endBeam: boolean;
+    beamState: number;
     /**
      * should be same as note?
      */
@@ -114,6 +114,15 @@ export declare class SmoGraceNote extends SmoNoteModifierBase implements Transpo
         up: number;
         down: number;
     };
+    /**
+     * The same values as {@link SmoNote.beamStates}.  (note.ts imports this file, so they are repeated here.)
+     */
+    static get beamStates(): {
+        auto: number;
+        continue: number;
+        end: number;
+        secondary: number;
+    };
     static get defaults(): GraceNoteParams;
     static get parameterArray(): string[];
     ticks: Ticks;
@@ -121,10 +130,15 @@ export declare class SmoGraceNote extends SmoNoteModifierBase implements Transpo
     slash: boolean;
     clef: string;
     noteType: string;
+    beamState: number;
     renderId: string | null;
     vexGraceNote: GraceNote | null;
     hasTabNote: boolean;
     tickCount(): number;
+    /**
+     * The number of dots the grace note's length has (3072 is a dotted eighth)
+     */
+    get dots(): number;
     toVexGraceNote(): {
         duration: string;
         keys: string[];

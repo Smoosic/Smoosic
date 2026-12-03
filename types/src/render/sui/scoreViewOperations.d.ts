@@ -7,7 +7,7 @@ import { KeyEvent, SvgBox, Pitch, PitchLetter } from '../../smo/data/common';
 import { SmoRenderConfiguration } from './configuration';
 import { SmoSystemGroup, SmoPageLayout, SmoGlobalLayout, SmoAudioPlayerSettings, SmoScorePreferences, SmoScoreInfo } from '../../smo/data/scoreModifiers';
 import { SmoTextGroup } from '../../smo/data/scoreText';
-import { SmoDynamicText, SmoArticulation, SmoOrnament, SmoLyric, SmoArpeggioType, SmoClefChange, SmoTabNote, SmoFretTextEntry, SmoBendStep } from '../../smo/data/noteModifiers';
+import { SmoDynamicText, SmoGraceNote, SmoArticulation, SmoOrnament, SmoLyric, SmoArpeggioType, SmoClefChange, SmoTabNote, SmoFretTextEntry, SmoBendStep } from '../../smo/data/noteModifiers';
 import { SmoTempo, SmoVolta, SmoRehearsalMark, SmoMeasureFormat, SmoTimeSignature } from '../../smo/data/measureModifiers';
 import { UndoBuffer } from '../../smo/xform/undo';
 import { createStaffModifierType, MakeTupletOperation } from '../../smo/xform/operations';
@@ -41,6 +41,17 @@ export interface SetTimeSignatureOptions {
  * operation to complete and update the selection list.
  * @category SuiRender
  */
+/**
+ * The selected grace notes of one note, in the score and the store score
+ * @internal
+ */
+export interface GraceEdit {
+    selection: SmoSelection;
+    altSelection: SmoSelection;
+    indices: number[];
+    grace: SmoGraceNote[];
+    altGrace: SmoGraceNote[];
+}
 export declare class SuiScoreViewOperations extends SuiScoreView {
     constructor(config: SmoRenderConfiguration, score: SmoScore, undoBuffer: UndoBuffer);
     /**
@@ -233,7 +244,41 @@ export declare class SuiScoreViewOperations extends SuiScoreView {
      */
     removeTempo(measure: SmoMeasure, tempo: SmoTempo, scoreMode: boolean, selectionMode: boolean): Promise<void>;
     /**
-     * Add a grace note to the selected real notes.
+     * The selected grace notes (grace note mode): the note in the score and the store score, the indices
+     * of the selected grace notes, and the grace notes themselves in both scores.  Null if no grace note
+     * is selected.
+     */
+    _graceEdit(): GraceEdit | null;
+    /**
+     * Undo for a change to a note's grace notes: the measure, and the slurs on its grace notes, whose
+     * indices may change, as one undo step.
+     * @returns the measure selections to redraw
+     */
+    _undoGraceChange(label: string, selection: SmoSelection): SmoSelection[];
+    /**
+     * Redraw after a grace note change and select grace notes of the note again, by index (an empty
+     * list selects the note)
+     */
+    _finishGraceEdit(measureSelections: SmoSelection[], selector: SmoSelector, indices: number[]): Promise<void>;
+    /**
+     * In grace note mode, select the grace note before or after the selected one (the arrow buttons
+     * and keys).  It stops at the first and last grace note.
+     * @param offset -1 or 1
+     */
+    moveGraceNoteSelection(offset: number): Promise<void>;
+    /**
+     * End grace note mode: select the note the grace notes are on
+     */
+    endGraceNoteMode(): Promise<void>;
+    /**
+     * Slur from the first selected grace note to its note (the usual slur for a grace note)
+     */
+    slurGraceNoteToNote(): Promise<void>;
+    _addGraceSlur(edit: GraceEdit, fromIndex: number, toIndex: number): Promise<void>;
+    /**
+     * Add a grace note.  In grace note mode it goes after the last selected grace note, copying its pitches
+     * and length.  Otherwise each selected note gets one at the end.  The new grace note is selected when
+     * there is one note.
      */
     addGraceNote(): Promise<void>;
     /**
