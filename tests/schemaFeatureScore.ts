@@ -102,5 +102,19 @@ checks.check('the reloaded note keeps its fret text', reloaded.staves[0].measure
 checks.check('the reloaded note keeps its bend', reloaded.staves[0].measures[3].voices[0].notes[2].bend?.phrase.length === 2);
 checks.check('the reloaded harsh vibrato is harsh',
   (reloaded.staves[0].modifiers.find((mm) => mm.ctor === 'SmoVibrato') as SmoVibrato)?.harsh === true);
+// editable grace notes (specs/048-grace-note-editing)
+const savedGrace: any[] = doc.staves[0].measures[1].voices[0].notes[2].graceNotes;
+checks.check('grace note beam states are saved by name',
+  savedGrace[0].beamState === 'secondary' && savedGrace[1].beamState === 'end' && !('beamState' in savedGrace[2]), savedGrace);
+checks.check('grace notes no longer save endBeam', !JSON.stringify(doc).includes('endBeam'));
+const reloadedGrace = reloaded.staves[0].measures[1].voices[0].notes[2].graceNotes;
+checks.check('the reloaded grace notes keep the chord, the dots and the beam break',
+  reloadedGrace[0].pitches.length === 2 && reloadedGrace[1].dots === 1 && reloadedGrace[3].tickCount() === 3072 &&
+  reloadedGrace[1].beamState === 2);
+const graceSlurs = reloaded.staves[0].modifiers.filter((mm) => mm.ctor === 'SmoSlur' &&
+  (mm.startSelector.pitches.length === 1 || mm.endSelector.pitches.length === 1))
+  .map((mm) => `${mm.startSelector.tick}[${mm.startSelector.pitches.join()}]-${mm.endSelector.tick}[${mm.endSelector.pitches.join()}]`)
+  .sort().join(' ');
+checks.check('the reloaded slurs start and end on the same grace notes', graceSlurs === '1[]-2[0] 2[0]-2[3] 2[2]-2[]', graceSlurs);
 
 checks.finish();
