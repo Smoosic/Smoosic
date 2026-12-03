@@ -69,6 +69,17 @@ export interface SetTimeSignatureOptions {
  * operation to complete and update the selection list.
  * @category SuiRender
  */
+/**
+ * The selected grace notes of one note, in the score and the store score
+ * @internal
+ */
+export interface GraceEdit {
+  selection: SmoSelection,
+  altSelection: SmoSelection,
+  indices: number[],
+  grace: SmoGraceNote[],
+  altGrace: SmoGraceNote[]
+}
 export class SuiScoreViewOperations extends SuiScoreView {
   constructor(config: SmoRenderConfiguration, score: SmoScore, undoBuffer: UndoBuffer) {
     super(config, score, undoBuffer);
@@ -383,6 +394,22 @@ export class SuiScoreViewOperations extends SuiScoreView {
    * Operates on current selections
    * */
   async deleteNote(): Promise<void> {
+    // In grace note mode, delete removes the selected grace notes, or the selected pitch of a grace chord
+    const edit = this._graceEdit();
+    if (edit) {
+      const pitchIndex = this.tracker.getGracePitchIndex();
+      if (edit.grace.length === 1 && pitchIndex >= 0 && edit.grace[0].pitches.length > 1) {
+        const measureSelections = this._undoGraceChange('delete grace pitch', edit.selection);
+        edit.grace[0].pitches.splice(pitchIndex, 1);
+        if (edit.altGrace[0] && edit.altGrace[0].pitches.length > pitchIndex) {
+          edit.altGrace[0].pitches.splice(pitchIndex, 1);
+        }
+        await this._finishGraceEdit(measureSelections, edit.selection.selector, edit.indices);
+        return;
+      }
+      await this.removeGraceNote();
+      return;
+    }
     const measureSelections = this.undoTrackerMeasureSelections('delete note');
     this.tracker.selections.forEach((sel) => {
       if (sel.note) {
@@ -891,9 +918,115 @@ export class SuiScoreViewOperations extends SuiScoreView {
     await this.renderer.updatePromise();
   }
   /**
-   * Add a grace note to the selected real notes.
+   * The selected grace notes (grace note mode): the note in the score and the store score, the indices
+   * of the selected grace notes, and the grace notes themselves in both scores.  Null if no grace note
+   * is selected.
+   */
+  _graceEdit(): GraceEdit | null {
+    const current = this.tracker.getSelectedGraceIndices();
+    if (!current || !current.selection.note) {
+      return null;
+    }
+    const altSelection = this._getEquivalentSelection(current.selection);
+    if (!altSelection || !altSelection.note) {
+      return null;
+    }
+    const note = current.selection.note;
+    const altNote = altSelection.note;
+    const indices = current.indices.filter((ix) => ix < note.graceNotes.length && ix < altNote.graceNotes.length);
+    return {
+      selection: current.selection,
+      altSelection,
+      indices,
+      grace: indices.map((ix) => note.graceNotes[ix]),
+      altGrace: indices.map((ix) => altNote.graceNotes[ix])
+    };
+  }
+  /**
+   * Undo for a change to a note's grace notes: the measure, and the slurs on its grace notes, whose
+   * indices may change, as one undo step.
+   * @returns the measure selections to redraw
+   */
+  _undoGraceChange(label: string, selection: SmoSelection): SmoSelection[] {
+    const grouping = this.storeUndo.grouping;
+    this.storeUndo.grouping = true;
+    const measureSelections = this.undoMeasureRange(label, SmoSelection.getMeasureList([selection]));
+    SmoOperation.graceSlursAt(selection.staff, selection.selector).forEach((slur) => {
+      this.undoStaffModifier(label, slur, UndoBuffer.bufferSubtypes.UPDATE);
+    });
+    this.storeUndo.grouping = grouping;
+    return measureSelections;
+  }
+  /**
+   * Redraw after a grace note change and select grace notes of the note again, by index (an empty
+   * list selects the note)
+   */
+  async _finishGraceEdit(measureSelections: SmoSelection[], selector: SmoSelector, indices: number[]): Promise<void> {
+    this._renderChangedMeasures(measureSelections);
+    await this.renderer.updatePromise();
+    this.tracker.selectGraceNotes(selector, indices);
+  }
+  /**
+   * In grace note mode, select the grace note before or after the selected one (the arrow buttons
+   * and keys).  It stops at the first and last grace note.
+   * @param offset -1 or 1
+   */
+  async moveGraceNoteSelection(offset: number): Promise<void> {
+    this.tracker.moveGraceNoteSelection(offset);
+  }
+  /**
+   * End grace note mode: select the note the grace notes are on
+   */
+  async endGraceNoteMode(): Promise<void> {
+    const current = this.tracker.getSelectedGraceIndices();
+    if (current) {
+      this.tracker.selectGraceNotes(current.selection.selector, []);
+    }
+  }
+  /**
+   * Slur from the first selected grace note to its note (the usual slur for a grace note)
+   */
+  async slurGraceNoteToNote(): Promise<void> {
+    const edit = this._graceEdit();
+    if (!edit || !edit.indices.length) {
+      return;
+    }
+    await this._addGraceSlur(edit, edit.indices[0], -1);
+  }
+  async _addGraceSlur(edit: GraceEdit, fromIndex: number, toIndex: number): Promise<void> {
+    const modifier = SmoOperation.createGraceSlur(this.score, edit.selection, fromIndex, toIndex);
+    const altModifier = SmoOperation.createGraceSlur(this.storeScore, edit.altSelection, fromIndex, toIndex);
+    altModifier.attrs.id = modifier.attrs.id;
+    edit.selection.staff.addStaffModifier(modifier);
+    edit.altSelection.staff.addStaffModifier(altModifier);
+    this.undoStaffModifier('add slur', modifier, UndoBuffer.bufferSubtypes.ADD);
+    await this._finishGraceEdit(SmoSelection.getMeasureList([edit.selection]), edit.selection.selector, edit.indices);
+  }
+  /**
+   * Add a grace note.  In grace note mode it goes after the last selected grace note, copying its pitches
+   * and length.  Otherwise each selected note gets one at the end.  The new grace note is selected when
+   * there is one note.
    */
   async addGraceNote(): Promise<void> {
+    const edit = this._graceEdit();
+    if (edit && edit.indices.length) {
+      const last = edit.indices[edit.indices.length - 1];
+      const index = last + 1;
+      const measureSelections = this._undoGraceChange('add grace note', edit.selection);
+      const source = edit.grace[edit.grace.length - 1];
+      const grace = new SmoGraceNote({
+        pitches: JSON.parse(JSON.stringify(source.pitches)), ticks: JSON.parse(JSON.stringify(source.ticks))
+      });
+      const altGrace = new SmoGraceNote({
+        pitches: JSON.parse(JSON.stringify(edit.altGrace[edit.altGrace.length - 1].pitches)),
+        ticks: JSON.parse(JSON.stringify(source.ticks))
+      });
+      altGrace.attrs.id = grace.attrs.id;
+      SmoOperation.addGraceNote(edit.selection, grace, index);
+      SmoOperation.addGraceNote(edit.altSelection, altGrace, index);
+      await this._finishGraceEdit(measureSelections, edit.selection.selector, [index]);
+      return;
+    }
     const selections = this.tracker.selections;
     const measureSelections = this.undoTrackerMeasureSelections('add grace note');
     selections.forEach((selection) => {
@@ -916,6 +1049,10 @@ export class SuiScoreViewOperations extends SuiScoreView {
     });
     this._renderChangedMeasures(measureSelections);
     await this.renderer.updatePromise();
+    // New grace notes are selected as they're entered, so the next keys act on them
+    if (selections.length === 1 && selections[0].note) {
+      this.tracker.selectGraceNotes(selections[0].selector, [selections[0].note.graceNotes.length - 1]);
+    }
   }
 
   /**
@@ -923,10 +1060,28 @@ export class SuiScoreViewOperations extends SuiScoreView {
    * @returns
    */
   async removeGraceNote(): Promise<void> {
+    const edit = this._graceEdit();
+    if (edit && edit.indices.length) {
+      const measureSelections = this._undoGraceChange('remove grace note', edit.selection);
+      SmoOperation.removeGraceNotes(edit.selection, edit.indices);
+      SmoOperation.removeGraceNotes(edit.altSelection, edit.indices);
+      // select the grace note before the deleted ones, or the first one left, or the note
+      const left = edit.selection.note!.graceNotes.length;
+      const next = left === 0 ? [] : [Math.min(Math.max(edit.indices[0] - 1, 0), left - 1)];
+      await this._finishGraceEdit(measureSelections, edit.selection.selector, next);
+      return;
+    }
     const selections = this.tracker.selections;
+    const grouping = this.storeUndo.grouping;
+    this.storeUndo.grouping = true;
     const measureSelections = this.undoTrackerMeasureSelections('remove grace note');
     selections.forEach((selection) => {
-      // TODO: get the correct offset
+      SmoOperation.graceSlursAt(selection.staff, selection.selector).forEach((slur) => {
+        this.undoStaffModifier('remove grace note', slur, UndoBuffer.bufferSubtypes.UPDATE);
+      });
+    });
+    this.storeUndo.grouping = grouping;
+    selections.forEach((selection) => {
       SmoOperation.removeGraceNote(selection, 0);
       const altSel = (this._getEquivalentSelection(selection));
       SmoOperation.removeGraceNote(altSel!, 0);
@@ -976,11 +1131,12 @@ export class SuiScoreViewOperations extends SuiScoreView {
           const gn1 = artifact.modifier as SmoGraceNote;
           const index = artifact.selection.note.graceNotes.findIndex((x) => x.attrs.id === gn1.attrs.id);
           const altSelection = this._getEquivalentSelection(artifact.selection);
+          const pitchIndex = this.tracker.getGracePitchIndex();
           if (altSelection && altSelection.note !== null) {
             const gn2 = altSelection.note.graceNotes[index];
-            SmoOperation.transposeGraceNotes(altSelection!, [gn2], offset);
+            SmoOperation.transposeGraceNotes(altSelection!, [gn2], offset, pitchIndex);
           }
-          SmoOperation.transposeGraceNotes(artifact.selection, [gn1], offset);
+          SmoOperation.transposeGraceNotes(artifact.selection, [gn1], offset, pitchIndex);
         }
       });
 
@@ -1076,7 +1232,9 @@ export class SuiScoreViewOperations extends SuiScoreView {
     const grace = this.tracker.getSelectedGraceNotes();
     const graceMap: Record<string, BatchSelectionOperation> = {
       doubleDuration: 'doubleGraceNoteDuration',
-      halveDuration: 'halveGraceNoteDuration'
+      halveDuration: 'halveGraceNoteDuration',
+      dotDuration: 'dotGraceNoteDuration',
+      undotDuration: 'undotGraceNoteDuration'
     };
     if (grace.length && typeof (graceMap[operation]) !== 'undefined') {
       operation = graceMap[operation];
@@ -1086,6 +1244,15 @@ export class SuiScoreViewOperations extends SuiScoreView {
         const gn2 = this._getEquivalentGraceNote(altSelection!, artifact.modifier as SmoGraceNote);
         (SmoOperation as any)[operation](altSelection!, gn2);
       });
+      // Grace notes are out of time: only the grace note changes.  Keep it selected.
+      const edit = this._graceEdit();
+      if (edit) {
+        await this._finishGraceEdit(measureSelections, edit.selection.selector, edit.indices);
+        return;
+      }
+    } else if (grace.length) {
+      // other duration changes don't apply to grace notes
+      return;
     } else {
       const altAr = this._getEquivalentSelections(selections);
       SmoOperation.batchSelectionOperation(this.score, selections, operation);
@@ -1192,6 +1359,14 @@ export class SuiScoreViewOperations extends SuiScoreView {
    * @returns 
    */
   async setInterval(interval: number): Promise<void> {
+    const edit = this._graceEdit();
+    if (edit) {
+      const measureSelections = this._undoGraceChange('set interval', edit.selection);
+      SmoOperation.addGraceNoteInterval(edit.selection, edit.grace, interval);
+      SmoOperation.addGraceNoteInterval(edit.altSelection, edit.altGrace, interval);
+      await this._finishGraceEdit(measureSelections, edit.selection.selector, edit.indices);
+      return;
+    }
     const selections = this.tracker.selections;
     const measureSelections = this.undoTrackerMeasureSelections('set interval');
     selections.forEach((selected) => {
@@ -1312,6 +1487,15 @@ export class SuiScoreViewOperations extends SuiScoreView {
    * @returns 
    */
   async unbeamSelections(): Promise<void> {
+    const edit = this._graceEdit();
+    if (edit) {
+      // break the beam after the selected grace notes, or join it again
+      const measureSelections = this._undoGraceChange('toggle grace beam', edit.selection);
+      SmoOperation.toggleGraceBeamBreak(edit.grace);
+      edit.altGrace.forEach((gg, ix) => { gg.beamState = edit.grace[ix].beamState; });
+      await this._finishGraceEdit(measureSelections, edit.selection.selector, edit.indices);
+      return;
+    }
     const selections = this.tracker.selections;
     const measureSelections = this.undoTrackerMeasureSelections('toggle beam group');
     selections.forEach((selection) => {
@@ -1381,6 +1565,14 @@ export class SuiScoreViewOperations extends SuiScoreView {
    * Add the selected notes to a beam group
    */
   async beamSelections(): Promise<void> {
+    const edit = this._graceEdit();
+    if (edit) {
+      const measureSelections = this._undoGraceChange('beam grace notes', edit.selection);
+      SmoOperation.beamGraceNotes(edit.grace);
+      SmoOperation.beamGraceNotes(edit.altGrace);
+      await this._finishGraceEdit(measureSelections, edit.selection.selector, edit.indices);
+      return;
+    }
     const selections = this.tracker.selections;
     const measureSelections = this.undoTrackerMeasureSelections('beam selections');
     SmoOperation.beamSelections(this.score, selections);
@@ -1501,6 +1693,14 @@ export class SuiScoreViewOperations extends SuiScoreView {
    * @param letter string
    */
   async setPitch(letter: PitchLetter): Promise<void> {
+    const edit = this._graceEdit();
+    if (edit) {
+      const measureSelections = this._undoGraceChange('set pitch ' + letter, edit.selection);
+      SmoOperation.setGraceNotePitch(edit.selection, edit.grace, letter);
+      SmoOperation.setGraceNotePitch(edit.altSelection, edit.altGrace, letter);
+      await this._finishGraceEdit(measureSelections, edit.selection.selector, edit.indices);
+      return;
+    }
     const selections = this.tracker.selections;
     const measureSelections = this.undoTrackerMeasureSelections('set pitch ' + letter);
     let isPercussion = false;
@@ -2101,6 +2301,13 @@ export class SuiScoreViewOperations extends SuiScoreView {
    * @returns
    */
   async addSlur(): Promise<void> {
+    // In grace note mode: from the first selected grace note to the last, or to the note if only one is selected
+    const edit = this._graceEdit();
+    if (edit && edit.indices.length) {
+      const last = edit.indices[edit.indices.length - 1];
+      await this._addGraceSlur(edit, edit.indices[0], edit.indices.length > 1 ? last : -1);
+      return;
+    }
     const measureSelections = SmoSelection.getMeasureList(this.tracker.selections);
     const ft = this.tracker.getExtremeSelection(-1);
     const tt = this.tracker.getExtremeSelection(1);

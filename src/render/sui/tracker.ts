@@ -45,6 +45,8 @@ export interface TrackerKeyHandler {
  */
 export class SuiTracker extends SuiMapper implements TrackerKeyHandler {
   idleTimer: number = Date.now();
+  /** the selected pitch of a selected grace chord, or -1 */
+  gracePitchIndex: number = -1;
   musicCursorGlyph: SVGSVGElement | null = null;
   deferPlayAdvance: boolean = false;
   delegate: TrackerDelegate | null = null;
@@ -213,28 +215,101 @@ export class SuiTracker extends SuiMapper implements TrackerKeyHandler {
     return false;
   }
 
+  /**
+   * The note whose grace notes are selected, and the indices of the selected grace notes in order.
+   * Null if no grace note is selected.
+   */
+  getSelectedGraceIndices(): { selection: SmoSelection, indices: number[] } | null {
+    const grace = this.getSelectedGraceNotes();
+    if (!grace.length || !grace[0].selection || !grace[0].selection.note) {
+      return null;
+    }
+    const selection = grace[0].selection;
+    const note = selection.note as SmoNote;
+    const indices: number[] = [];
+    grace.forEach((mt) => {
+      if (mt.selection && SmoSelector.sameNote(mt.selection.selector, selection.selector)) {
+        const ix = note.graceNotes.findIndex((gg) => gg.attrs.id === mt.modifier.attrs.id);
+        if (ix >= 0 && indices.indexOf(ix) < 0) {
+          indices.push(ix);
+        }
+      }
+    });
+    indices.sort((a, b) => a - b);
+    return indices.length ? { selection, indices } : null;
+  }
+  /**
+   * Select grace notes of a note by index, after the note has been drawn.  The note becomes the
+   * selection.  Indices past the end are ignored; if none are left, the note is selected.
+   * @param selector the note
+   * @param indices indices of its grace notes
+   * @returns true if a grace note was selected
+   */
+  selectGraceNotes(selector: SmoSelector, indices: number[]): boolean {
+    if (this.score === null) {
+      return false;
+    }
+    this.idleTimer = Date.now();
+    const mapped = this.measureNoteMap[SmoSelector.getNoteKey(selector)];
+    const selection = mapped ?? SmoSelection.noteFromSelector(this.score, selector);
+    if (!selection || !selection.note) {
+      return false;
+    }
+    this.selections = [selection];
+    this.gracePitchIndex = -1;
+    this._createLocalModifiersList();
+    const note = selection.note as SmoNote;
+    const tabs: ModifierTab[] = [];
+    indices.forEach((ix) => {
+      const gg = note.graceNotes[ix];
+      if (gg) {
+        tabs.push({ index: ix, selection, modifier: gg, box: gg.logicalBox ?? SvgBox.default });
+      }
+    });
+    this.removeModifierSelectionBox();
+    this.modifierSelections = tabs;
+    this.modifierIndex = -1;
+    if (tabs.length) {
+      this._highlightModifier();
+    } else {
+      this.deferHighlight();
+    }
+    return tabs.length > 0;
+  }
+  /**
+   * Move the grace note selection to the grace note before or after.  It stops at the first and last
+   * grace note, and doesn't move on to the note.  With several selected, it moves from the first (left)
+   * or the last (right); at the end it selects just that one.
+   * @param offset -1 for the one before, 1 for the one after
+   * @returns true if the selection changed
+   */
+  moveGraceNoteSelection(offset: number): boolean {
+    const current = this.getSelectedGraceIndices();
+    if (!current) {
+      return false;
+    }
+    const from = offset < 0 ? current.indices[0] : current.indices[current.indices.length - 1];
+    const to = from + offset;
+    if (to < 0 || to >= (current.selection.note as SmoNote).graceNotes.length) {
+      if (current.indices.length > 1) {
+        return this.selectGraceNotes(current.selection.selector, [from]);
+      }
+      return false;
+    }
+    return this.selectGraceNotes(current.selection.selector, [to]);
+  }
   _growGraceNoteSelections(offset: number) {
     this.idleTimer = Date.now();
-    const far = this.modifierSelections.filter((mm) => mm.modifier.attrs.type === 'SmoGraceNote');
-    if (!far.length) {
+    const current = this.getSelectedGraceIndices();
+    if (!current) {
       return;
     }
-    const ix = (offset < 0) ? 0 : far.length - 1;
-    const sel: ModifierTab = far[ix] as ModifierTab;
-    const left = this.localModifiers.filter((mt) =>
-      mt.modifier?.attrs?.type === 'SmoGraceNote' && sel.selection && mt.selection &&
-      SmoSelector.sameNote(mt.selection.selector, sel.selection.selector)
-    );
-    if (ix + offset < 0 || ix + offset >= left.length) {
+    const from = offset < 0 ? current.indices[0] : current.indices[current.indices.length - 1];
+    const to = from + offset;
+    if (to < 0 || to >= (current.selection.note as SmoNote).graceNotes.length) {
       return;
     }
-    const leftSel = left[ix + offset];
-    if (!leftSel) {
-      console.warn('bad selector in _growGraceNoteSelections');
-    }
-    leftSel.box = leftSel.box ?? SvgBox.default;
-    this.modifierSelections.push(leftSel);
-    this._highlightModifier();
+    this.selectGraceNotes(current.selection.selector, [...current.indices, to]);
   }
   get autoPlay(): boolean {
     return this.renderer.score ? this.renderer.score.preferences.autoPlay : false;
@@ -395,6 +470,11 @@ export class SuiTracker extends SuiMapper implements TrackerKeyHandler {
     if (this.selections.length === 0 || this.score === null) {
       return;
     }
+    // In grace note mode the arrows move between the grace notes of the note
+    if (this.isGraceNoteSelected()) {
+      this.moveGraceNoteSelection(1);
+      return;
+    }
     const skipPlay = !this.score.preferences.autoPlay;
     // const original = JSON.parse(JSON.stringify(this.getExtremeSelection(-1).selector));
     const nselect = this._getOffsetSelection(1);
@@ -411,6 +491,10 @@ export class SuiTracker extends SuiMapper implements TrackerKeyHandler {
 
   moveSelectionLeft() {
     if (this.selections.length === 0 || this.score === null) {
+      return;
+    }
+    if (this.isGraceNoteSelected()) {
+      this.moveGraceNoteSelection(-1);
       return;
     }
     const nselect = this._getOffsetSelection(-1);
@@ -494,9 +578,31 @@ export class SuiTracker extends SuiMapper implements TrackerKeyHandler {
   }
 
   // Suggest a specific pitch in a chord, so we can transpose just the one note vs. the whole chord.
+  /**
+   * The selected pitch of a selected grace chord, or -1
+   */
+  getGracePitchIndex(): number {
+    const grace = this.getSelectedGraceNotes();
+    if (grace.length !== 1) {
+      return -1;
+    }
+    const gg = grace[0].modifier as SmoGraceNote;
+    return (this.gracePitchIndex >= 0 && this.gracePitchIndex < gg.pitches.length) ? this.gracePitchIndex : -1;
+  }
   _moveSelectionPitch(index: number) {
     this.idleTimer = Date.now();
     if (!this.selections.length) {
+      return;
+    }
+    // with a grace chord selected, these keys select a pitch of the grace note
+    const grace = this.getSelectedGraceNotes();
+    if (grace.length) {
+      const gg = grace[0].modifier as SmoGraceNote;
+      if (grace.length !== 1 || gg.pitches.length < 2) {
+        this.gracePitchIndex = -1;
+        return;
+      }
+      this.gracePitchIndex = (Math.max(this.gracePitchIndex, 0) + index) % gg.pitches.length;
       return;
     }
     const sel = this.selections[0];
@@ -519,6 +625,11 @@ export class SuiTracker extends SuiMapper implements TrackerKeyHandler {
   }
   moveSelectionPitchDown() {
     if (!this.selections.length) {
+      return;
+    }
+    const grace = this.getSelectedGraceNotes();
+    if (grace.length === 1) {
+      this._moveSelectionPitch((grace[0].modifier as SmoGraceNote).pitches.length - 1);
       return;
     }
     this._moveSelectionPitch((this.selections[0].note as SmoNote).pitches.length - 1);

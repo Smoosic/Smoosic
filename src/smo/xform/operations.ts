@@ -29,7 +29,7 @@ import { SmoTupletTree } from '../data/tuplet';
  * supported operations for  {@link SmoOperation.batchSelectionOperation} to change a note's duration
  */
 export type BatchSelectionOperation = 'dotDuration' | 'undotDuration' | 'doubleDuration' | 'halveDuration' |
-  'doubleGraceNoteDuration' | 'halveGraceNoteDuration';
+  'doubleGraceNoteDuration' | 'halveGraceNoteDuration' | 'dotGraceNoteDuration' | 'undotGraceNoteDuration';
 
 export interface MakeTupletOperation {
   numNotes: number,
