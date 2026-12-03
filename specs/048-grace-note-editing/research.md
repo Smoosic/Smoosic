@@ -79,3 +79,25 @@ Decisions for the technical unknowns in [plan.md](plan.md). The product decision
 ## D9: Demos
 
 - **Decision**: A new scripted `graceNoteDemo` builds its score through the saved form (JSON patched before `SmoScore.deserialize`), as `guitarTabDemo` does, so it compiles against the published Smoosic. Its picture is a `localOnly` visual check. The grace note dialog check splits: the old one `publishedOnly`, a new one `localOnly` that opens the dialog by selecting a grace note and uses the new controls.
+
+## Implementation decisions
+
+Choices made while implementing that the #73 decisions didn't settle:
+
+1. **Lines > Slur with one grace note selected** slurs from it to its note (the same as Slur to note).
+2. **Left/right with several grace notes selected** moves from the first (left) or last (right); at the end it selects just that one, instead of doing nothing.
+3. **Shift+G with one note selected selects the grace note it adds**, so it starts grace note mode ("new grace notes are selected as they're entered"). With several notes selected, the selection stays on the notes.
+4. **A new grace note copies the selected grace note's pitches and length**; without a selected grace note it copies the note's pitches and is an eighth, as before.
+5. **Delete with one pitch of a grace chord selected** (Shift+Up/Down) removes just that pitch, as for notes.
+6. **After deleting**, the grace note before the deleted ones is selected (or the first one left); with none left, the note is selected and grace note mode ends.
+7. **`x` toggles the beam break** after the selected grace notes (`end` and back to `auto`); **`X` beams them together** (`continue`, the last `end`).
+8. **One dot**: dotting a dotted grace note does nothing; undotting an undotted one does nothing.
+9. **Several slurs on one note**: slurs that start and end on the same notes but different grace notes are different slurs. `SmoSystemStaff.removeStaffModifier` compares the grace indices of slurs, and `getModifier` (used by undo) finds a modifier by id first.
+10. **Paste copies every slur that ends on a pasted note.** It used to copy only the first, which lost the second slur of a grace note pair.
+11. **Drawing slurs on grace notes**: from note head to note head, on the side away from the grace note's stem (orientation still applies), with a small fixed curve; the slur's offsets and control points adjust it relative to their defaults.
+12. **A click on a grace note of the selected note** goes to grace note mode; the note entry caret, which covers the selected note and its grace notes, used to take it.
+13. **Another dialog opened while grace note mode is on** (from a menu) replaces the grace note dialog and ends the mode, leaving the selection as it is.
+14. **Notes > Grace Notes with no grace note selected** opens the dialog and keeps it open while the same note is selected, so **+** can add the first grace note.
+15. **Clearing stale slur `pitches` on load** looks only at selectors on the staff being loaded (a slur's ends are on its own staff).
+16. **Beam runs**: a grace note of a quarter or longer ends the run before it, instead of turning off beams for the whole group. No library score has such a group, so nothing drawn before changes.
+17. **Making a slur** uses the slur's own selectors (with empty `pitches`) to find the notes it covers; with a chord pitch selected that the first note doesn't have, it used to fail.
