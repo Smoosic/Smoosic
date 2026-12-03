@@ -1164,3 +1164,11 @@ body.progress-modal #render-progress {
 body.printing .note-entry-caret {
   display: none;
 }
+
+/* A modeless dialog (grace note mode) leaves the music around it clickable */
+.modeless-dialog {
+  pointer-events: none;
+}
+.modeless-dialog .attributeModal {
+  pointer-events: auto;
+}

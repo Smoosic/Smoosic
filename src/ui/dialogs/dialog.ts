@@ -63,8 +63,22 @@ export interface DialogInstallParams {
    * Called after the dialog has been committed, closed and unmounted (not on cancel).  Use this
    * to do something that needs another dialog, which can't be shown until this one is gone.
    */
-  afterCloseCb?: DialogCallback
+  afterCloseCb?: DialogCallback,
+  /**
+   * A modeless dialog leaves the keyboard and mouse with the score: the key bindings and clicks keep
+   * working while it is open, and Escape isn't handled by the dialog.  Used by the grace note dialog,
+   * whose keys act on the selected grace notes.
+   */
+  modeless?: boolean,
+  /**
+   * For a modeless dialog: called if another dialog replaces it before it is closed
+   */
+  replacedCb?: () => void
 };
+/**
+ * Closes the open modeless dialog, if any, when another dialog is shown in its place
+ */
+let replaceModelessDialog: (() => void) | null = null;
 /**
  * The callbacks can be confusing.  Dialog CB button calls this callback, 
  * which in turn calls the user-supplied callback, and then hides the dialog.
@@ -78,6 +92,11 @@ export const InstallDialog = async (params: DialogInstallParams) => {
   if (params.dialogParams.startPromise) {
     await params.dialogParams.startPromise;
   }
+  if (replaceModelessDialog) {
+    const replace = replaceModelessDialog;
+    replaceModelessDialog = null;
+    replace();
+  }
   const complete: Ref<boolean> = ref(false);
   // Track the mounted app so we can explicitly unmount it on close (mirrors
   // SuiMenuManager's menuApp handling). replaceVueRoot only detaches the DOM
@@ -88,13 +107,23 @@ export const InstallDialog = async (params: DialogInstallParams) => {
   // after close and redraw a cursor marker that never gets removed.
   let dialogApp: App | null = null;
 
+  const modeless = params.modeless === true;
   const trapper = new InputTrapper('#vue-modal-container');
-  trapper.trap();
+  if (!modeless) {
+    trapper.trap();
+  }
+  const closeModeless = () => {
+    if (modeless) {
+      replaceModelessDialog = null;
+      $('#' + params.root).removeClass('modeless-dialog');
+    }
+  }
   const commitCb = async () => {
     complete.value = true;
     await params.commitCb();
     params.dialogParams.view.groupUndo(false);
     trapper.close();
+    closeModeless();
     params.dialogParams.view.navigation.hideDialogModal();
     dialogApp?.unmount();
     if (params.afterCloseCb) {
@@ -105,6 +134,7 @@ export const InstallDialog = async (params: DialogInstallParams) => {
     complete.value = true;
     await params.cancelCb();
     trapper.close();
+    closeModeless();
     params.dialogParams.view.navigation.hideDialogModal();
     dialogApp?.unmount();
   }
@@ -113,11 +143,17 @@ export const InstallDialog = async (params: DialogInstallParams) => {
       await params.removeCb();
     }
     trapper.close();
+    closeModeless();
     params.dialogParams.view.navigation.hideDialogModal();
     complete.value = true;
     dialogApp?.unmount();
   }
-  $('#' + params.root).addClass('modal show fade');
+  if (modeless) {
+    // placed like a modal dialog, but clicks around it reach the music (see .modeless-dialog in dialogs.css)
+    $('#' + params.root).addClass('modal show fade modeless-dialog');
+  } else {
+    $('#' + params.root).removeClass('modeless-dialog').addClass('modal show fade');
+  }
   params.appParams.commitCb = commitCb;
   params.appParams.cancelCb = cancelCb;
   if (params.removeCb) {
@@ -125,6 +161,16 @@ export const InstallDialog = async (params: DialogInstallParams) => {
   }
   dialogApp = createApp(params.app as any, params.appParams);
   dialogApp.mount('#' + params.root);
+  if (modeless) {
+    replaceModelessDialog = () => {
+      complete.value = true;
+      $('#' + params.root).removeClass('modeless-dialog');
+      dialogApp?.unmount();
+      if (params.replacedCb) {
+        params.replacedCb();
+      }
+    };
+  }
 
   // allow a dialog to be dismissed by esc.
   const evKey = async (evdata: any) => {
@@ -135,8 +181,10 @@ export const InstallDialog = async (params: DialogInstallParams) => {
   }
   // We take over he keyboard for the modal dialog so the user doesn't change the score
   // while typing into the dialog.  the 'completeNotifier' takes it back when we are done
-  params.dialogParams.completeNotifier.unbindKeyboardForModal(new closeModalPromiser(complete));
-  params.dialogParams.eventSource.bindKeydownHandler(evKey);
+  if (!modeless) {
+    params.dialogParams.completeNotifier.unbindKeyboardForModal(new closeModalPromiser(complete));
+    params.dialogParams.eventSource.bindKeydownHandler(evKey);
+  }
   params.dialogParams.view.navigation.showDialogModal();
   /* const cb = () => { };
   draggable({

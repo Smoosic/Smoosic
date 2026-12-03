@@ -5,6 +5,7 @@ import { KeyEvent } from '../smo/data/common';
 import { SuiExceptionHandler } from '../ui/exceptions';
 import { Qwerty } from '../ui/qwerty';
 import { SuiModifierDialogFactory } from '../ui/dialogs/factory';
+import { SuiGraceNoteDialog, SuiGraceNoteMode } from '../ui/dialogs/gracenote';
 import { SuiPiano } from '../render/sui/piano'
 import { SuiHelp } from '../ui/help';
 import { CompleteNotifier, ModalComponent } from '../ui/common';
@@ -15,7 +16,7 @@ import { SuiScoreViewOperations } from '../render/sui/scoreViewOperations';
 import { BrowserEventSource, EventHandler } from '../ui/eventSource';
 import { SuiKeyCommands } from './keyCommands';
 import { KeyBinding, ModalEventHandler } from './common';
-import { ModifierTab } from '../smo/xform/selections';
+import { ModifierTab, SmoSelector } from '../smo/xform/selections';
 import { SvgHelpers } from '../render/sui/svgHelpers';
 import { SuiMenuManager } from '../ui/menus/manager';
 import { SmoConfiguration } from './configuration';
@@ -161,6 +162,26 @@ export class SuiEventHandler implements ModalEventHandler {
     return SuiModifierDialogFactory.createModifierDialog(modifierSelection.modifier, parameters);
   }
 
+  /**
+   * Grace note mode is on while grace notes are selected: open the grace note dialog when one becomes
+   * selected (by a click or Alt+arrow), and let it update or close itself for the new selection.
+   */
+  async syncGraceNoteMode() {
+    if (this.view.tracker.isGraceNoteSelected() && !SuiGraceNoteMode.isOpen()) {
+      SuiGraceNoteDialog({
+        view: this.view, eventSource: this.eventSource,
+        completeNotifier: this.completeNotifier,
+        tracker: this.tracker,
+        ctor: 'SuiGraceNoteDialog',
+        startPromise: null,
+        id: 'grace-note-dialog',
+        modifier: null,
+        config: this.config
+      });
+    }
+    await SuiGraceNoteMode.sync();
+  }
+
   // If the user has selected a modifier via the mouse/touch, bring up mod dialog
   // for that modifier
   trackerModifierSelect(ev: KeyEvent) {
@@ -283,6 +304,11 @@ export class SuiEventHandler implements ModalEventHandler {
     if (dataCopy.key == 'Enter') {
       this.trackerModifierSelect(dataCopy);
     }
+    // Escape ends grace note mode
+    if (dataCopy.key === 'Escape' && SuiGraceNoteMode.isOpen()) {
+      await SuiGraceNoteMode.close();
+      return;
+    }
 
     var binding: KeyBinding | undefined = this.keyBind.find((ev: KeyBinding) =>
       ev.event === 'keydown' && ev.key === dataCopy.key &&
@@ -291,10 +317,11 @@ export class SuiEventHandler implements ModalEventHandler {
 
     if (binding) {
       try {
+        // wait for the change, so grace note mode sees the result
         if (binding.module === 'tracker') {
-          (this.tracker as any)[binding.action](dataCopy);
+          await (this.tracker as any)[binding.action](dataCopy);
         } else {
-          (this.keyCommands as any)[binding.action](dataCopy);
+          await (this.keyCommands as any)[binding.action](dataCopy);
         }
       } catch (e) {
         if (typeof (e) === 'string') {
@@ -303,6 +330,7 @@ export class SuiEventHandler implements ModalEventHandler {
         this.exhandler.exceptionHandler(e);
       }
     }
+    await this.syncGraceNoteMode();
   }
 
   mouseMove(ev: any) {
@@ -321,9 +349,36 @@ export class SuiEventHandler implements ModalEventHandler {
     }));
   }
 
+  /**
+   * The grace note of a selected note that a click landed on, if any.  The note entry caret covers the
+   * selected note and its grace notes, so these clicks are found before the caret gets them.
+   */
+  clickedGraceNote(ev: any): { selector: SmoSelector, index: number } | null {
+    const ids: Record<string, { selector: SmoSelector, index: number }> = {};
+    this.view.tracker.selections.forEach((sel) => {
+      sel.note?.graceNotes.forEach((gg, index) => {
+        ids['vf-' + gg.attrs.id] = { selector: sel.selector, index };
+      });
+    });
+    let el: Element | null = ev?.target ?? null;
+    while (el && el.tagName.toLowerCase() !== 'svg') {
+      if (el.id && ids[el.id]) {
+        return ids[el.id];
+      }
+      el = el.parentElement;
+    }
+    return null;
+  }
+
   async mouseClick(ev: any) {
     const dataCopy = SuiTracker.serializeEvent(ev);
     await this.view.renderer.updatePromise();
+    const grace = this.clickedGraceNote(ev);
+    if (grace) {
+      this.view.tracker.selectGraceNotes(grace.selector, [grace.index]);
+      await this.syncGraceNoteMode();
+      return;
+    }
     const caret = this.noteEntryCaret;
     if (caret && caret.containsPoint(ev)) {
       caret.handleMouseClick(ev);
@@ -331,9 +386,11 @@ export class SuiEventHandler implements ModalEventHandler {
     } else {
       this.view.tracker.selectSuggestion(dataCopy);
       var modifier = this.view.tracker.getSelectedModifier();
-      if (modifier) {
+      if (modifier && modifier.modifier.attrs.type !== 'SmoGraceNote') {
         this.createModifierDialog(modifier);
       }
+      // clicking a grace note starts grace note mode; clicking anything else ends it
+      await this.syncGraceNoteMode();
     }
   }
 
