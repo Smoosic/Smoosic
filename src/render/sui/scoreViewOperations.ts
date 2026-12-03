@@ -15,7 +15,7 @@ import { SmoSystemGroup, SmoPageLayout, SmoGlobalLayout, SmoLayoutManager, SmoAu
 import { SmoTextGroup } from '../../smo/data/scoreText';
 import { SmoDynamicText, SmoNoteModifierBase, SmoGraceNote, SmoArticulation, 
   SmoOrnament, SmoLyric, SmoMicrotone, SmoArpeggio, SmoArpeggioType, SmoClefChange, 
-  SmoTabNote} from '../../smo/data/noteModifiers';
+  SmoTabNote, SmoFretTextEntry, SmoBendStep} from '../../smo/data/noteModifiers';
 import { SmoTempo, SmoVolta, SmoBarline, SmoRepeatSymbol, 
   SmoRehearsalMark, SmoMeasureFormat, SmoTimeSignature } from '../../smo/data/measureModifiers';
 import { UndoBuffer } from '../../smo/xform/undo';
@@ -36,7 +36,7 @@ import { SmoScoreArchive } from '../../ui/fileio/scoreArchive';
 import { PasteAttributeOptions } from '../../smo/xform/copypaste';
 import { SmoSelection, SmoSelector } from '../../smo/xform/selections';
 import { StaffModifierBase, 
-   SmoInstrument, SmoInstrumentParams, SmoStaffTextBracket, SmoTabStave } from '../../smo/data/staffModifiers';
+   SmoInstrument, SmoInstrumentParams, SmoStaffTextBracket, SmoTabStave, SmoTabTieKind } from '../../smo/data/staffModifiers';
 import { AutosaveEntry } from './autosave';
 import { SuiPiano } from './piano';
 import { SvgHelpers } from './svgHelpers';
@@ -689,13 +689,35 @@ export class SuiScoreViewOperations extends SuiScoreView {
     this.renderer.setDirty();
     await this.renderer.updatePromise();
   }
+  /**
+   * Hide or show the music stave above a staff's guitar tablature, for all of its tab staves.  Used by
+   * the View Staves dialog; the Guitar Tablature dialog sets it for one tab stave.
+   * @param storeStaff the staff's index in the full score
+   * @param hide true to hide the music stave
+   */
+  async setMusicStaveHidden(storeStaff: number, hide: boolean) {
+    const staff = this.storeScore.staves[storeStaff];
+    if (!staff || staff.tabStaves.length === 0) {
+      return;
+    }
+    // Tab staves belong to the staff, not its measures, so a measure undo wouldn't restore them
+    this._undoScore('hide music stave');
+    staff.tabStaves.forEach((ts) => ts.hideMusicStave = hide);
+    const displayed = this.staffMap.indexOf(storeStaff);
+    if (displayed >= 0) {
+      this.score.staves[displayed].tabStaves.forEach((ts) => ts.hideMusicStave = hide);
+    }
+    this.renderer.setRefresh();
+    await this.renderer.updatePromise();
+  }
   async updateTabStave(tabStave: SmoTabStave) {
     const selections = SmoSelection.getMeasuresBetween(this.score, tabStave.startSelector, tabStave.endSelector);
     const altSelections = this._getEquivalentSelections(selections);
     if (selections.length === 0) {
       return;
     }
-    this._undoSelections('updateTabStave', selections);
+    // Tab staves belong to the staff, not its measures, so a measure undo wouldn't restore them
+    this._undoScore('updateTabStave');
     const staff: number = selections[0].selector.staff;
     const altStaff = altSelections[0].selector.staff;
     const altTabStave = new SmoTabStave(tabStave.serialize());
@@ -713,7 +735,8 @@ export class SuiScoreViewOperations extends SuiScoreView {
     if (selections.length === 0) {
       return;
     }
-    this._undoSelections('updateTabStave', selections);
+    // Tab staves belong to the staff, not its measures, so a measure undo wouldn't restore them
+    this._undoScore('updateTabStave');
     const stavesToRemove: SmoTabStave[] = [];
     const altStavesToRemove: SmoTabStave[] = [];
     const added: Record<string, SmoTabStave> = {};
@@ -802,6 +825,40 @@ export class SuiScoreViewOperations extends SuiScoreView {
     SmoOperation.updateTabNote(selections, tabNote);
     SmoOperation.updateTabNote(altSelections, tabNote);
     this.renderer.addToReplaceQueue(selections);
+    await this.renderer.updatePromise();
+  }
+  /**
+   * Set the text drawn on the tab stave instead of fret numbers, on the selected notes.  An empty list removes it.
+   * @param texts text for each pitch position that has some
+   */
+  async setFretText(texts: SmoFretTextEntry[]) {
+    const selections = this.tracker.selections.filter((sel) => sel.note !== null);
+    if (!selections.length) {
+      return;
+    }
+    const altSelections = this._getEquivalentSelections(selections);
+    const measureSelections = SmoSelection.getMeasureList(selections);
+    this._undoSelections('fret text', measureSelections);
+    SmoOperation.setFretText(selections, texts);
+    SmoOperation.setFretText(altSelections, texts);
+    this.renderer.addToReplaceQueue(measureSelections);
+    await this.renderer.updatePromise();
+  }
+  /**
+   * Set the guitar bend on the selected notes.  An empty phrase removes it.
+   * @param phrase the steps of the bend
+   */
+  async setBend(phrase: SmoBendStep[]) {
+    const selections = this.tracker.selections.filter((sel) => sel.note !== null);
+    if (!selections.length) {
+      return;
+    }
+    const altSelections = this._getEquivalentSelections(selections);
+    const measureSelections = SmoSelection.getMeasureList(selections);
+    this._undoSelections('bend', measureSelections);
+    SmoOperation.setBend(selections, phrase);
+    SmoOperation.setBend(altSelections, phrase);
+    this.renderer.addToReplaceQueue(measureSelections);
     await this.renderer.updatePromise();
   }
   async removeTabNote() {
@@ -1951,6 +2008,13 @@ export class SuiScoreViewOperations extends SuiScoreView {
     this._renderChangedMeasures(measureSelections);
   }
   /**
+   * Add a vibrato line over the selected notes
+   */
+  async addVibrato(): Promise<void> {
+    this.lineOperation(SmoOperation.createVibrato);
+    return this.renderer.updatePromise();
+  }
+  /**
    * Add crescendo to selection
    */
   async crescendo(): Promise<void> {
@@ -2049,6 +2113,44 @@ export class SuiScoreViewOperations extends SuiScoreView {
     altModifier.attrs.id = modifier.attrs.id;
     ftAlt?.staff.addStaffModifier(altModifier);
     this.undoStaffModifier('add slur', modifier, UndoBuffer.bufferSubtypes.ADD);
+    this._renderChangedMeasures(measureSelections);
+    return this.renderer.updatePromise();
+  }
+  /**
+   * Add a tab tie (hammer-on, pull-off, slide or tap) between each pair of adjacent selected notes.
+   * One undo step removes them all.
+   * @param kind the kind of tab tie
+   */
+  async addTabTies(kind: SmoTabTieKind): Promise<void> {
+    const selections = this.tracker.selections.filter((sel) => sel.note !== null);
+    const altSelections = this._getEquivalentSelections(selections);
+    const measureSelections = SmoSelection.getMeasureList(selections);
+    const result = SmoOperation.addTabTies(this.score, selections, kind);
+    const altResult = SmoOperation.addTabTies(this.storeScore, altSelections, kind);
+    if (result.added.length === 0) {
+      return;
+    }
+    // the score and its backup share ids, so undo finds the same ties in both
+    result.added.forEach((tie, ix) => {
+      if (altResult.added[ix]) {
+        altResult.added[ix].attrs.id = tie.attrs.id;
+      }
+    });
+    this.storeUndo.grouping = true;
+    result.replaced.forEach((tie) => {
+      this.undoStaffModifier('replace tab tie', tie, UndoBuffer.bufferSubtypes.REMOVE);
+    });
+    result.added.forEach((tie) => {
+      this.undoStaffModifier('add tab tie', tie, UndoBuffer.bufferSubtypes.ADD);
+    });
+    this.storeUndo.grouping = false;
+    // the next note of a pair can be in the next measure
+    result.added.forEach((tie) => {
+      const end = SmoSelection.measureSelection(this.score, tie.endSelector.staff, tie.endSelector.measure);
+      if (end && !measureSelections.find((mm) => SmoSelector.sameMeasure(mm.selector, end.selector))) {
+        measureSelections.push(end);
+      }
+    });
     this._renderChangedMeasures(measureSelections);
     return this.renderer.updatePromise();
   }

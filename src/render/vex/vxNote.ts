@@ -5,7 +5,7 @@ import { layoutDebug } from '../sui/layoutDebug';
 import { SmoRepeatSymbol, SmoMeasureText, SmoBarline, SmoMeasureModifierBase, SmoRehearsalMark, SmoMeasureFormat } from '../../smo/data/measureModifiers';
 import { SourceSerifProFont } from '../../styles/font_metrics/ssp-serif-metrics';
 import { SmoOrnament, SmoArticulation, SmoDynamicText, SmoLyric, 
-  SmoArpeggio, SmoNoteModifierBase, VexAnnotationParams, SmoTabNote } from '../../smo/data/noteModifiers';
+  SmoArpeggio, SmoNoteModifierBase, VexAnnotationParams, SmoTabNote, SmoBend } from '../../smo/data/noteModifiers';
 import { SmoSelection } from '../../smo/xform/selections';
 import { SmoMeasure, MeasureTickmaps } from '../../smo/data/measure';
 import { SvgHelpers } from '../sui/svgHelpers';
@@ -42,6 +42,8 @@ export interface VexNoteModifierIf {
   tickIndex: number,
   tiedOverPitches: Pitch[],
   tabNote?: StemmableNote | TabNote,
+  /** the note starts a tapped tab tie */
+  tapStart?: boolean,
   hideAccidentals: boolean
 }
 /**
@@ -179,18 +181,44 @@ export class VxNote {
     }
     vexL.addClass(classString);
   }
-  addAnnotationToNote(vexNote: Note, annotation: SmoLyric) {
-    const classString = 'annotation annotation-' + annotation.verse;
+  /**
+   * The tab note to copy articulations, annotations and bends to: the note's tab note, when it has a
+   * tab stave and isn't a rest
+   */
+  get fretTabNote(): StemmableNote | null {
+    const tabNote = this.noteData.tabNote;
+    if (tabNote && tabNote.getCategory() === VF.TabNote.CATEGORY) {
+      return tabNote;
+    }
+    return null;
+  }
+  /**
+   * Whether the tab note draws a stem upward.  Marks copied to the tab note go on the side away
+   * from its stem, so they don't run into the stem or the music stave above.
+   */
+  get tabStemUp(): boolean {
+    const tabNote = this.fretTabNote as any;
+    return tabNote !== null && tabNote.render_options?.draw_stem === true && tabNote.getStemDirection() === VF.Stem.UP;
+  }
+  addAnnotationToNote(vexNote: Note, annotation: SmoLyric, onTab: boolean = false) {
+    const classString = onTab ? 'annotation tab-annotation' : 'annotation annotation-' + annotation.verse;
     const text = annotation.getText();
     if (annotation.skipRender || !text.length) {
       return;
     }
     const vexL: Annotation = new VF.Annotation(text);
-    vexL.setAttribute('id', annotation.attrs.id);
+    if (!onTab) {
+      // the id maps the annotation on the music stave to the score; the copy on the tab has none
+      vexL.setAttribute('id', annotation.attrs.id);
+    }
     vexL.setFont(annotation.fontInfo.family, annotation.fontInfo.size, annotation.fontInfo.weight,
       annotation.fontInfo.style
     );
-    vexL.setVerticalJustification(annotation.verticalJustify);
+    if (onTab) {
+      vexL.setVerticalJustification(this.tabStemUp ? VF.Annotation.VerticalJustify.BOTTOM : VF.Annotation.VerticalJustify.TOP);
+    } else {
+      vexL.setVerticalJustification(annotation.verticalJustify);
+    }
     vexL.setReportWidth(false);  // ignore width for formatting
     vexNote.addModifier(vexL);
     vexL.addClass(classString);
@@ -227,8 +255,13 @@ export class VxNote {
       this.addChordChangeToNote(this.noteData.staveNote, chord);
     });
     const annotations = this.noteData.smoNote.getAnnotations();
+    const tabNote = this.fretTabNote;
     annotations.forEach((annotation) => {
       this.addAnnotationToNote(this.noteData.staveNote, annotation as SmoLyric);
+      // Text annotations are drawn on the tab note as well
+      if (tabNote) {
+        this.addAnnotationToNote(tabNote, annotation as SmoLyric, true);
+      }
     });
   }
   createGraceNotes() {
@@ -284,8 +317,46 @@ export class VxNote {
         const vexArt = SmoArticulation.articulationToVex[art.articulation];
         const vxArt = new VF.Articulation(vexArt).setPosition(position);
         vx.addModifier(vxArt, this.noteData.voiceIndex);
+        // The same articulation on the tab note, on the side away from its stem
+        const tabNote = this.fretTabNote;
+        if (tabNote && smoNote.noteType === 'n') {
+          const tabPosition = this.tabStemUp ? SmoArticulation.positions.below : SmoArticulation.positions.above;
+          const tabArt = new VF.Articulation(vexArt).setPosition(SmoArticulation.positionToVex[tabPosition]);
+          tabNote.addModifier(tabArt, 0);
+        }
       }
     });
+  }
+
+  /**
+   * A guitar bend is drawn on the tab note only
+   */
+  addBend() {
+    const bend = this.noteData.smoNote.bend;
+    const tabNote = this.fretTabNote;
+    if (!bend || !bend.phrase.length || !tabNote) {
+      return;
+    }
+    const phrase = bend.phrase.map((step) => ({
+      type: step.type === SmoBend.bendTypes.DOWN ? VF.Bend.DOWN : VF.Bend.UP,
+      text: step.text
+    }));
+    tabNote.addModifier(new VF.Bend('', false, phrase), 0);
+  }
+
+  /**
+   * A tap is marked with a 'T' over its first tab note, as in VexFlow's example
+   */
+  addTapMark() {
+    const tabNote = this.fretTabNote;
+    if (!tabNote || !this.noteData.tapStart) {
+      return;
+    }
+    const tap = new VF.Annotation('T');
+    tap.setVerticalJustification(this.tabStemUp ? VF.Annotation.VerticalJustify.BOTTOM : VF.Annotation.VerticalJustify.TOP);
+    tap.setReportWidth(false);
+    tap.addClass('tab-tap');
+    tabNote.addModifier(tap, 0);
   }
 
   addModifiers() {
@@ -295,5 +366,7 @@ export class VxNote {
     this.createJazzOrnaments();
     this.createGraceNotes();
     this.addArticulations();
+    this.addBend();
+    this.addTapMark();
   }
 }

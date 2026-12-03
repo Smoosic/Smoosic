@@ -17,7 +17,7 @@ import { SmoMeasure, MeasureTickmaps } from '../../smo/data/measure';
 import { SvgHelpers } from '../sui/svgHelpers';
 import { Clef, IsClef, ElementLike, Pitch } from '../../smo/data/common';
 import { SvgPage } from '../sui/svgPageMap';
-import { SmoTabStave } from '../../smo/data/staffModifiers';
+import { SmoTabStave, SmoTabTie } from '../../smo/data/staffModifiers';
 import { toVexBarlineType, vexBarlineType, vexBarlinePosition, toVexBarlinePosition, toVexSymbol,
   toVexTextJustification, toVexTextPosition, getVexChordBlocks, toVexStemDirection,
   VexTabNotePositions, toVexRepeatBracket } from './smoAdapter';
@@ -53,6 +53,10 @@ export class VxMeasure implements VxMeasureIf {
   rendered: boolean = false;
   firstInColumn: boolean = false;
   noteToVexMap: Record<string, Note> = {};
+  /** the tab note drawn for each note, by note id, when the measure has a tab stave */
+  noteToTabMap: Record<string, StemmableNote> = {};
+  /** how faint a music stave hidden above a tab stave is drawn on screen */
+  static readonly hiddenStaveOpacity = '0.3';
   beamToVexMap: Record<string, Beam> = {};
   tupletToVexMap: Record<string, Tuplet> = {};
   multimeasureRest: any | null = null;
@@ -257,7 +261,11 @@ export class VxMeasure implements VxMeasureIf {
     }
     if (tabNote) {
       noteData.tabNote = tabNote;
+      noteData.tapStart = this.selection.staff.modifiers.some((mod) => mod.ctor === 'SmoTabTie' && (mod as SmoTabTie).isTap &&
+        mod.startSelector.measure === this.smoMeasure.measureNumber.measureIndex &&
+        mod.startSelector.voice === voiceIx && mod.startSelector.tick === tickIndex);
       this.tabNotes.push(tabNote);
+      this.noteToTabMap[smoNote.attrs.id] = tabNote;
     }
     const modObj = new VxNote(noteData);
     modObj.addModifiers();
@@ -597,6 +605,7 @@ export class VxMeasure implements VxMeasureIf {
     this.voiceAr = [];
     this.vexNotes = [];
     this.noteToVexMap = {};
+    this.noteToTabMap = {};
 
     // If there are multiple voices, add them all to the formatter at the same time so they don't collide
     for (j = 0; j < this.smoMeasure.voices.length; ++j) {
@@ -667,6 +676,33 @@ export class VxMeasure implements VxMeasureIf {
     this.debug.setTimestamp(layoutDebug.codeRegions.FORMAT, new Date().valueOf() - timestamp);
   }
   /**
+   * VexFlow places text below a note as if the stave had 5 lines 10 pixels apart, which puts it
+   * inside a tab stave.  Move the annotations below each tab note (copies of the note's
+   * annotations, and the 'T' of a tap) to just below the tab stave's last line.
+   * @param tabStave the measure's tab stave
+   */
+  placeTabBottomText(tabStave: TabStave) {
+    const lineDistance = 10; // VexFlow's Tables.STAVE_LINE_DISTANCE, which Annotation.draw uses
+    const bottomY = tabStave.getYForLine(tabStave.getNumLines() - 1);
+    this.tabNotes.forEach((note) => {
+      if (note.getCategory() !== VF.TabNote.CATEGORY) {
+        return;
+      }
+      const tabNote = note as TabNote;
+      const lowestString = Math.max(...tabNote.getPositions().map((pos) => Number(pos.str)));
+      const lowestY = tabStave.getYForLine(lowestString - 1);
+      // the first line below the stave is left for articulations
+      let line = Math.max(0, Math.ceil((bottomY - lowestY) / lineDistance)) + 1.5;
+      tabNote.getModifiersByType(VF.Annotation.CATEGORY).forEach((mod) => {
+        const annotation = mod as Annotation;
+        if ((annotation as any).verticalJustification === VF.Annotation.VerticalJustify.BOTTOM) {
+          annotation.setTextLine(line);
+          line += 1.5;
+        }
+      });
+    });
+  }
+  /**
    * render is called after format.  Actually draw the things.
    */
   render() {
@@ -682,6 +718,16 @@ export class VxMeasure implements VxMeasureIf {
       group.classList.add(this.smoMeasure.id);
       group.classList.add(mmClass);
       group.id = this.smoMeasure.id;
+      // A music stave hidden above a tab stave is drawn faint, so it can still be selected and
+      // edited, and isn't printed.  It is still drawn when printing so the tab notes line up with it.
+      if (this.smoTabStave && this.smoTabStave.hideMusicStave) {
+        if (this.printing) {
+          group.setAttribute('visibility', 'hidden');
+        } else {
+          group.setAttribute('opacity', VxMeasure.hiddenStaveOpacity);
+          group.classList.add('hidden-music-stave');
+        }
+      }
       this.stave!.draw();
       this.smoMeasure.svg.element = group;
 
@@ -707,6 +753,7 @@ export class VxMeasure implements VxMeasureIf {
         const tabStaveId = `${this.smoMeasure.id}-tab`;
         const tabGroup = this.context.getContext().openGroup() as SVGSVGElement;
         tabGroup.classList.add(tabStaveId);
+        this.placeTabBottomText(this.tabStave);
         this.tabStave.draw();
         this.tabVoice?.draw(this.context.getContext(), this.tabStave);
         this.context.getContext().closeGroup();

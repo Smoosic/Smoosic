@@ -7,7 +7,7 @@ import { KeyEvent, SvgBox, Pitch, PitchLetter } from '../../smo/data/common';
 import { SmoRenderConfiguration } from './configuration';
 import { SmoSystemGroup, SmoPageLayout, SmoGlobalLayout, SmoAudioPlayerSettings, SmoScorePreferences, SmoScoreInfo } from '../../smo/data/scoreModifiers';
 import { SmoTextGroup } from '../../smo/data/scoreText';
-import { SmoDynamicText, SmoArticulation, SmoOrnament, SmoLyric, SmoArpeggioType, SmoClefChange, SmoTabNote } from '../../smo/data/noteModifiers';
+import { SmoDynamicText, SmoArticulation, SmoOrnament, SmoLyric, SmoArpeggioType, SmoClefChange, SmoTabNote, SmoFretTextEntry, SmoBendStep } from '../../smo/data/noteModifiers';
 import { SmoTempo, SmoVolta, SmoRehearsalMark, SmoMeasureFormat, SmoTimeSignature } from '../../smo/data/measureModifiers';
 import { UndoBuffer } from '../../smo/xform/undo';
 import { createStaffModifierType, MakeTupletOperation } from '../../smo/xform/operations';
@@ -17,7 +17,7 @@ import { TimeSignatureApplyTo } from '../../smo/xform/rebar';
 import { FontInfo } from '../../common/vex';
 import { PasteAttributeOptions } from '../../smo/xform/copypaste';
 import { SmoSelection, SmoSelector } from '../../smo/xform/selections';
-import { StaffModifierBase, SmoInstrument, SmoInstrumentParams, SmoStaffTextBracket, SmoTabStave } from '../../smo/data/staffModifiers';
+import { StaffModifierBase, SmoInstrument, SmoInstrumentParams, SmoStaffTextBracket, SmoTabStave, SmoTabTieKind } from '../../smo/data/staffModifiers';
 import { AutosaveEntry } from './autosave';
 /**
  * How {@link SuiScoreViewOperations.setTimeSignature} chooses the measures and treats their music
@@ -198,6 +198,13 @@ export declare class SuiScoreViewOperations extends SuiScoreView {
     addOrUpdateStaffGroup(staffGroup: SmoSystemGroup): Promise<void>;
     removeStaffGroup(staffGroup: SmoSystemGroup): Promise<void>;
     clearSystemGroups(): Promise<void>;
+    /**
+     * Hide or show the music stave above a staff's guitar tablature, for all of its tab staves.  Used by
+     * the View Staves dialog; the Guitar Tablature dialog sets it for one tab stave.
+     * @param storeStaff the staff's index in the full score
+     * @param hide true to hide the music stave
+     */
+    setMusicStaveHidden(storeStaff: number, hide: boolean): Promise<void>;
     updateTabStave(tabStave: SmoTabStave): Promise<void>;
     removeTabStave(): Promise<void>;
     /**
@@ -208,6 +215,16 @@ export declare class SuiScoreViewOperations extends SuiScoreView {
      */
     updateTempoScore(measure: SmoMeasure, tempo: SmoTempo, scoreMode: boolean, selectionMode: boolean): Promise<void>;
     updateTabNote(tabNote: SmoTabNote): Promise<void>;
+    /**
+     * Set the text drawn on the tab stave instead of fret numbers, on the selected notes.  An empty list removes it.
+     * @param texts text for each pitch position that has some
+     */
+    setFretText(texts: SmoFretTextEntry[]): Promise<void>;
+    /**
+     * Set the guitar bend on the selected notes.  An empty phrase removes it.
+     * @param phrase the steps of the bend
+     */
+    setBend(phrase: SmoBendStep[]): Promise<void>;
     removeTabNote(): Promise<void>;
     /**
      * 'remove' tempo, which means either setting the bars to the
@@ -502,6 +519,10 @@ export declare class SuiScoreViewOperations extends SuiScoreView {
     addOrUpdateStaffModifier(original: StaffModifierBase, modifier: StaffModifierBase): Promise<void>;
     lineOperation(op: createStaffModifierType<StaffModifierBase>): void;
     /**
+     * Add a vibrato line over the selected notes
+     */
+    addVibrato(): Promise<void>;
+    /**
      * Add crescendo to selection
      */
     crescendo(): Promise<void>;
@@ -534,6 +555,12 @@ export declare class SuiScoreViewOperations extends SuiScoreView {
      * @returns
      */
     addSlur(): Promise<void>;
+    /**
+     * Add a tab tie (hammer-on, pull-off, slide or tap) between each pair of adjacent selected notes.
+     * One undo step removes them all.
+     * @param kind the kind of tab tie
+     */
+    addTabTies(kind: SmoTabTieKind): Promise<void>;
     /**
      * tie selected notes
      * @returns

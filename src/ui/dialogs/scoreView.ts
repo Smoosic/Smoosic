@@ -21,11 +21,21 @@ export const SuiScoreViewDialogVue = (parameters: SuiDialogParams) => {
   watch(currentView, async () => {
     changed = true;
   });
+  // For staves with guitar tablature: whether the music stave above the tab is shown
+  const musicStaves: Record<number, boolean> = reactive({});
+  score.staves.forEach((staff, ix) => {
+    if (staff.tabStaves.length) {
+      musicStaves[ix] = !staff.tabStaves.every((ts) => ts.hideMusicStave);
+    }
+  });
+  const originalMusicStaves = { ...musicStaves };
+  const getMusicStaves = () => musicStaves;
   const rootId = replaceVueRoot(modalContainerId);
   const appParams = {
     domId: rootId,
     getViewMap,
     getPreferences,
+    getMusicStaves,
     label: 'View Staves',
     score
   };
@@ -33,6 +43,12 @@ export const SuiScoreViewDialogVue = (parameters: SuiDialogParams) => {
   const cancelCb = async () => {
   }
   const commitCb = async () => {
+    for (const key of Object.keys(musicStaves)) {
+      const ix = parseInt(key, 10);
+      if (musicStaves[ix] !== originalMusicStaves[ix]) {
+        await parameters.view.setMusicStaveHidden(ix, !musicStaves[ix]);
+      }
+    }
     if (changed) {
       parameters.view.setView(currentView);
       await parameters.view.refreshViewport();

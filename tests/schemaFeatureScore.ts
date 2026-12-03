@@ -8,7 +8,7 @@
  */
 import { SmoScore } from '../src/smo/data/score';
 import { SmoNote } from '../src/smo/data/note';
-import { SmoPedalMarking } from '../src/smo/data/staffModifiers';
+import { SmoPedalMarking, SmoTabTie, SmoVibrato } from '../src/smo/data/staffModifiers';
 import { Checks, schemaSource, schemaId, saveDocument, walkDocument, canonicalIds } from './schemaHelpers';
 import { buildFeatureScore } from './featureScore';
 
@@ -32,7 +32,7 @@ walkDocument(doc, (_path, key, value) => {
   'SmoStaffTextBracket', 'SmoPedalMarking', 'SmoTabStave', 'SmoTabNote', 'SmoTabTie', 'SmoBarline',
   'SmoRepeatSymbol', 'SmoVolta', 'SmoMeasureText', 'SmoRehearsalMark', 'SmoTempo', 'SmoTimeSignature',
   'SmoInstrument', 'SmoMeasureFormat', 'SmoPageLayout', 'SmoLayoutManager', 'SmoSystemGroup', 'SmoTextGroup',
-  'SmoScoreText', 'SmoPartInfo', 'SmoAudioPlayerSettings'].forEach((ctor) => {
+  'SmoScoreText', 'SmoPartInfo', 'SmoAudioPlayerSettings', 'SmoFretText', 'SmoBend', 'SmoVibrato'].forEach((ctor) => {
   checks.check(`saved document has ${ctor}`, ctors.has(ctor));
 });
 const tupletTree = doc.staves[0].measures[0].tupletTrees[0];
@@ -93,5 +93,14 @@ checks.check('the reloaded pedal marking keeps its release mark setting',
   (reloaded.staves[2].modifiers.find((mm) => mm.ctor === 'SmoPedalMarking') as SmoPedalMarking)?.releaseMark === false);
 checks.check('the reloaded measure format keeps autoJustify false',
   reloaded.formattingManager!.measureFormats[4]?.autoJustify === false);
+// the guitar tab features (specs/047-guitar-tab)
+const tabTieKinds = (reloaded.staves[0].modifiers.filter((mm) => mm.ctor === 'SmoTabTie') as SmoTabTie[])
+  .map((tie) => tie.kind).sort().join(',');
+checks.check('the reloaded score keeps every kind of tab tie', tabTieKinds === 'hammerOn,pullOff,slideDown,slideUp,tap', tabTieKinds);
+checks.check('the reloaded tab stave keeps the music stave hidden', reloaded.staves[0].tabStaves[0].hideMusicStave === true);
+checks.check('the reloaded note keeps its fret text', reloaded.staves[0].measures[3].voices[0].notes[1].fretText?.textFor(1) === 'x');
+checks.check('the reloaded note keeps its bend', reloaded.staves[0].measures[3].voices[0].notes[2].bend?.phrase.length === 2);
+checks.check('the reloaded harsh vibrato is harsh',
+  (reloaded.staves[0].modifiers.find((mm) => mm.ctor === 'SmoVibrato') as SmoVibrato)?.harsh === true);
 
 checks.finish();

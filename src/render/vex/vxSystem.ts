@@ -4,10 +4,12 @@ import { VxMeasure } from './vxMeasure';
 import { SmoSelection, SmoSelector } from '../../smo/xform/selections';
 import { SvgHelpers } from '../sui/svgHelpers';
 import { SmoLyric } from '../../smo/data/noteModifiers';
-import { SmoStaffHairpin, SmoSlur, StaffModifierBase, SmoTie, SmoStaffTextBracket, SmoPedalMarking } from '../../smo/data/staffModifiers';
+import { SmoStaffHairpin, SmoSlur, StaffModifierBase, SmoTie, SmoStaffTextBracket, SmoPedalMarking,
+  SmoTabTie, SmoVibrato } from '../../smo/data/staffModifiers';
 import { SmoScore } from '../../smo/data/score';
 import { SmoMusic } from '../../smo/data/music';
 import { leftConnectorVx, rightConnectorVx } from './smoAdapter';
+import { vexGlyph } from './glyphDimensions';
 import { SmoMeasure, SmoVoice } from '../../smo/data/measure';
 import { SvgBox, ElementLike, RemoveElementLike } from '../../smo/data/common';
 import { SmoNote } from '../../smo/data/note';
@@ -18,7 +20,7 @@ import { SmoScoreText } from '../../smo/data/scoreText'
 import { SvgPage } from '../sui/svgPageMap';
 import { SuiScroller } from '../sui/scroller';
 import { VexFlow, Voice, Note, createHairpin, createSlur, createTie, PedalMarking, StaveNote,
-  Beam, Stem, StaveSection, VexTextMetrics
+  Beam, Stem, StaveSection, VexTextMetrics, StemmableNote, TabNote
  } from '../../common/vex';
 import { toVexVolta, vexOptions } from './smoAdapter';
 const VF = VexFlow;
@@ -46,6 +48,8 @@ export class VxSystem {
   context: SvgPage;
   leftConnector: any[] = [null, null];
   score: SmoScore;
+  /** true while the system is drawn for printing */
+  printing: boolean = false;
   vxMeasures: VxMeasure[] = [];
   smoMeasures: SmoMeasure[] = [];
   lineIndex: number;
@@ -97,6 +101,42 @@ export class VxSystem {
       const mm = this.measures[i];
       if (mm.noteToVexMap[smoNote.attrs.id]) {
         return mm.noteToVexMap[smoNote.attrs.id];
+      }
+    }
+    return null;
+  }
+
+  /**
+   * The tab note drawn for a note, if its measure in this system has a tab stave
+   * @param smoNote
+   * @returns the VexFlow tab note, or null
+   */
+  /**
+   * Whether the music stave is hidden (faint on screen, not printed) in the measure of a selector
+   */
+  isMusicStaveHidden(selector: SmoSelector): boolean {
+    const staff = this.score.staves[selector.staff];
+    const tabStave = staff ? staff.getTabStaveForMeasure(selector) : undefined;
+    return tabStave !== undefined && tabStave.hideMusicStave;
+  }
+  /**
+   * Draw a group faint, or not at all when printing, for a music stave hidden above a tab stave
+   */
+  hideMusicStaveGroup(group: SVGElement) {
+    if (this.printing) {
+      group.setAttribute('visibility', 'hidden');
+    } else {
+      group.setAttribute('opacity', VxMeasure.hiddenStaveOpacity);
+    }
+  }
+  getVxTabNote(smoNote: SmoNote): StemmableNote | null {
+    if (!smoNote) {
+      return null;
+    }
+    for (let i = 0; i < this.measures.length; ++i) {
+      const tabNote = this.measures[i].noteToTabMap[smoNote.attrs.id];
+      if (tabNote) {
+        return tabNote;
       }
     }
     return null;
@@ -326,6 +366,11 @@ export class VxSystem {
     const staffMod = 'mod-' + smoStart.selector.staff;
     group.classList.add(measureMod);
     group.classList.add(staffMod);
+    // Lines on a hidden music stave are hidden with it; tab ties are on the tab stave, and a vibrato
+    // hides only its copy on the music stave
+    if (modifier.ctor !== 'SmoTabTie' && modifier.ctor !== 'SmoVibrato' && this.isMusicStaveHidden(smoStart.selector)) {
+      this.hideMusicStaveGroup(group);
+    }
     if (modifier.ctor === 'SmoStaffHairpin') {
       const hp = modifier as SmoStaffHairpin;
       if (!vxStart && !vxEnd) {
@@ -505,6 +550,10 @@ export class VxSystem {
         const tie = createTie(smoVexTieParams);
         tie.setContext(this.context.getContext()).draw();
       }
+    } else if (modifier.ctor === 'SmoTabTie') {
+      this.renderTabTie(modifier as SmoTabTie, smoStart, smoEnd);
+    } else if (modifier.ctor === 'SmoVibrato') {
+      this.renderVibrato(modifier as SmoVibrato, vxStart, vxEnd, smoStart, smoEnd);
     } else if (modifier.ctor === 'SmoStaffTextBracket') {
       if (vxStart && !vxEnd) {
         vxEnd = vxStart;
@@ -528,6 +577,97 @@ export class VxSystem {
       }
     }
     modifier.element = group;
+  }
+
+  /**
+   * Draw a hammer-on, pull-off, slide or tap between two tab notes.  If the notes are in different
+   * systems, each system draws its half.
+   * @param tie the tab tie
+   * @param smoStart the first note of the tie drawn in this system
+   * @param smoEnd the last note of the tie drawn in this system
+   */
+  renderTabTie(tie: SmoTabTie, smoStart: SmoSelection, smoEnd: SmoSelection) {
+    const startNote = smoStart.note && SmoSelector.sameNote(smoStart.selector, tie.startSelector) ?
+      this.getVxTabNote(smoStart.note) : null;
+    const endNote = smoEnd.note && SmoSelector.sameNote(smoEnd.selector, tie.endSelector) ?
+      this.getVxTabNote(smoEnd.note) : null;
+    const tabStart = startNote && startNote.getCategory() === VF.TabNote.CATEGORY ? startNote as TabNote : null;
+    const tabEnd = endNote && endNote.getCategory() === VF.TabNote.CATEGORY ? endNote as TabNote : null;
+    if (!tabStart && !tabEnd) {
+      return;
+    }
+    const counts: number[] = [];
+    if (tabStart) {
+      counts.push(tabStart.getPositions().length);
+    }
+    if (tabEnd) {
+      counts.push(tabEnd.getPositions().length);
+    }
+    const indices = Array.from({ length: Math.max(1, Math.min(...counts)) }, (_, ix) => ix);
+    const notes = { first_note: tabStart, last_note: tabEnd, first_indices: indices, last_indices: indices };
+    const kind = tie.kind;
+    let vexTie;
+    if (kind === 'slideUp') {
+      vexTie = VF.TabSlide.createSlideUp(notes);
+    } else if (kind === 'slideDown') {
+      vexTie = VF.TabSlide.createSlideDown(notes);
+    } else if (tie.text.length) {
+      vexTie = new VF.TabTie(notes, tie.text);
+    } else if (kind === 'hammerOn') {
+      vexTie = VF.TabTie.createHammeron(notes);
+    } else {
+      vexTie = VF.TabTie.createPulloff(notes);
+    }
+    const context = this.context.getContext();
+    vexTie.setContext(context).draw();
+    // a tap's 'T' is an annotation on the first tab note (VxNote.addTapMark)
+  }
+
+  /**
+   * Draw a vibrato line above the staff, and above the tab stave too when the measures have one,
+   * the way VexFlow's VibratoBracket draws it.
+   * @param vibrato the vibrato
+   * @param vxStart the first note drawn in this system
+   * @param vxEnd the last note drawn in this system
+   * @param smoStart the first note of the vibrato drawn in this system
+   * @param smoEnd the last note of the vibrato drawn in this system
+   */
+  renderVibrato(vibrato: SmoVibrato, vxStart: Note | null, vxEnd: Note | null, smoStart: SmoSelection, smoEnd: SmoSelection) {
+    const startsHere = SmoSelector.sameNote(smoStart.selector, vibrato.startSelector);
+    const endsHere = SmoSelector.sameNote(smoEnd.selector, vibrato.endSelector);
+    const context = this.context.getContext();
+    const draw = (start: Note | null, stop: Note | null, above: number = 0) => {
+      const stave = (start ?? stop)?.checkStave();
+      if (!stave) {
+        return;
+      }
+      // The line covers its last note.  If it continues from the previous system or into the next one,
+      // it runs from the start or to the end of the stave.
+      const startX = startsHere && start ? start.getAbsoluteX() : stave.getTieStartX();
+      const stopX = endsHere && stop ? stop.getAbsoluteX() + 12 : stave.getTieEndX() - 10;
+      const width = Math.max(stopX - startX, 8);
+      VF.Vibrato.renderVibrato(context, startX, stave.getYForTopText(1) - above, {
+        harsh: vibrato.harsh, vibrato_width: width, wave_height: 6, wave_width: 4, wave_girth: 2
+      });
+    };
+    if (this.isMusicStaveHidden(smoStart.selector)) {
+      if (!this.printing) {
+        const musicGroup = context.openGroup();
+        this.hideMusicStaveGroup(musicGroup);
+        draw(vxStart, vxEnd);
+        context.closeGroup();
+      }
+    } else {
+      draw(vxStart, vxEnd);
+    }
+    const tabStart = smoStart.note ? this.getVxTabNote(smoStart.note) : null;
+    const tabEnd = smoEnd.note ? this.getVxTabNote(smoEnd.note) : null;
+    if (tabStart || tabEnd) {
+      // over the tab stave, and over its stems when they point up
+      const tabNotes = [tabStart, tabEnd].filter((nn) => nn !== null) as any[];
+      const stemsUp = tabNotes.some((nn) => nn.render_options?.draw_stem && nn.getStemDirection() === VF.Stem.UP);
+      draw(tabStart ?? tabEnd, tabEnd ?? tabStart, stemsUp ? vexGlyph.dimensions['stem'].height : 0);
+    }
   }
 
   renderEndings(scroller: SuiScroller) {
@@ -637,6 +777,7 @@ export class VxSystem {
   // Create the graphical (VX) notes and render them on svg.  Also render the tuplets and beam
   // groups
   renderMeasure(smoMeasure: SmoMeasure, printing: boolean, firstInColumn: boolean) {
+    this.printing = printing;
     if (smoMeasure.svg.hideMultimeasure) {
       return;
     }    

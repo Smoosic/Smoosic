@@ -632,4 +632,92 @@ export declare class SmoTabNote extends SmoNoteModifierBase {
     constructor(tabParams: SmoTabNoteParams);
     serialize(): SmoTabNoteParamsSer;
 }
+/**
+ * Text drawn on the tab stave instead of the fret number for one pitch of a note
+ * @category SmoObject
+ */
+export interface SmoFretTextEntry {
+    /** the index of the pitch in the note, 0 for the lowest */
+    pitchIndex: number;
+    /** the text to draw instead of the fret number, such as 'x' for a muted string */
+    text: string;
+}
+/**
+ * @category SmoObject
+ */
+export interface SmoFretTextParams {
+    texts: SmoFretTextEntry[];
+}
+/**
+ * @category serialization
+ */
+export interface SmoFretTextParamsSer extends SmoFretTextParams {
+    ctor: string;
+}
+/**
+ * Text drawn on the tab stave instead of the fret number, by pitch position.  The frets are still
+ * worked out from the pitches; only what is drawn for those pitches changes.
+ * @category SmoObject
+ */
+export declare class SmoFretText extends SmoNoteModifierBase {
+    texts: SmoFretTextEntry[];
+    static get defaults(): SmoFretTextParams;
+    /**
+     * Clean up a list of entries: whole, non-negative pitch indices (numbers saved as text are read as
+     * numbers), no empty text, one entry per pitch, in pitch order
+     */
+    static normalize(texts: SmoFretTextEntry[] | undefined): SmoFretTextEntry[];
+    constructor(params: Partial<SmoFretTextParams>);
+    /**
+     * @param pitchIndex index of the pitch in the note
+     * @returns the text for that pitch, or null to draw the fret number
+     */
+    textFor(pitchIndex: number): string | null;
+    serialize(): SmoFretTextParamsSer;
+}
+/**
+ * One step of a bend: up or down, with its label, such as 'Full' or '1/2'
+ * @category SmoObject
+ */
+export interface SmoBendStep {
+    /** a value from SmoBend.bendTypes; saved by name */
+    type: number;
+    text: string;
+}
+/**
+ * @category SmoObject
+ */
+export interface SmoBendParams {
+    phrase: SmoBendStep[];
+}
+/**
+ * A step as it is saved, with its type by name
+ * @category serialization
+ */
+export interface SmoBendStepSer {
+    type: string;
+    text: string;
+}
+/**
+ * @category serialization
+ */
+export interface SmoBendParamsSer {
+    ctor: string;
+    phrase: SmoBendStepSer[];
+}
+/**
+ * A guitar bend on a note, drawn on its tab note: a phrase of steps, each up or down with a label
+ * @category SmoObject
+ */
+export declare class SmoBend extends SmoNoteModifierBase {
+    phrase: SmoBendStep[];
+    static get bendTypes(): Record<string, number>;
+    static get defaults(): SmoBendParams;
+    /**
+     * Read a step's type: a name, a number, or a number saved as text.  Anything else is up.
+     */
+    static readType(type: any): number;
+    constructor(params: Partial<SmoBendParams> | SmoBendParamsSer);
+    serialize(): SmoBendParamsSer;
+}
 export declare const noteModifierDynamicCtorInit: () => void;

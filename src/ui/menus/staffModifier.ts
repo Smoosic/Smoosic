@@ -1,6 +1,6 @@
 import { SuiMenuBase, SuiMenuParams, SuiConfiguredMenuOption, SuiConfiguredMenu } from './menu';
-import { SmoPedalMarking } from '../../smo/data/staffModifiers';
-import { SmoSelector } from '../../smo/xform/selections';
+import { SmoPedalMarking, SmoTabTieKind } from '../../smo/data/staffModifiers';
+import { SmoSelector, SmoSelection } from '../../smo/xform/selections';
 import { SuiScoreViewOperations } from '../../render/sui/scoreViewOperations';
 
 declare var $: any;
@@ -176,8 +176,57 @@ const ritardMenuOption: SuiConfiguredMenuOption = {
  * the 'lines' menu, mostly staff modifiers.
  * @category SuiMenu
  */
+/**
+ * One choice per kind of tab tie, shown as a submenu of tabTieMenuOption
+ * @category SuiMenu
+ */
+const tabTieKindOption = (kind: SmoTabTieKind, text: string): SuiConfiguredMenuOption => ({
+  handler: async (menu: SuiMenuBase) => {
+    await menu.view.addTabTies(kind);
+  }, display: (menu: SuiMenuBase) => true,
+  menuChoice: {
+    icon: '',
+    text,
+    value: kind
+  }
+});
+/**
+ * Hammer-ons, pull-offs, slides and taps between adjacent notes, shown only when a selected
+ * note has a tab stave
+ * @category SuiMenu
+ */
+const tabTieMenuOption: SuiConfiguredMenuOption = {
+  handler: async (menu: SuiMenuBase) => {},
+  display: (menu: SuiMenuBase) => SmoSelection.hasTabStave(menu.tracker.selections),
+  subMenu: [
+    tabTieKindOption('hammerOn', 'Hammer-on'),
+    tabTieKindOption('pullOff', 'Pull-off'),
+    tabTieKindOption('slideUp', 'Slide up'),
+    tabTieKindOption('slideDown', 'Slide down'),
+    tabTieKindOption('tap', 'Tap')
+  ],
+  menuChoice: {
+    icon: '',
+    text: 'Tab tie',
+    value: 'tabTie'
+  }
+}
+/**
+ * A vibrato line over the selected notes, for any staff
+ * @category SuiMenu
+ */
+const vibratoMenuOption: SuiConfiguredMenuOption = {
+  handler: async (menu: SuiMenuBase) => {
+    await menu.view.addVibrato();
+  }, display: (menu: SuiMenuBase) => true,
+  menuChoice: {
+    icon: '',
+    text: 'Vibrato',
+    value: 'vibrato'
+  }
+}
 const SuiStaffModifierMenuOptions: SuiConfiguredMenuOption[] = [
   crescendoMenuOption, decrescendoMenuOption, slurMenuOption, tieMenuOption,
   pedalMarkingMenuOption, endingMenuOption, dimenuendoMenuOption, crescendoBracketMenuOption,
-  accelMenuOption, ritardMenuOption
+  accelMenuOption, ritardMenuOption, vibratoMenuOption, tabTieMenuOption
 ];

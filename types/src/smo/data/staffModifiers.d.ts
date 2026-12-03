@@ -670,6 +670,10 @@ export interface SmoTabStaveParams {
      * The strings for each line
      */
     stringPitches?: Pitch[];
+    /**
+     * Hide the music stave above the tab stave: drawn faint on screen, and left out when printing
+     */
+    hideMusicStave?: boolean;
 }
 export interface SmoTabStaveParamsSer extends SmoTabStaveParams {
     ctor: string;
@@ -685,6 +689,7 @@ export declare class SmoTabStave extends StaffModifierBase {
     numLines: number;
     showStems: boolean;
     allMeasures: boolean;
+    hideMusicStave: boolean;
     stringPitches: Pitch[];
     /** The default guitar tuning.  Different instruments could have different tuning */
     static get defaultStringPitches(): Pitch[];
@@ -728,6 +733,16 @@ export interface SmoTabTieParamsSer extends SmoTabTieParams {
     ctor: string;
 }
 /**
+ * The kinds of tab tie a user picks from: each sets the saved hammer type, slide type and tap
+ * @category SmoObject
+ */
+export type SmoTabTieKind = 'hammerOn' | 'pullOff' | 'slideUp' | 'slideDown' | 'tap';
+/**
+ * @category SmoObject
+ */
+export declare const SmoTabTieKinds: SmoTabTieKind[];
+/**
+ * A hammer-on, pull-off, slide or tap between two adjacent notes, drawn on the tab stave
  * @category SmoObject
  */
 export declare class SmoTabTie extends StaffModifierBase {
@@ -753,8 +768,50 @@ export declare class SmoTabTie extends StaffModifierBase {
      * Enumerations, saved by name
      */
     static get serializedEnums(): Record<string, Record<string, number>>;
+    /**
+     * The saved settings for each kind of tab tie.  A tap is drawn as a pull-off with a 'T' over the first note.
+     */
+    static paramsForKind(kind: SmoTabTieKind): {
+        hammerType: number;
+        slideType: number;
+        isTap: boolean;
+    };
+    /**
+     * The kind of tab tie, from its saved settings.  A tie with no settings, as older scores may have, is a hammer-on.
+     */
+    get kind(): SmoTabTieKind;
+    set kind(kind: SmoTabTieKind);
     constructor(params: SmoTabTieParams);
     serialize(): Partial<SmoTabTieParamsSer>;
+}
+/**
+ * @category SmoObject
+ */
+export interface SmoVibratoParams {
+    startSelector: SmoSelector;
+    endSelector: SmoSelector;
+    /** a harsh, sharp-cornered wave */
+    harsh: boolean;
+}
+/**
+ * @category serialization
+ */
+export interface SmoVibratoParamsSer extends SmoVibratoParams {
+    ctor: string;
+}
+/**
+ * A vibrato line over a range of notes, on any staff.  It is drawn above the staff, and above the
+ * tab stave as well when the measures have one.
+ * @category SmoObject
+ */
+export declare class SmoVibrato extends StaffModifierBase {
+    startSelector: SmoSelector;
+    endSelector: SmoSelector;
+    harsh: boolean;
+    static get defaults(): SmoVibratoParams;
+    static get parameterArray(): string[];
+    constructor(params: Partial<SmoVibratoParams>);
+    serialize(): SmoVibratoParamsSer;
 }
 /**
  * @category SmoObject

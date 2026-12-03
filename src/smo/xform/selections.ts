@@ -226,6 +226,16 @@ export class SmoSelection {
     });
   }
 
+  /**
+   * Whether any of the selections is in a measure that has a guitar tab stave.  Menu entries
+   * for tab-only features (tab ties, fret text, bends) are shown only when this is true.
+   * @param selections
+   * @returns true if a selected measure has a tab stave
+   */
+  static hasTabStave(selections: SmoSelection[]): boolean {
+    return selections.some((sel) => sel.staff && sel.staff.getTabStaveForMeasure(sel.selector) !== undefined);
+  }
+
   static measuresInColumn(score: SmoScore, staffIndex: number): SmoSelection[] {
     let i = 0;
     const rv: SmoSelection[] = [];

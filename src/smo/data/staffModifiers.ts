@@ -1149,7 +1149,11 @@ export interface SmoTabStaveParams {
   /**
    * The strings for each line
    */
-  stringPitches?: Pitch[]
+  stringPitches?: Pitch[],
+  /**
+   * Hide the music stave above the tab stave: drawn faint on screen, and left out when printing
+   */
+  hideMusicStave?: boolean
 }
 
 export interface SmoTabStaveParamsSer extends SmoTabStaveParams {
@@ -1167,6 +1171,7 @@ export class SmoTabStave extends StaffModifierBase {
   numLines: number = 6;
   showStems: boolean = true;
   allMeasures: boolean = true;
+  hideMusicStave: boolean = false;
   stringPitches: Pitch[];
   /** The default guitar tuning.  Different instruments could have different tuning */
   static get defaultStringPitches(): Pitch[] {
@@ -1224,10 +1229,12 @@ export class SmoTabStave extends StaffModifierBase {
       numLines: 6,
       showStems: true,
       allMeasures: true,
+      hideMusicStave: false,
       stringPitches: SmoTabStave.defaultStringPitches
     }
   }
-  static parameterArray: string[] = ['startSelector', 'endSelector', 'spacing', 'numLines', 'showStems', 'allMeasures'];
+  static parameterArray: string[] = ['startSelector', 'endSelector', 'spacing', 'numLines', 'showStems', 'allMeasures',
+    'hideMusicStave'];
   static featuresEqual(st1: SmoTabStave, st2: SmoTabStave): boolean {
     if (st1.numLines !== st2.numLines) {
       return false;
@@ -1263,7 +1270,8 @@ export class SmoTabStave extends StaffModifierBase {
   constructor(params: SmoTabStaveParams) {
     super('SmoTabStave');
     smoSerialize.serializedMerge(SmoTabStave.parameterArray, SmoTabStave.defaults, this);
-    smoSerialize.serializedMerge(SmoTabStave.parameterArray, params, this);
+    smoSerialize.serializedMerge(SmoTabStave.parameterArray,
+      smoSerialize.coerceTypes({ ...params }, SmoTabStave.defaults), this);
     if (!params.stringPitches) {
       this.stringPitches = SmoTabStave.defaultStringPitches;
     } else {
@@ -1300,6 +1308,16 @@ export interface SmoTabTieParamsSer extends SmoTabTieParams {
 }
 
 /**
+ * The kinds of tab tie a user picks from: each sets the saved hammer type, slide type and tap
+ * @category SmoObject
+ */
+export type SmoTabTieKind = 'hammerOn' | 'pullOff' | 'slideUp' | 'slideDown' | 'tap';
+/**
+ * @category SmoObject
+ */
+export const SmoTabTieKinds: SmoTabTieKind[] = ['hammerOn', 'pullOff', 'slideUp', 'slideDown', 'tap'];
+/**
+ * A hammer-on, pull-off, slide or tap between two adjacent notes, drawn on the tab stave
  * @category SmoObject
  */
 export class SmoTabTie extends StaffModifierBase {
@@ -1335,6 +1353,49 @@ export class SmoTabTie extends StaffModifierBase {
   static get serializedEnums(): Record<string, Record<string, number>> {
     return { hammerType: SmoTabTie.hammerType, slideType: SmoTabTie.slideType };
   }
+  /**
+   * The saved settings for each kind of tab tie.  A tap is drawn as a pull-off with a 'T' over the first note.
+   */
+  static paramsForKind(kind: SmoTabTieKind): { hammerType: number, slideType: number, isTap: boolean } {
+    const none = { hammerType: SmoTabTie.hammerType.None, slideType: SmoTabTie.slideType.None, isTap: false };
+    switch (kind) {
+      case 'pullOff':
+        return { ...none, hammerType: SmoTabTie.hammerType.Pulloff };
+      case 'slideUp':
+        return { ...none, slideType: SmoTabTie.slideType.SlideUp };
+      case 'slideDown':
+        return { ...none, slideType: SmoTabTie.slideType.SlideDown };
+      case 'tap':
+        return { ...none, hammerType: SmoTabTie.hammerType.Pulloff, isTap: true };
+      case 'hammerOn':
+      default:
+        return { ...none, hammerType: SmoTabTie.hammerType.Hammeron };
+    }
+  }
+  /**
+   * The kind of tab tie, from its saved settings.  A tie with no settings, as older scores may have, is a hammer-on.
+   */
+  get kind(): SmoTabTieKind {
+    if (this.isTap) {
+      return 'tap';
+    }
+    if (this.slideType === SmoTabTie.slideType.SlideUp) {
+      return 'slideUp';
+    }
+    if (this.slideType === SmoTabTie.slideType.SlideDown) {
+      return 'slideDown';
+    }
+    if (this.hammerType === SmoTabTie.hammerType.Pulloff) {
+      return 'pullOff';
+    }
+    return 'hammerOn';
+  }
+  set kind(kind: SmoTabTieKind) {
+    const params = SmoTabTie.paramsForKind(kind);
+    this.hammerType = params.hammerType;
+    this.slideType = params.slideType;
+    this.isTap = params.isTap;
+  }
   constructor(params: SmoTabTieParams) {
     super('SmoTabTie');
     smoSerialize.serializedMerge(SmoTabTie.parameterArray, SmoTabTie.defaults, this);
@@ -1347,6 +1408,55 @@ export class SmoTabTie extends StaffModifierBase {
       SmoTabTie.parameterArray, this, params);
     smoSerialize.serializeEnums(params, SmoTabTie.serializedEnums);
     return params;
+  }
+}
+
+/**
+ * @category SmoObject
+ */
+export interface SmoVibratoParams {
+  startSelector: SmoSelector,
+  endSelector: SmoSelector,
+  /** a harsh, sharp-cornered wave */
+  harsh: boolean
+}
+/**
+ * @category serialization
+ */
+export interface SmoVibratoParamsSer extends SmoVibratoParams {
+  ctor: string
+}
+/**
+ * A vibrato line over a range of notes, on any staff.  It is drawn above the staff, and above the
+ * tab stave as well when the measures have one.
+ * @category SmoObject
+ */
+export class SmoVibrato extends StaffModifierBase {
+  startSelector: SmoSelector = SmoSelector.default;
+  endSelector: SmoSelector = SmoSelector.default;
+  harsh: boolean = false;
+  static get defaults(): SmoVibratoParams {
+    return JSON.parse(JSON.stringify({
+      startSelector: SmoSelector.default,
+      endSelector: SmoSelector.default,
+      harsh: false
+    }));
+  }
+  static get parameterArray(): string[] {
+    return ['startSelector', 'endSelector', 'harsh'];
+  }
+  constructor(params: Partial<SmoVibratoParams>) {
+    super('SmoVibrato');
+    smoSerialize.serializedMerge(SmoVibrato.parameterArray, SmoVibrato.defaults, this);
+    smoSerialize.serializedMerge(SmoVibrato.parameterArray,
+      smoSerialize.coerceTypes({ ...params }, SmoVibrato.defaults), this);
+  }
+  serialize(): SmoVibratoParamsSer {
+    const params: Partial<SmoVibratoParamsSer> = { ctor: 'SmoVibrato' };
+    smoSerialize.serializedMergeNonDefault(SmoVibrato.defaults, SmoVibrato.parameterArray, this, params);
+    params.startSelector = JSON.parse(JSON.stringify(this.startSelector));
+    params.endSelector = JSON.parse(JSON.stringify(this.endSelector));
+    return params as SmoVibratoParamsSer;
   }
 }
 
@@ -1427,5 +1537,6 @@ export const staffModifierDynamicCtorInit = () => {
   SmoDynamicCtor['SmoTie'] = (params: SmoTieParams) => new SmoTie(params);
   SmoDynamicCtor['SmoTabStave'] = (params: SmoTabStaveParams) => new SmoTabStave(params);
   SmoDynamicCtor['SmoTabTie'] = (params: SmoTabTieParams) => new SmoTabTie(params);
+  SmoDynamicCtor['SmoVibrato'] = (params: SmoVibratoParams) => new SmoVibrato(params);
   SmoDynamicCtor['SmoPedalMarking'] = (params: SmoPedalMarkingParams) => new SmoPedalMarking(params);
 }

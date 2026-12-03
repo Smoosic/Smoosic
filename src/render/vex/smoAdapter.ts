@@ -11,8 +11,17 @@ const VF = VexFlow;
  * 
  **/
 export function VexTabNotePositions(stave: SmoTabStave, tabNote: SmoTabNote, smoNote: SmoNote): TabNotePosition[] {
-  const rv = tabNote.positions.map((pp) => { 
-    return { str: pp.string, fret: pp.fret }
+  // Position i is for pitch i.  Fret text replaces the fret number for its pitch; a tab note with
+  // an 'x' note head shows X on every string.
+  const rv = tabNote.positions.map((pp, ix) => {
+    const text = smoNote.fretText ? smoNote.fretText.textFor(ix) : null;
+    let fret: number | string = pp.fret;
+    if (text !== null) {
+      fret = text;
+    } else if (tabNote.noteHead === SmoTabNote.noteHeads.x) {
+      fret = 'X';
+    }
+    return { str: pp.string, fret };
   });
   return rv;
 }

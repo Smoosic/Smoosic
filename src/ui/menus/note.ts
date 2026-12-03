@@ -6,9 +6,11 @@ import { SuiArticulationDialogVue } from '../dialogs/articulation';
 import { SuiGraceNoteDialog } from '../dialogs/gracenote';
 import { SuiMicrotoneDialogVue } from '../dialogs/microtones';
 import { SuiPitchDialogVue } from '../dialogs/pitch';
+import { SuiFretTextDialogVue } from '../dialogs/fretTextVue';
+import { SuiBendDialogVue } from '../dialogs/bendVue';
 import { SmoArpeggioType } from '../../smo/data/noteModifiers';
 import { SmoPedalMarking } from '../../smo/data/staffModifiers';
-import { SmoSelector } from '../../smo/xform/selections';
+import { SmoSelector, SmoSelection } from '../../smo/xform/selections';
 import { SuiMenuBase, SuiMenuParams, 
   SuiConfiguredMenuOption, SuiConfiguredMenu } from './menu';
   import { addOrReplacePedalMarking } from './staffModifier';
@@ -295,11 +297,55 @@ const microtoneNoteDialogMenuOption: SuiConfiguredMenuOption = {
  * Note menu.  Stuff you can do to notes.
  * @category SuiMenu
  */
+const fretTextMenuOption: SuiConfiguredMenuOption = {
+  handler: async (menu: SuiMenuBase) => {
+    SuiFretTextDialogVue({
+      view: menu.view,
+      completeNotifier: menu.completeNotifier,
+      startPromise: menu.closePromise,
+      eventSource: menu.eventSource,
+      tracker: menu.tracker,
+      ctor: 'SuiFretTextDialog',
+      id: 'fretTextDialog',
+      modifier: null
+    });
+  }, display: (menu: SuiMenuBase) => SmoSelection.hasTabStave(menu.tracker.selections),
+  menuChoice: {
+    icon: '',
+    text: 'Fret Text',
+    value: 'fretTextDialog'
+  }
+}
+/**
+ * @category SuiMenu
+ */
+const bendMenuOption: SuiConfiguredMenuOption = {
+  handler: async (menu: SuiMenuBase) => {
+    SuiBendDialogVue({
+      view: menu.view,
+      completeNotifier: menu.completeNotifier,
+      startPromise: menu.closePromise,
+      eventSource: menu.eventSource,
+      tracker: menu.tracker,
+      ctor: 'SuiBendDialog',
+      id: 'bendDialog',
+      modifier: null
+    });
+  }, display: (menu: SuiMenuBase) => SmoSelection.hasTabStave(menu.tracker.selections),
+  menuChoice: {
+    icon: '',
+    text: 'Bend',
+    value: 'bendDialog'
+  }
+}
+/**
+ * @category SuiMenu
+ */
 const SuiNoteMenuOptions: SuiConfiguredMenuOption[] = [
   toggleCueMenuOption, arpeggioMenuOption, clefNoteDialogMenuOption, 
   graceNotesMenuOption,
   noteHeadMenuOption, ornamentNoteDialogMenuOption,
   articulationNoteDialogMenuOption, 
   microtoneNoteDialogMenuOption, togglePedalRelease, 
-  durationDialogMenuOption, pitchMenuOption
+  durationDialogMenuOption, pitchMenuOption, fretTextMenuOption, bendMenuOption
 ];

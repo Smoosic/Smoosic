@@ -1379,6 +1379,147 @@ export class SmoTabNote extends SmoNoteModifierBase {
     return params;
   }
 }
+/**
+ * Text drawn on the tab stave instead of the fret number for one pitch of a note
+ * @category SmoObject
+ */
+export interface SmoFretTextEntry {
+  /** the index of the pitch in the note, 0 for the lowest */
+  pitchIndex: number,
+  /** the text to draw instead of the fret number, such as 'x' for a muted string */
+  text: string
+}
+/**
+ * @category SmoObject
+ */
+export interface SmoFretTextParams {
+  texts: SmoFretTextEntry[]
+}
+/**
+ * @category serialization
+ */
+export interface SmoFretTextParamsSer extends SmoFretTextParams {
+  ctor: string
+}
+/**
+ * Text drawn on the tab stave instead of the fret number, by pitch position.  The frets are still
+ * worked out from the pitches; only what is drawn for those pitches changes.
+ * @category SmoObject
+ */
+export class SmoFretText extends SmoNoteModifierBase {
+  texts: SmoFretTextEntry[] = [];
+  static get defaults(): SmoFretTextParams {
+    return { texts: [] };
+  }
+  /**
+   * Clean up a list of entries: whole, non-negative pitch indices (numbers saved as text are read as
+   * numbers), no empty text, one entry per pitch, in pitch order
+   */
+  static normalize(texts: SmoFretTextEntry[] | undefined): SmoFretTextEntry[] {
+    const byPitch: Record<number, string> = {};
+    (Array.isArray(texts) ? texts : []).forEach((entry) => {
+      const pitchIndex = Math.round(Number(entry?.pitchIndex));
+      const text = typeof (entry?.text) === 'string' ? entry.text.trim() : '';
+      if (Number.isFinite(pitchIndex) && pitchIndex >= 0 && text.length) {
+        byPitch[pitchIndex] = text;
+      }
+    });
+    return Object.keys(byPitch).map((key) => parseInt(key, 10)).sort((a, b) => a - b)
+      .map((pitchIndex) => ({ pitchIndex, text: byPitch[pitchIndex] }));
+  }
+  constructor(params: Partial<SmoFretTextParams>) {
+    super('SmoFretText');
+    this.texts = SmoFretText.normalize(params?.texts);
+  }
+  /**
+   * @param pitchIndex index of the pitch in the note
+   * @returns the text for that pitch, or null to draw the fret number
+   */
+  textFor(pitchIndex: number): string | null {
+    const entry = this.texts.find((ee) => ee.pitchIndex === pitchIndex);
+    return entry ? entry.text : null;
+  }
+  serialize(): SmoFretTextParamsSer {
+    return { ctor: 'SmoFretText', texts: JSON.parse(JSON.stringify(this.texts)) };
+  }
+}
+
+/**
+ * One step of a bend: up or down, with its label, such as 'Full' or '1/2'
+ * @category SmoObject
+ */
+export interface SmoBendStep {
+  /** a value from SmoBend.bendTypes; saved by name */
+  type: number,
+  text: string
+}
+/**
+ * @category SmoObject
+ */
+export interface SmoBendParams {
+  phrase: SmoBendStep[]
+}
+/**
+ * A step as it is saved, with its type by name
+ * @category serialization
+ */
+export interface SmoBendStepSer {
+  type: string,
+  text: string
+}
+/**
+ * @category serialization
+ */
+export interface SmoBendParamsSer {
+  ctor: string,
+  phrase: SmoBendStepSer[]
+}
+/**
+ * A guitar bend on a note, drawn on its tab note: a phrase of steps, each up or down with a label
+ * @category SmoObject
+ */
+export class SmoBend extends SmoNoteModifierBase {
+  phrase: SmoBendStep[] = [];
+  static get bendTypes(): Record<string, number> {
+    return { UP: 0, DOWN: 1 };
+  }
+  static get defaults(): SmoBendParams {
+    return { phrase: [] };
+  }
+  /**
+   * Read a step's type: a name, a number, or a number saved as text.  Anything else is up.
+   */
+  static readType(type: any): number {
+    if (typeof (type) === 'string' && typeof (SmoBend.bendTypes[type]) === 'number') {
+      return SmoBend.bendTypes[type];
+    }
+    const num = Number(type);
+    if ((typeof (type) === 'number' || (typeof (type) === 'string' && type.trim().length)) &&
+      Object.values(SmoBend.bendTypes).includes(num)) {
+      return num;
+    }
+    return SmoBend.bendTypes.UP;
+  }
+  constructor(params: Partial<SmoBendParams> | SmoBendParamsSer) {
+    super('SmoBend');
+    const phrase: any[] = Array.isArray(params?.phrase) ? params.phrase : [];
+    this.phrase = phrase.map((step) => ({
+      type: SmoBend.readType(step?.type),
+      text: typeof (step?.text) === 'string' ? step.text : ''
+    }));
+  }
+  serialize(): SmoBendParamsSer {
+    const names = Object.keys(SmoBend.bendTypes);
+    return {
+      ctor: 'SmoBend',
+      phrase: this.phrase.map((step) => ({
+        type: names.find((name) => SmoBend.bendTypes[name] === step.type) ?? 'UP',
+        text: step.text
+      }))
+    };
+  }
+}
+
 export const noteModifierDynamicCtorInit = () => {
   SmoDynamicCtor['SmoArpeggio'] = (params: SmoArpeggioParams) => new SmoArpeggio(params);
   SmoDynamicCtor['SmoMicrotone'] = (params: SmoMicrotoneParams) => new SmoMicrotone(params);
@@ -1390,4 +1531,6 @@ export const noteModifierDynamicCtorInit = () => {
   SmoDynamicCtor['SmoDynamicText'] = (params: SmoDynamicTextParams) => new SmoDynamicText(params);
   SmoDynamicCtor['SmoTabNote'] = (params: SmoTabNoteParams) => new SmoTabNote(params);
   SmoDynamicCtor['SmoClefChange'] = (params: SmoClefChangeParams) => new SmoClefChange(params);
+  SmoDynamicCtor['SmoFretText'] = (params: SmoFretTextParams) => new SmoFretText(params);
+  SmoDynamicCtor['SmoBend'] = (params: SmoBendParams) => new SmoBend(params);
 }

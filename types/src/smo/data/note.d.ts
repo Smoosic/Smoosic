@@ -1,4 +1,4 @@
-import { SmoNoteModifierBase, SmoArticulation, SmoLyric, SmoGraceNote, SmoMicrotone, SmoOrnament, SmoDynamicText, SmoArpeggio, SmoArticulationParametersSer, GraceNoteParamsSer, SmoOrnamentParamsSer, SmoMicrotoneParamsSer, SmoClefChangeParamsSer, SmoClefChange, SmoLyricParamsSer, SmoDynamicTextSer, SmoTabNote, SmoTabNoteParamsSer, SmoTabNoteParams } from './noteModifiers';
+import { SmoNoteModifierBase, SmoArticulation, SmoLyric, SmoGraceNote, SmoMicrotone, SmoOrnament, SmoDynamicText, SmoArpeggio, SmoArticulationParametersSer, GraceNoteParamsSer, SmoOrnamentParamsSer, SmoMicrotoneParamsSer, SmoClefChangeParamsSer, SmoClefChange, SmoLyricParamsSer, SmoDynamicTextSer, SmoTabNote, SmoTabNoteParamsSer, SmoTabNoteParams, SmoFretText, SmoFretTextParamsSer, SmoFretTextEntry, SmoBend, SmoBendParamsSer, SmoBendStep } from './noteModifiers';
 import { Ticks, Pitch, SmoAttrs, Transposable, SvgBox } from './common';
 import { FontInfo } from '../../common/vex';
 import { Note } from "vexflow_smoosic";
@@ -88,6 +88,14 @@ export interface SmoNoteParams {
      */
     tupletId: string | null;
     tabNote?: SmoTabNote;
+    /**
+     * text drawn on the tab stave instead of fret numbers
+     */
+    fretText?: SmoFretText;
+    /**
+     * a guitar bend, drawn on the tab note
+     */
+    bend?: SmoBend;
     /**
      * fill, for the pretty
      */
@@ -184,6 +192,14 @@ export interface SmoNoteParamsSer {
      */
     tabNote?: SmoTabNoteParamsSer;
     /**
+     * text drawn on the tab stave instead of fret numbers
+     */
+    fretText?: SmoFretTextParamsSer;
+    /**
+     * a guitar bend, drawn on the tab note
+     */
+    bend?: SmoBendParamsSer;
+    /**
       * does this note end the secondary beam group
       */
     endSecondaryBeam: boolean;
@@ -270,6 +286,8 @@ export declare class SmoNote implements Transposable {
     noteHead: string;
     arpeggio?: SmoArpeggio;
     tabNote?: SmoTabNote;
+    fretText?: SmoFretText;
+    bend?: SmoBend;
     clef: string;
     clefNote: SmoClefChange | null;
     graceNotes: SmoGraceNote[];
@@ -392,6 +410,18 @@ export declare class SmoNote implements Transposable {
     setOrnament(ornament: SmoOrnament, set: boolean): void;
     setTabNote(params: SmoTabNoteParams): void;
     clearTabNote(): void;
+    /**
+     * Set the text drawn on the tab stave instead of fret numbers.  An empty list removes it.
+     * @param texts text for each pitch position that has some
+     */
+    setFretText(texts: SmoFretTextEntry[]): void;
+    clearFretText(): void;
+    /**
+     * Set the guitar bend on the note.  An empty phrase removes it.
+     * @param phrase the steps of the bend
+     */
+    setBend(phrase: SmoBendStep[]): void;
+    clearBend(): void;
     /**
      * Toggle the ornament up/down/off
      * @param articulation

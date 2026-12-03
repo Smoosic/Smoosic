@@ -684,7 +684,8 @@ export class SuiScoreRender {
         score: score, 
         svg: this.vexContainers, 
         renderedPages: this.renderedPages, 
-        debug: this.debug
+        debug: this.debug,
+        printing: $('body').hasClass('print-render')
       });
     Object.keys(this.renderedPages).forEach((key) => {
       this.vexContainers.clearModifiersForPage(parseInt(key));
