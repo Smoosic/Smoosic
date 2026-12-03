@@ -770,7 +770,12 @@ export class PasteBuffer {
    * @returns 
    */
   _populateModifier(srcSelector: SmoSelector, destSelector: SmoSelector, staff: SmoSystemStaff) {
-    const mod = this._findPlacedModifier(srcSelector);
+    // Several slurs can end on one note (on its grace notes and on the note itself)
+    this.modifiers.filter((mod) => SmoSelector.eq(srcSelector, mod.endSelector)).forEach((mod) => {
+      this._populateOneModifier(mod, srcSelector, destSelector);
+    });
+  }
+  _populateOneModifier(mod: StaffModifierBase, srcSelector: SmoSelector, destSelector: SmoSelector) {
     if (mod && this.score) {
       // Don't copy modifiers that cross staff boundaries outside the source staff b/c it's not clear what
       // the dest staff should be
@@ -779,6 +784,10 @@ export class PasteBuffer {
       }
       const repl = StaffModifierBase.deserialize(mod.serialize());
       repl.endSelector = JSON.parse(JSON.stringify(destSelector));
+      // A slur end on a grace note keeps its grace note index
+      if (mod.ctor === 'SmoSlur') {
+        repl.endSelector.pitches = [...(mod.endSelector.pitches ?? [])];
+      }
       const tickOffset = SmoSelection.countTickIndices(this.score, mod.startSelector, mod.endSelector);
       this.modifiersToPlace.push({
         modifier: repl,
@@ -1204,7 +1213,8 @@ export class PasteBuffer {
       }
     });
     this.modifiersToPlace.forEach((mod) => {
-      let selection = SmoSelection.selectionFromSelector(this.score!, mod.modifier.endSelector);
+      // a slur end's pitches entry is a grace note, not a pitch of the note
+      let selection = SmoSelection.selectionFromSelector(this.score!, { ...mod.modifier.endSelector, pitches: [] });
       while (selection && mod.ticksToStart !== 0) {
         if (mod.ticksToStart < 0) {
           selection = SmoSelection.nextNoteSelectionFromSelector(this.score!, selection.selector);
@@ -1214,7 +1224,11 @@ export class PasteBuffer {
         mod.ticksToStart -= 1 * Math.sign(mod.ticksToStart);
       }
       if (selection) {
+        const startPitches = [...(mod.modifier.startSelector.pitches ?? [])];
         mod.modifier.startSelector = JSON.parse(JSON.stringify(selection.selector));
+        if (mod.modifier.ctor === 'SmoSlur') {
+          mod.modifier.startSelector.pitches = startPitches;
+        }
         selection.staff.addStaffModifier(mod.modifier);
       }
     });

@@ -934,6 +934,23 @@ export class SmoSlur extends StaffModifierBase {
     }];
     return ar;
   }
+  /**
+   * The grace note a slur end is on.  A selector whose `pitches` has a single entry points at that
+   * grace note of the note.  Anything else, including an index past the end of the grace notes or a
+   * note without grace notes, means the note itself, and returns -1.
+   * @param selector the slur's start or end selector
+   * @param note the note the selector is on
+   */
+  static graceIndex(selector: SmoSelector, note: SmoNote | null | undefined): number {
+    if (!note || !selector.pitches || selector.pitches.length !== 1) {
+      return -1;
+    }
+    const ix = selector.pitches[0];
+    if (typeof (ix) !== 'number' || !Number.isInteger(ix) || ix < 0 || ix >= note.graceNotes.length) {
+      return -1;
+    }
+    return ix;
+  }
 
   constructor(slurParams: SmoSlurParams) {
     super('SmoSlur');

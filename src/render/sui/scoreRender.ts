@@ -4,9 +4,10 @@ import { RemoveElementLike, SvgBox, SvgPoint } from '../../smo/data/common';
 import { SmoMeasure, SmoVoice } from '../../smo/data/measure';
 import { SmoScore } from '../../smo/data/score';
 import { SmoTextGroup } from '../../smo/data/scoreText';
-import { SmoSelection } from '../../smo/xform/selections';
+import { SmoSelection, SmoSelector } from '../../smo/xform/selections';
+import { SmoNote } from '../../smo/data/note';
 import { SmoSystemStaff } from '../../smo/data/systemStaff';
-import { StaffModifierBase } from '../../smo/data/staffModifiers';
+import { StaffModifierBase, SmoSlur } from '../../smo/data/staffModifiers';
 import { VxMeasure } from '../vex/vxMeasure';
 import { SuiMapper } from './mapper';
 import { VxSystem } from '../vex/vxSystem';
@@ -445,6 +446,20 @@ export class SuiScoreRender {
     }
     measure.setYTop(0, 'unrender');
   }
+  /**
+   * If a slur end points at a grace note that was drawn with its note, return the grace note;
+   * otherwise the note's own VexFlow note.
+   */
+  graceVexNote(selector: SmoSelector, note: SmoNote | null, vexNote: Note | null): Note | null {
+    if (!vexNote || !note) {
+      return vexNote;
+    }
+    const ix = SmoSlur.graceIndex(selector, note);
+    if (ix < 0) {
+      return vexNote;
+    }
+    return note.graceNotes[ix].vexGraceNote ?? vexNote;
+  }
  // ### _renderModifiers
   // ### Description:
   // Render staff modifiers (modifiers straddle more than one measure, like a slur).  Handle cases where the destination
@@ -476,6 +491,11 @@ export class SuiScoreRender {
       }
       if (endNote.note !== null) {
         vxEnd = system.getVxNote(endNote.note);
+      }
+      // A slur end on a grace note is drawn from that grace note
+      if (modifier.ctor === 'SmoSlur') {
+        vxStart = this.graceVexNote(modifier.startSelector, startNote.note, vxStart);
+        vxEnd = this.graceVexNote(modifier.endSelector, endNote.note, vxEnd);
       }
 
       // If the modifier goes to the next staff, draw what part of it we can on this staff.
