@@ -532,12 +532,181 @@ export class SmoOperation {
     });
   }
 
+  /**
+   * Add a grace note before the note, at the given index among its grace notes.  Slurs that point at
+   * the grace notes after it are moved along so they stay on the same grace note.
+   * @param selection the note
+   * @param g the grace note
+   * @param offset where it goes; past the end means at the end
+   */
   static addGraceNote(selection: SmoSelection, g: SmoGraceNote, offset: number) {
-    selection.note?.addGraceNote(g, offset);
+    const note = selection.note;
+    if (!note) {
+      return;
+    }
+    const index = Math.max(0, Math.min(offset, note.graceNotes.length));
+    note.addGraceNote(g, index);
+    SmoOperation.updateGraceSlurs(selection.staff, selection.selector, index, 1);
   }
 
+  /**
+   * Remove one grace note.  A slur on it moves to the note; slurs on the grace notes after it are
+   * moved back so they stay on the same grace note.
+   * @param selection the note
+   * @param offset the index of the grace note
+   */
   static removeGraceNote(selection: SmoSelection, offset: number) {
-    selection.note?.removeGraceNote(offset);
+    const note = selection.note;
+    if (!note || offset < 0 || offset >= note.graceNotes.length) {
+      return;
+    }
+    note.removeGraceNote(offset);
+    SmoOperation.updateGraceSlurs(selection.staff, selection.selector, offset, -1);
+  }
+  /**
+   * Remove several grace notes of one note, by index.
+   * @param selection the note
+   * @param indices indices of the grace notes, in any order
+   */
+  static removeGraceNotes(selection: SmoSelection, indices: number[]) {
+    const sorted = [...new Set(indices)].sort((a, b) => b - a);
+    sorted.forEach((ix) => {
+      SmoOperation.removeGraceNote(selection, ix);
+    });
+  }
+  /**
+   * The slurs on a staff with an end on one of a note's grace notes (a single `pitches` entry)
+   * @param staff
+   * @param selector the note
+   */
+  static graceSlursAt(staff: SmoSystemStaff, selector: SmoSelector): SmoSlur[] {
+    const onNote = (sel: SmoSelector) => SmoSelector.sameNote(sel, selector) && Array.isArray(sel.pitches) && sel.pitches.length === 1;
+    return staff.modifiers.filter((mod) => mod.ctor === 'SmoSlur' &&
+      (onNote(mod.startSelector) || onNote(mod.endSelector))) as SmoSlur[];
+  }
+  /**
+   * Keep slur ends on the same grace note after a grace note is added or removed.
+   * @param staff
+   * @param selector the note whose grace notes changed
+   * @param index the index of the grace note added or removed
+   * @param delta 1 if a grace note was added at index, -1 if the one at index was removed
+   */
+  static updateGraceSlurs(staff: SmoSystemStaff, selector: SmoSelector, index: number, delta: number) {
+    const update = (sel: SmoSelector) => {
+      if (!SmoSelector.sameNote(sel, selector) || !Array.isArray(sel.pitches) || sel.pitches.length !== 1) {
+        return;
+      }
+      const ix = sel.pitches[0];
+      if (delta > 0 && ix >= index) {
+        sel.pitches = [ix + 1];
+      } else if (delta < 0) {
+        if (ix === index) {
+          sel.pitches = [];
+        } else if (ix > index) {
+          sel.pitches = [ix - 1];
+        }
+      }
+    };
+    SmoOperation.graceSlursAt(staff, selector).forEach((slur) => {
+      update(slur.startSelector);
+      update(slur.endSelector);
+    });
+  }
+  /**
+   * Dot grace notes.  Grace notes are out of time, so no other note changes.  A grace note that is
+   * already dotted is left as it is.
+   */
+  static dotGraceNoteDuration(selection: SmoSelection, modifiers: SmoGraceNote[] | SmoGraceNote) {
+    const ar = Array.isArray(modifiers) ? modifiers : [modifiers];
+    ar.forEach((mm) => {
+      if (mm.dots === 0 && mm.ticks.numerator >= 256) {
+        mm.ticks = { numerator: mm.ticks.numerator * 3 / 2, denominator: 1, remainder: 0 };
+      }
+    });
+  }
+  /**
+   * Remove the dot from dotted grace notes
+   */
+  static undotGraceNoteDuration(selection: SmoSelection, modifiers: SmoGraceNote[] | SmoGraceNote) {
+    const ar = Array.isArray(modifiers) ? modifiers : [modifiers];
+    ar.forEach((mm) => {
+      if (mm.dots === 1) {
+        mm.ticks = { numerator: mm.ticks.numerator * 2 / 3, denominator: 1, remainder: 0 };
+      }
+    });
+  }
+  /**
+   * Set the pitch of grace notes from a letter, choosing the octave and accidental nearest the grace note's
+   * pitch in the key, as for notes
+   */
+  static setGraceNotePitch(selection: SmoSelection, modifiers: SmoGraceNote[], letter: PitchLetter) {
+    modifiers.forEach((mm) => {
+      const hint = mm.pitches[0] ?? selection.note?.pitches[0];
+      if (!hint) {
+        return;
+      }
+      mm.pitches = [SmoMusic.getLetterNotePitch(hint, letter, selection.measure.keySignature)];
+    });
+  }
+  /**
+   * Add a pitch to grace notes, making chords
+   * @param interval steps in the key, up when positive
+   */
+  static addGraceNoteInterval(selection: SmoSelection, modifiers: SmoGraceNote[], interval: number) {
+    modifiers.forEach((mm) => {
+      if (!mm.pitches.length) {
+        return;
+      }
+      const from = interval > 0 ? mm.pitches[mm.pitches.length - 1] : mm.pitches[0];
+      const pitch = SmoMusic.getIntervalInKey(from, selection.measure.keySignature, interval);
+      if (pitch) {
+        mm.pitches.push(pitch);
+        mm.pitches.sort((x, y) => SmoMusic.smoPitchToInt(x) - SmoMusic.smoPitchToInt(y));
+      }
+    });
+  }
+  /**
+   * Set the beam state of grace notes (one of SmoGraceNote.beamStates)
+   */
+  static setGraceBeamState(modifiers: SmoGraceNote[], beamState: number) {
+    modifiers.forEach((mm) => {
+      mm.beamState = beamState;
+    });
+  }
+  /**
+   * Toggle the beam break after grace notes: 'end' becomes 'auto', anything else becomes 'end'
+   */
+  static toggleGraceBeamBreak(modifiers: SmoGraceNote[]) {
+    modifiers.forEach((mm) => {
+      mm.beamState = mm.beamState === SmoGraceNote.beamStates.end ? SmoGraceNote.beamStates.auto : SmoGraceNote.beamStates.end;
+    });
+  }
+  /**
+   * Beam grace notes together: all but the last continue the beam, and the last ends it
+   * @param modifiers grace notes of one note, in order
+   */
+  static beamGraceNotes(modifiers: SmoGraceNote[]) {
+    modifiers.forEach((mm, ix) => {
+      mm.beamState = ix === modifiers.length - 1 ? SmoGraceNote.beamStates.end : SmoGraceNote.beamStates.continue;
+    });
+  }
+  /**
+   * Create a slur that starts on a grace note.  If toIndex is a grace note index, it ends on that grace
+   * note of the same note; if it is -1, it ends on the note itself.
+   * @param score
+   * @param selection the note
+   * @param fromIndex grace note index of the start
+   * @param toIndex grace note index of the end, or -1 for the note
+   */
+  static createGraceSlur(score: SmoScore, selection: SmoSelection, fromIndex: number, toIndex: number): SmoSlur {
+    const params = SmoOperation.getDefaultSlurDirection(score, selection.selector, selection.selector);
+    const start = JSON.parse(JSON.stringify(selection.selector));
+    const end = JSON.parse(JSON.stringify(selection.selector));
+    start.pitches = [fromIndex];
+    end.pitches = toIndex >= 0 ? [toIndex] : [];
+    params.startSelector = start;
+    params.endSelector = end;
+    return new SmoSlur(params);
   }
 
   static doubleGraceNoteDuration(selection: SmoSelection, modifiers: SmoGraceNote[]) {
@@ -579,7 +748,12 @@ export class SmoOperation {
     });
   }
 
-  static transposeGraceNotes(selection: SmoSelection, modifiers: SmoGraceNote[], offset: number) {
+  /**
+   * Transpose grace notes
+   * @param offset half steps
+   * @param pitchIndex if a pitch of a grace chord is selected, only that pitch moves
+   */
+  static transposeGraceNotes(selection: SmoSelection, modifiers: SmoGraceNote[], offset: number, pitchIndex: number = -1) {
     if (!Array.isArray(modifiers)) {
       modifiers = [modifiers];
     }
@@ -589,7 +763,12 @@ export class SmoOperation {
         console.warn('bad modifier grace note');
         return;
       }
-      mm.pitches.forEach((pitch) => {
+      const onePitch = pitchIndex >= 0 && pitchIndex < mm.pitches.length && mm.pitches.length > 1;
+      mm.pitches.forEach((pitch, ix) => {
+        if (onePitch && ix !== pitchIndex) {
+          par.push(pitch);
+          return;
+        }
         par.push(SmoMusic.smoIntToPitch(SmoMusic.smoPitchToInt(pitch) + offset));
       });
       mm.pitches = par;
@@ -1304,12 +1483,15 @@ export class SmoOperation {
     const sels = SmoSelector.order(fromSelector, toSelector);
     params.startSelector = JSON.parse(JSON.stringify(sels[0]));
     params.endSelector = JSON.parse(JSON.stringify(sels[1]));
+    // A single pitches entry on a slur means a grace note, so don't keep the pitch that happened to be selected
+    params.startSelector.pitches = [];
+    params.endSelector.pitches = [];
     const fromSelection = SmoSelection.noteFromSelector(score, fromSelector);
     if (!fromSelection) {
       return params;
     }
     // Get all selections within the slur
-    const selections = SmoSelection.innerSelections(score, sels[0], sels[1]).filter((ff) => ff.selector.voice === fromSelection.selector.voice);
+    const selections = SmoSelection.innerSelections(score, params.startSelector, params.endSelector).filter((ff) => ff.selector.voice === fromSelection.selector.voice);
     const dirs: Record<number, boolean> = {};
     const beamGroups: Record<string, boolean> = {};
     let startDir = SmoNote.flagStates.up;

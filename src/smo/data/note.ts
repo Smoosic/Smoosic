@@ -792,11 +792,11 @@ export class SmoNote implements Transposable {
    * @param offset the index from the first grace note
    */
   addGraceNote(graceNote: SmoGraceNote, offset: number) {
-    if (typeof(offset) === 'undefined') {
-      offset = 0;
+    if (typeof(offset) !== 'number' || offset < 0 || offset > this.graceNotes.length) {
+      offset = this.graceNotes.length;
     }
     graceNote.clef = this.clef;
-    this.graceNotes.push(graceNote);
+    this.graceNotes.splice(offset, 0, graceNote);
   }
   removeGraceNote(offset: number) {
     if (offset >= this.graceNotes.length) {
