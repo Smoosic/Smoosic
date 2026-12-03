@@ -135,9 +135,9 @@ export interface GraceNoteParams extends SmoModifierBase {
    */
   beamBeats: number,
   /**
-   * same as for {@link SmoNote}.  Indicates break in beam group
+   * auto, continue, end or secondary, as for {@link SmoNote}.  Breaks the beam between grace notes.
    */
-  endBeam: boolean,
+  beamState: number,
   /**
    * should be same as note?
    */
@@ -186,12 +186,18 @@ export class SmoGraceNote extends SmoNoteModifierBase implements Transposable {
   static get flagStates() {
     return { auto: 0, up: 1, down: 2 };
   }
+  /**
+   * The same values as {@link SmoNote.beamStates}.  (note.ts imports this file, so they are repeated here.)
+   */
+  static get beamStates() {
+    return { auto: 0, continue: 1, end: 2, secondary: 3 };
+  }
   static get defaults(): GraceNoteParams {
     return JSON.parse(JSON.stringify({
       flagState: SmoGraceNote.flagStates.auto,
       noteType: 'n',
       beamBeats: 4096,
-      endBeam: false,
+      beamState: SmoGraceNote.beamStates.auto,
       clef: 'treble',
       slash: false,
       ticks: {
@@ -220,6 +226,7 @@ export class SmoGraceNote extends SmoNoteModifierBase implements Transposable {
   slash: boolean = false;
   clef: string = 'treble';
   noteType: string = 'n';
+  beamState: number = SmoGraceNote.beamStates.auto;
   renderId: string | null = null;
   vexGraceNote: GraceNote | null = null;//todo: this is added here to help with EntryCaret
   hasTabNote: boolean = false;
@@ -228,9 +235,23 @@ export class SmoGraceNote extends SmoNoteModifierBase implements Transposable {
     return this.ticks.numerator / this.ticks.denominator + this.ticks.remainder;
   }
 
+  /**
+   * The number of dots the grace note's length has (3072 is a dotted eighth)
+   */
+  get dots(): number {
+    const duration = SmoMusic.ticksToDuration[this.tickCount().toString()];
+    if (typeof (duration) !== 'string') {
+      return 0;
+    }
+    return duration.split('d').length - 1;
+  }
+
   toVexGraceNote() {
     const p = SmoMusic.smoPitchesToVex(this.pitches);
-    const rv = { duration: SmoMusic.closestVexDuration(this.tickCount()), keys: p, slash: this.slash };
+    // A dotted length has its own duration ('8d'); other lengths use the closest one, as before
+    const exact = SmoMusic.ticksToDuration[this.tickCount().toString()];
+    const duration = typeof (exact) === 'string' ? exact : SmoMusic.closestVexDuration(this.tickCount());
+    const rv = { duration, keys: p, slash: this.slash };
     return rv;
   }
 
@@ -238,7 +259,7 @@ export class SmoGraceNote extends SmoNoteModifierBase implements Transposable {
    * Enumerations, saved by name
    */
   static get serializedEnums(): Record<string, Record<string, number>> {
-    return { flagState: SmoGraceNote.flagStates };
+    return { flagState: SmoGraceNote.flagStates, beamState: SmoGraceNote.beamStates };
   }
   serialize(): GraceNoteParamsSer {
     const params: Partial<GraceNoteParamsSer> = { ctor: 'SmoGraceNote' };
@@ -253,6 +274,13 @@ export class SmoGraceNote extends SmoNoteModifierBase implements Transposable {
   constructor(parameters: Partial<GraceNoteParams>) {
     super('SmoGraceNote');
     const params: any = smoSerialize.deserializeEnums({ ...parameters }, SmoGraceNote.serializedEnums);
+    // Older scores saved a boolean endBeam; it is now beamState 'end', and endBeam is no longer saved
+    if (params.endBeam === true || params.endBeam === 'true') {
+      if (!params.beamState) {
+        params.beamState = SmoGraceNote.beamStates.end;
+      }
+    }
+    delete params.endBeam;
     smoSerialize.coerceTypes(params, SmoGraceNote.defaults);
     if (params.ticks) {
       params.ticks = smoSerialize.coerceTypes({ ...params.ticks }, SmoGraceNote.defaults.ticks);

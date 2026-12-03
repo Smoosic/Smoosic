@@ -5,7 +5,7 @@ import { layoutDebug } from '../sui/layoutDebug';
 import { SmoRepeatSymbol, SmoMeasureText, SmoBarline, SmoMeasureModifierBase, SmoRehearsalMark, SmoMeasureFormat } from '../../smo/data/measureModifiers';
 import { SourceSerifProFont } from '../../styles/font_metrics/ssp-serif-metrics';
 import { SmoOrnament, SmoArticulation, SmoDynamicText, SmoLyric, 
-  SmoArpeggio, SmoNoteModifierBase, VexAnnotationParams, SmoTabNote, SmoBend } from '../../smo/data/noteModifiers';
+  SmoArpeggio, SmoNoteModifierBase, VexAnnotationParams, SmoTabNote, SmoBend, SmoGraceNote } from '../../smo/data/noteModifiers';
 import { SmoSelection } from '../../smo/xform/selections';
 import { SmoMeasure, MeasureTickmaps } from '../../smo/data/measure';
 import { SvgHelpers } from '../sui/svgHelpers';
@@ -264,17 +264,57 @@ export class VxNote {
       }
     });
   }
+  /**
+   * Beam a note's grace notes in runs.  A grace note of a quarter or longer is never beamed and ends
+   * the run before it.  A grace note whose beamState is 'end' ends the run after itself, and
+   * 'secondary' breaks the secondary beams after it.  Runs of two or more are beamed.
+   * @param grace the VexFlow group
+   * @param smoGrace the grace notes
+   * @param vexGrace the VexFlow grace notes, in the same order
+   */
+  static beamGraceNotes(grace: any, smoGrace: SmoGraceNote[], vexGrace: StemmableNote[]) {
+    let run: StemmableNote[] = [];
+    let secondary: number[] = [];
+    const closeRun = () => {
+      if (run.length > 1) {
+        grace.beamNotes(run);
+        const beams = (grace as any).beams as Beam[];
+        if (secondary.length && beams.length) {
+          beams[beams.length - 1].breakSecondaryAt(secondary);
+        }
+      }
+      run = [];
+      secondary = [];
+    };
+    smoGrace.forEach((g, ix) => {
+      if (g.tickCount() >= 4096) {
+        closeRun();
+        return;
+      }
+      run.push(vexGrace[ix]);
+      if (g.beamState === SmoGraceNote.beamStates.end) {
+        closeRun();
+      } else if (g.beamState === SmoGraceNote.beamStates.secondary) {
+        secondary.push(run.length - 1);
+      }
+    });
+    closeRun();
+  }
   createGraceNotes() {
     const smoNote = this.noteData.smoNote;
     const vexNote = this.noteData.staveNote;
     let i = 0;
     const gar = smoNote.getGraceNotes();
-    var toBeam = true;
     if (gar && gar.length) {
       const group: any[] = [];
       gar.forEach((g) => {
         const gr = new VF.GraceNote(g.toVexGraceNote());
         gr.setAttribute('id', g.attrs.id);
+        for (let d = 0; d < g.dots; ++d) {
+          for (let k = 0; k < g.pitches.length; ++k) {
+            gr.addModifier(new VF.Dot(), k);
+          }
+        }
         for (i = 0; i < g.pitches.length; ++i) {
           const pitch = g.pitches[i];
           if (!pitch.accidental) {
@@ -288,19 +328,14 @@ export class VxNote {
             gr.addModifier(accidental, i);
           }
         }
-        if (g.tickCount() >= 4096) {
-          toBeam = false;
-        }
         gr.addClass('grace-note'); // note: this doesn't work :(
 
         g.renderId = gr.getAttribute('id');
         g.vexGraceNote = gr;
         group.push(gr);
       });
-      const grace: any = new VF.GraceNoteGroup(group);
-      if (toBeam) {
-        grace.beamNotes();
-      }
+      const grace = new VF.GraceNoteGroup(group);
+      VxNote.beamGraceNotes(grace, gar, group);
       vexNote.addModifier(grace, 0);
     }
   }
