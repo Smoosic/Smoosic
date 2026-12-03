@@ -42,6 +42,8 @@ interface GraceNoteModeSession {
  */
 export class SuiGraceNoteMode {
   static session: GraceNoteModeSession | null = null;
+  /** the dialog is being opened (a grace note is being added first) */
+  static opening: boolean = false;
 
   static isOpen(): boolean {
     return SuiGraceNoteMode.session !== null;
@@ -105,12 +107,30 @@ export class SuiGraceNoteMode {
  * Open the grace note dialog, which shows grace note mode.  If it's already open, it's refreshed.
  * @category SuiDialog
  */
-export const SuiGraceNoteDialog = (parameters: SuiDialogParams) => {
-  if (SuiGraceNoteMode.session) {
+export const SuiGraceNoteDialog = async (parameters: SuiDialogParams) => {
+  if (SuiGraceNoteMode.session || SuiGraceNoteMode.opening) {
     SuiGraceNoteMode.refresh();
     return;
   }
   const view = parameters.view;
+  // Opened on one note with no grace note selected: select its first grace note, or add one if it has
+  // none, so the dialog opens in grace note mode
+  if (!view.tracker.isGraceNoteSelected() && view.tracker.selections.length === 1) {
+    SuiGraceNoteMode.opening = true;
+    try {
+      if (parameters.startPromise) {
+        await parameters.startPromise;
+      }
+      const selection = view.tracker.selections[0];
+      if (selection.note && selection.note.graceNotes.length > 0) {
+        view.tracker.selectGraceNotes(selection.selector, [0]);
+      } else if (selection.note) {
+        await view.addGraceNote();
+      }
+    } finally {
+      SuiGraceNoteMode.opening = false;
+    }
+  }
   const state: GraceNoteModeState = reactive({
     selected: false, hasGraceNotes: false, canMoveLeft: false, canMoveRight: false, position: ''
   });

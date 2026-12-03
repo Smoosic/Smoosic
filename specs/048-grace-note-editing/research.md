@@ -97,7 +97,7 @@ Choices made while implementing that the #73 decisions didn't settle:
 11. **Drawing slurs on grace notes**: from note head to note head, on the side away from the grace note's stem (orientation still applies), with a small fixed curve; the slur's offsets and control points adjust it relative to their defaults.
 12. **A click on a grace note of the selected note** goes to grace note mode; the note entry caret, which covers the selected note and its grace notes, used to take it.
 13. **Another dialog opened while grace note mode is on** (from a menu) replaces the grace note dialog and ends the mode, leaving the selection as it is.
-14. **Notes > Grace Notes with no grace note selected** opens the dialog and keeps it open while the same note is selected, so **+** can add the first grace note.
+14. **Notes > Grace Notes on one note with no grace note selected** selects its first grace note, or adds one if it has none, and then opens the dialog in grace note mode (asked for in review). With several notes selected it opens without a grace note selected; **+** then adds a grace note to each note and the mode ends, since no single grace note is selected.
 15. **Clearing stale slur `pitches` on load** looks only at selectors on the staff being loaded (a slur's ends are on its own staff).
 16. **Beam runs**: a grace note of a quarter or longer ends the run before it, instead of turning off beams for the whole group. No library score has such a group, so nothing drawn before changes.
 17. **Making a slur** uses the slur's own selectors (with empty `pitches`) to find the notes it covers; with a chord pitch selected that the first note doesn't have, it used to fail.

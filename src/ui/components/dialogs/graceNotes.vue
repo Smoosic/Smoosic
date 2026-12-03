@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import collapsableText from './collapsableText.vue';
 import dialogContainer from './dialogContainer.vue';
 import { GraceNoteModeState } from '../../dialogs/gracenote';
 interface Props {
@@ -22,10 +21,6 @@ const getId = (str: string) => {
   return `${domId}-${str}`;
 }
 const buttonClass = 'btn btn-sm btn-outline-dark';
-const lines: string[] = [];
-lines.push(`<p class="text-muted">While a grace note is selected, the keys act on it: pitch letters, intervals (chords), lengths and dots, beams, Delete.</p>`);
-lines.push(`<p class="text-muted">The left and right arrows move between the grace notes; Shift with an arrow selects more. Lines &gt; Slur slurs the selected grace notes.</p>`);
-lines.push(`<p class="text-muted">Shift-G adds a grace note, Alt-G removes one. Escape or Close ends grace note mode.</p>`);
 </script>
 <template>
   <dialogContainer :domId="domId" :label="'Grace Notes'" :commitCb="commitCb" :cancelCb="cancelCb" :closeOnly="true">
@@ -52,6 +47,5 @@ lines.push(`<p class="text-muted">Shift-G adds a grace note, Alt-G removes one. 
           @click.prevent="slashGraceNoteCb"><span class="icon icon-smo icon-grace_slash me-1"></span>Slash</button>
       </div>
     </div>
-    <collapsableText :domId="getId('grace-note-help')" :lines="lines" :initialState="false" />
   </dialogContainer>
 </template>
