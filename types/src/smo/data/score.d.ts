@@ -459,6 +459,11 @@ export declare class SmoScore {
     updateSystemGroups(): void;
     removeStaff(index: number): void;
     getStaffInstrument(selector: SmoSelector): SmoInstrument;
+    /**
+     * The instruments used anywhere in the score: the `instrument` key of every instrument
+     * on every staff, each listed once.  This includes 'none', if a staff has no instrument.
+     */
+    getInstrumentKeys(): string[];
     swapStaves(index1: number, index2: number): void;
     updateTextGroup(textGroup: SmoTextGroup, toAdd: boolean): void;
     addTextGroup(textGroup: SmoTextGroup): void;

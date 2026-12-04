@@ -22,6 +22,7 @@ import { SuiRenderState, scoreChangeEvent } from './renderState';
 import { ScoreRenderParams } from './scoreRender';
 import { SmoOperation } from '../../smo/xform/operations';
 import { SuiAudioPlayer } from '../audio/player';
+import { SuiSampleMedia } from '../audio/samples';
 import { SuiAudioAnimationParams } from '../audio/musicCursor';
 import { SmoTempo } from '../../smo/data/measureModifiers';
 import { SmoTimeSignature } from '../../smo/data/measureModifiers';
@@ -102,6 +103,7 @@ export abstract class SuiScoreView implements layoutProvider {
     this.renderer.setMeasureMapper(this.tracker);
 
     this.storeScore = SmoScore.deserialize(JSON.stringify(scoreJson));
+    this.syncInstrumentSamples();
     this.score.synchronizeTextGroups(this.storeScore.textGroups);
     this.storeUndo = new UndoBuffer();
     // Recording an undo step means the score is about to change.
@@ -117,6 +119,17 @@ export abstract class SuiScoreView implements layoutProvider {
     SuiScoreView.Instance = this; // for debugging
     this.setMappedStaffIds();
     createTopDomContainer('.saveLink'); // for file upload
+  }
+  /**
+   * Tell the sample loader which instruments the score uses, so it loads the ones that are
+   * new and releases the ones no longer used.  Called wherever that can change: a new score,
+   * a staff added or removed, an instrument change, and undo of those.
+   *
+   * This goes by the whole score, not the part on display, so that switching between a part
+   * and the score does not load or release anything.
+   */
+  syncInstrumentSamples() {
+    SuiSampleMedia.setScoreInstruments(this.storeScore.getInstrumentKeys());
   }
   /** Note that the score has been edited since it was last saved or loaded */
   markScoreChanged() {
@@ -795,6 +808,8 @@ export abstract class SuiScoreView implements layoutProvider {
    * view all the staffs in score mode.
    */
   viewAll() {
+    // This follows every change to the staves, and undo of one.
+    this.syncInstrumentSamples();
     this.score = SmoScore.deserialize(JSON.stringify(
       this.storeScore.serialize({ skipStaves: false, useDictionary: false, preserveStaffIds: true })));
     this.staffMap = this.defaultStaffMap;
@@ -835,6 +850,7 @@ export abstract class SuiScoreView implements layoutProvider {
     this.renderer.setViewport();
     this.storeScore = SmoScore.deserialize(JSON.stringify(
       score.serialize({ skipStaves: false, useDictionary: false, preserveStaffIds: true })));
+    this.syncInstrumentSamples();
     this.score = score;
     // If the score is non-transposing, hide the instrument xpose settings
     this._setTransposing();
