@@ -48,8 +48,8 @@
 - [X] T015 [P] Export `PopulateAudioData` in src/application/exports.ts.
 - [X] T016 [P] Add an entry to changes.md, and regenerate types/ (`npm run types`, then `npm run build`).
 - [X] T017 Run tsc, all unit suites and `npm run build`.
-- [ ] T018 In Demos, add an 'ornament playback' QUnit check in src/checks/logicChecks.ts, skipped for the published Smoosic. Run `npm run test:demos`, check that no picture changed, and restore `Demos/build`. Check Demos against the published Smoosic too.
-- [ ] T019 Commit, push and open PRs (Smoosic, then Demos), with the merge order noted.
+- [X] T018 In Demos, add an 'ornament playback' QUnit check in src/checks/logicChecks.ts, skipped for the published Smoosic. Run `npm run test:demos`, check that no picture changed, and restore `Demos/build`. Check Demos against the published Smoosic too.
+- [X] T019 Commit, push and open PRs (Smoosic, then Demos), with the merge order noted.
 
 ## Dependencies
 
