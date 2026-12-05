@@ -615,6 +615,7 @@ export class SuiScoreViewOperations extends SuiScoreView {
     const altSelections = this._getEquivalentSelections(selections);
     SmoOperation.changeInstrument(instrument, this.score, selections);
     SmoOperation.changeInstrument(instrument, this.storeScore, altSelections);
+    this.syncInstrumentSamples();
     this._renderChangedMeasures(selections);
     await this.renderer.updatePromise();
   }

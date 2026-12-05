@@ -98,6 +98,10 @@ export declare class SuiAudioPlayer {
     static _playingInstance: SuiAudioPlayer | null;
     static set playing(val: boolean);
     static get audioBufferSize(): number;
+    /**
+     * The longest that playback waits for instruments that are still loading, in milliseconds.
+     */
+    static maxInstrumentWait: number;
     static incrementInstanceId(): number;
     static get playing(): boolean;
     static pausePlayer(): void;
@@ -139,5 +143,13 @@ export declare class SuiAudioPlayer {
     static stopPlayer(): void;
     static get playingInstance(): SuiAudioPlayer | null;
     static _playChord(oscAr: SuiOscillator[]): void;
+    /**
+     * Keep the instruments in this music loaded for as long as it plays, and wait for any that
+     * are still loading, showing the progress bar meanwhile.  The wait ends early if playback
+     * is stopped, and after {@link SuiAudioPlayer.maxInstrumentWait} at most, so a download
+     * that stalls cannot keep playback from starting.  An instrument that arrives after that
+     * is heard from then on.
+     */
+    private waitForInstruments;
     play(): Promise<void>;
 }

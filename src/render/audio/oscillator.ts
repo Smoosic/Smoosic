@@ -9,7 +9,7 @@ import { SmoMusic,  } from '../../smo/data/music';
 import { SmoSelection } from '../../smo/xform/selections';
 import { SmoScore } from '../../smo/data/score';
 import { SmoInstrument } from '../../smo/data/staffModifiers';
-import { loadedSoundfonts } from './samples';
+import { loadedSoundfonts, SuiSampleMedia } from './samples';
 import { layoutDebug } from '../sui/layoutDebug';
 import {
   getSoundfontKits,
@@ -155,7 +155,8 @@ export abstract class SuiOscillator {
     };
     return JSON.parse(JSON.stringify(obj));
   }
-  static audio: AudioContext = new AudioContext();
+  // The samplers play on this same context, so the times given to them are on its clock.
+  static audio: AudioContext = SuiSampleMedia.audio;
 
   duration: number;
   constructor(params: SuiOscillatorParams) {
@@ -217,7 +218,6 @@ export abstract class SuiOscillator {
 }
 export class SuiOscillatorSoundfont extends SuiOscillator {
   instrument: string;
-  samples: Soundfont;
   midinumber: number;
   offset: number = 0;
   velocity: number;
@@ -229,7 +229,6 @@ export class SuiOscillatorSoundfont extends SuiOscillator {
     this.delayTime = params.delayTime ?? 0;
     this.detune = params.detune ?? 0;
     this.instrument = params.instrument;
-    this.samples = loadedSoundfonts[this.instrument];
     this.midinumber = params.frequency;
 
     if (params.gain !== 0) {
@@ -251,17 +250,26 @@ export class SuiOscillatorSoundfont extends SuiOscillator {
       this.midinumber = 0;
     }
   }
+  /**
+   * The sampler for this instrument, or undefined if its samples are not loaded.  It is looked
+   * up each time, because an instrument can finish loading, or be released, after this
+   * note was queued.
+   */
+  get samples(): Soundfont | undefined {
+    return loadedSoundfonts[this.instrument];
+  }
   play() {
     const note = this.midinumber;
     if (SuiOscillator.audio.state === 'suspended') {
       SuiOscillator.audio.resume();
     }
-    if (this.velocity > 0 && this.samples) {
+    const samples = this.samples;
+    if (this.velocity > 0 && samples) {
       if (SuiOscillatorSoundfont.debug) {
         console.log(`osc: mn/dur/del/time  ${note} /${this.duration}/ ${this.delayTime} / ${SuiOscillator.audio.currentTime} `);
       }
       const currentTime = SuiOscillator.audio.currentTime;
-      this.samples.start({ note, time: currentTime + (this.delayTime), duration: this.duration, 
+      samples.start({ note, time: currentTime + (this.delayTime), duration: this.duration,
         velocity: this.velocity, detune: this.detune});
     }
   }

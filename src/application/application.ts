@@ -8,7 +8,6 @@ import { UndoBuffer } from '../smo/xform/undo';
 import { XmlToSmo } from '../smo/mxml/xmlToSmo';
 import { SuiRenderState } from '../render/sui/renderState';
 import { SuiScoreViewOperations } from '../render/sui/scoreViewOperations';
-import { SuiOscillator } from '../render/audio/oscillator';
 import { SuiSampleMedia } from '../render/audio/samples';
 import { SuiTracker } from '../render/sui/tracker';
 
@@ -195,13 +194,9 @@ export class SuiApplication {
         this.navigation?.showHelpModal();
       }
 
-      const navigation = this.navigation
-      if (navigation) {
-        navigation.showProgressModal('Loading audio samples');
-        promises.push(SuiSampleMedia.samplePromise(SuiOscillator.audio, (percent) => {
-          navigation.setProgress(percent);
-        }));
-      }
+      // Load the samples for the instruments the score uses, as the view reports them.
+      // This runs in the background: the editor does not wait for sound.
+      SuiSampleMedia.setAutoLoad(true);
       const queryString = new QueryParser();
       const languageSelect = queryString.pairs.find((x) => x['language']) ?? { 'language': 'en' }
       if (languageSelect) {
