@@ -1,7 +1,7 @@
 import { SmoSystemGroup } from '../../smo/data/scoreModifiers';
 import { SmoBarline, SmoMeasureText, SmoRepeatSymbol, SmoVolta } from '../../smo/data/measureModifiers';
 import { SmoTabStave, SmoTie } from '../../smo/data/staffModifiers';
-import { SmoLyric, VexAnnotationParams, SmoTabNote, SmoFretPosition } from '../../smo/data/noteModifiers';
+import { SmoLyric, VexAnnotationParams, SmoTabNote, SmoFretPosition, SmoFingering } from '../../smo/data/noteModifiers';
 import { SmoNote } from '../../smo/data/note';
 import { TabNotePosition, VexFlow } from '../../common/vex';
 const VF = VexFlow;
@@ -62,6 +62,22 @@ export function rightConnectorVx(athis: SmoSystemGroup) {
 export const vexBarlineType = [VF.Barline.type.SINGLE, VF.Barline.type.DOUBLE, VF.Barline.type.END,
     VF.Barline.type.REPEAT_BEGIN, VF.Barline.type.REPEAT_END, VF.Barline.type.NONE];
 
+/**
+ * The VexFlow modifier position for a SmoFingering position; auto is above
+ */
+export function toVexFingeringPosition(position: number): number {
+  const positions = SmoFingering.positions;
+  if (position === positions.below) {
+    return VF.Modifier.Position.BELOW;
+  }
+  if (position === positions.left) {
+    return VF.Modifier.Position.LEFT;
+  }
+  if (position === positions.right) {
+    return VF.Modifier.Position.RIGHT;
+  }
+  return VF.Modifier.Position.ABOVE;
+}
 export const vexBarlinePosition = [ VF.StaveModifierPosition.BEGIN, VF.StaveModifierPosition.END ];
 
 export function toVexBarlineType(athis: SmoBarline): number {

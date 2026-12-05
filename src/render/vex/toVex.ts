@@ -4,7 +4,8 @@ import { SmoMusic } from '../../smo/data/music';
 import { SmoNote } from '../../smo/data/note';
 import { SmoMeasure, SmoVoice, MeasureTickmaps } from '../../smo/data/measure';
 import { SmoScore } from '../../smo/data/score';
-import { SmoArticulation, SmoLyric, SmoOrnament } from '../../smo/data/noteModifiers';
+import { SmoArticulation, SmoLyric, SmoOrnament, SmoFingering } from '../../smo/data/noteModifiers';
+import { toVexFingeringPosition } from './smoAdapter';
 import {VexFlow, StaveNoteStruct, TupletOptions, vexOrnaments, getVexTuplets} from '../../common/vex';
 import { SmoBarline } from '../../smo/data/measureModifiers';
 import { SmoSelection, SmoSelector } from '../../smo/xform/selections';
@@ -251,6 +252,43 @@ function renderModifiers(smoScore: SmoScore, staff: SmoSystemStaff,
     }
   });
 }
+/**
+ * Finger and string numbers, drawn as the editor draws them (see VxNote.addFingering)
+ */
+function createFingering(smoNote: SmoNote, id: string, voiceIx: number, strs: string[]) {
+  const fingering = smoNote.fingering;
+  if (!fingering || smoNote.noteType !== 'n') {
+    return;
+  }
+  const positions = SmoFingering.positions;
+  const entries = fingering.entries.filter((ee) => ee.pitchIndex < smoNote.pitches.length);
+  const autoFinger = voiceIx > 0 ? positions.below : positions.above;
+  const fingerPosition = (pos: number) => pos === positions.auto ? autoFinger : pos;
+  const above = entries.filter((ee) => ee.finger.length && fingerPosition(ee.fingerPosition) === positions.above);
+  const below = entries.filter((ee) => ee.finger.length && fingerPosition(ee.fingerPosition) === positions.below).reverse();
+  const stack = (finger: string, pitchIndex: number, justify: string) => {
+    const sn = getId();
+    strs.push(`const ${sn} = new VF.Annotation('${finger}');`);
+    strs.push(`${sn}.setFont('Arial', 9, 'bold');`);
+    strs.push(`${sn}.setVerticalJustification(VF.Annotation.VerticalJustify.${justify});`);
+    strs.push(`${id}.addModifier(${sn}, ${pitchIndex});`);
+  };
+  above.forEach((ee) => stack(ee.finger, ee.pitchIndex, 'TOP'));
+  below.forEach((ee) => stack(ee.finger, ee.pitchIndex, 'BOTTOM'));
+  entries.forEach((ee) => {
+    const pos = fingerPosition(ee.fingerPosition);
+    if (ee.finger.length && (pos === positions.left || pos === positions.right)) {
+      const sn = getId();
+      strs.push(`const ${sn} = new VF.FretHandFinger('${ee.finger}').setPosition(${toVexFingeringPosition(pos)});`);
+      strs.push(`${id}.addModifier(${sn}, ${ee.pitchIndex});`);
+    }
+    if (ee.stringNumber > 0) {
+      const sn = getId();
+      strs.push(`const ${sn} = new VF.StringNumber('${ee.stringNumber}').setPosition(${toVexFingeringPosition(ee.stringPosition)});`);
+      strs.push(`${id}.addModifier(${sn}, ${ee.pitchIndex});`);
+    }
+  });
+}
 function createStaveNote(renderInfo: VexNoteRenderInfo, key: string, row: number, strs: string[]) {
   const { smoNote, voiceIx, noteIx, tickmapObject, lyricAdj } = { ...renderInfo };
   const id = smoNote.attrs.id;
@@ -311,8 +349,15 @@ function createStaveNote(renderInfo: VexNoteRenderInfo, key: string, row: number
     if (ll.offset === SmoOrnament.offsets.after) {
       strs.push(`${ll.attrs.id}.setDelayed(true);`);
     }
+    if (ll.hasOptions() && ll.accidentalAbove) {
+      strs.push(`${ll.attrs.id}.setUpperAccidental('${ll.accidentalAbove}');`);
+    }
+    if (ll.hasOptions() && ll.accidentalBelow) {
+      strs.push(`${ll.attrs.id}.setLowerAccidental('${ll.accidentalBelow}');`);
+    }
     strs.push(`${id}.addModifier(${ll.attrs.id}, 0);`);
   });
+  createFingering(smoNote, id, voiceIx, strs);
   const lyrics = smoNote.getTrueLyrics();
   if (smoNote.noteType !== '/') {
     lyrics.forEach((bll) => {
