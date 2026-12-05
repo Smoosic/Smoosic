@@ -25,6 +25,10 @@ export declare function leftConnectorVx(athis: SmoSystemGroup): 0 | 1 | 3 | 4 | 
  */
 export declare function rightConnectorVx(athis: SmoSystemGroup): 0 | 1 | 3 | 4 | 2 | 5 | 8 | 6 | 7;
 export declare const vexBarlineType: import("vexflow_smoosic").BarlineType[];
+/**
+ * The VexFlow modifier position for a SmoFingering position; auto is above
+ */
+export declare function toVexFingeringPosition(position: number): number;
 export declare const vexBarlinePosition: import("vexflow_smoosic").StaveModifierPosition[];
 export declare function toVexBarlineType(athis: SmoBarline): number;
 export declare function toVexBarlinePosition(athis: SmoBarline): number;

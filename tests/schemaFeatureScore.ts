@@ -9,6 +9,7 @@
 import { SmoScore } from '../src/smo/data/score';
 import { SmoNote } from '../src/smo/data/note';
 import { SmoPedalMarking, SmoTabTie, SmoVibrato } from '../src/smo/data/staffModifiers';
+import { SmoFingering } from '../src/smo/data/noteModifiers';
 import { Checks, schemaSource, schemaId, saveDocument, walkDocument, canonicalIds } from './schemaHelpers';
 import { buildFeatureScore } from './featureScore';
 
@@ -32,7 +33,7 @@ walkDocument(doc, (_path, key, value) => {
   'SmoStaffTextBracket', 'SmoPedalMarking', 'SmoTabStave', 'SmoTabNote', 'SmoTabTie', 'SmoBarline',
   'SmoRepeatSymbol', 'SmoVolta', 'SmoMeasureText', 'SmoRehearsalMark', 'SmoTempo', 'SmoTimeSignature',
   'SmoInstrument', 'SmoMeasureFormat', 'SmoPageLayout', 'SmoLayoutManager', 'SmoSystemGroup', 'SmoTextGroup',
-  'SmoScoreText', 'SmoPartInfo', 'SmoAudioPlayerSettings', 'SmoFretText', 'SmoBend', 'SmoVibrato'].forEach((ctor) => {
+  'SmoScoreText', 'SmoPartInfo', 'SmoAudioPlayerSettings', 'SmoFretText', 'SmoBend', 'SmoVibrato', 'SmoFingering'].forEach((ctor) => {
   checks.check(`saved document has ${ctor}`, ctors.has(ctor));
 });
 const tupletTree = doc.staves[0].measures[0].tupletTrees[0];
@@ -51,7 +52,7 @@ checks.check('renumbered measures are saved', doc.columnAttributeMap.renumbering
 // enumerations are names, coordinates whole numbers, display state left out
 const enumKeys = ['flagState', 'beamState', 'parser', 'verticalJustify', 'barline', 'repeatBracket', 'symbol',
   'justification', 'hairpinType', 'orientation', 'position_end', 'hammerType', 'slideType', 'leftConnector',
-  'rightConnector', 'mapType', 'relativePosition', 'pagination', 'purpose', 'noteHead'];
+  'rightConnector', 'mapType', 'relativePosition', 'pagination', 'purpose', 'noteHead', 'fingerPosition', 'stringPosition'];
 const integerKeys = ['translateX', 'translateY', 'xOffset', 'yOffset', 'yOffsetLine', 'yOffsetPixels', 'x', 'y',
   'musicXOffset', 'musicYOffset', 'adjustX', 'adjustY', 'xOffsetStart', 'xOffsetEnd', 'xOffsetLeft', 'xOffsetRight',
   'cp1x', 'cp1y', 'cp2x', 'cp2y', 'cp1', 'cp2', 'first_x_shift', 'last_x_shift', 'y_shift', 'customStretch', 'padLeft'];
@@ -102,6 +103,16 @@ checks.check('the reloaded note keeps its fret text', reloaded.staves[0].measure
 checks.check('the reloaded note keeps its bend', reloaded.staves[0].measures[3].voices[0].notes[2].bend?.phrase.length === 2);
 checks.check('the reloaded harsh vibrato is harsh',
   (reloaded.staves[0].modifiers.find((mm) => mm.ctor === 'SmoVibrato') as SmoVibrato)?.harsh === true);
+// ornament accidentals and fingering (specs/049-ornaments-fingering)
+const turn = reloaded.staves[0].measures[1].voices[0].notes[3].ornaments.find((oo) => oo.ornament === 'turn');
+checks.check('the reloaded turn keeps its accidentals', turn?.accidentalAbove === 'b' && turn?.accidentalBelow === '##');
+checks.check('the reloaded delayed trill is still delayed',
+  reloaded.staves[0].measures[1].voices[0].notes[2].ornaments[0]?.offset === 'after');
+const fingering = reloaded.staves[0].measures[3].voices[0].notes[1].fingering;
+checks.check('the reloaded chord keeps its finger and string numbers', fingering?.entries.length === 2
+  && fingering.entries[0].finger === '1' && fingering.entries[0].stringNumber === 5
+  && fingering.entries[0].stringPosition === SmoFingering.positions.below
+  && fingering.entries[1].finger === 'T' && fingering.entries[1].fingerPosition === SmoFingering.positions.left);
 // editable grace notes (specs/048-grace-note-editing)
 const savedGrace: any[] = doc.staves[0].measures[1].voices[0].notes[2].graceNotes;
 checks.check('grace note beam states are saved by name',

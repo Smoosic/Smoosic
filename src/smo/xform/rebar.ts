@@ -144,6 +144,7 @@ const stripMarkings = (note: SmoNote) => {
   note.ornaments = [];
   note.graceNotes = [];
   note.arpeggio = undefined;
+  note.fingering = undefined;
 }
 
 const shiftTuplet = (tuplet: SmoTuplet, delta: number) => {

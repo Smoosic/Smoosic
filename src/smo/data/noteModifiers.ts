@@ -499,6 +499,18 @@ function isSmoOrnamentParamsSer(params: Partial<SmoOrnamentParamsSer>): params i
   return true;
 }
 /**
+ * The settings of a trill, mordent or turn that the Ornaments dialog changes
+ * @category SmoObject
+ */
+export interface SmoOrnamentOptions {
+  /** accidental above, '' for none */
+  accidentalAbove?: string,
+  /** accidental below, '' for none */
+  accidentalBelow?: string,
+  /** 'after' draws the ornament delayed */
+  offset?: string
+}
+/**
  * Ornaments map to vex ornaments.  articulations vs. ornaments
  * is kind of arbitrary
  * @category SmoObject
@@ -585,9 +597,30 @@ export class SmoOrnament extends SmoNoteModifierBase {
   isTurn() {
     return SmoOrnament.turns.indexOf(this.ornament) >= 0;
   }
+  /**
+   * True for the ornaments that take an accidental above or below and can be delayed: trills,
+   * mordents and turns
+   */
+  hasOptions() {
+    return this.ornament === SmoOrnament.ornaments.trill || this.isMordent() || this.isTurn();
+  }
   position: string = SmoOrnament.positions.above;
   offset: string = 'on';
   ornament: string = SmoOrnament.ornaments.mordent;
+  /**
+   * accidental drawn above a trill, mordent or turn, empty for none
+   */
+  accidentalAbove: string = '';
+  /**
+   * accidental drawn below a trill, mordent or turn, empty for none
+   */
+  accidentalBelow: string = '';
+  /**
+   * The accidentals an ornament can show
+   */
+  static get accidentals(): string[] {
+    return ['', '#', 'b', 'n', '##', 'bb'];
+  }
 
   static get parameterArray() {
     const rv: string[] = [];
@@ -616,7 +649,9 @@ export class SmoOrnament extends SmoNoteModifierBase {
       ctor: 'SmoOrnament',
       ornament: SmoOrnament.ornaments.mordent,
       position: SmoOrnament.positions.auto,
-      offset: SmoOrnament.offsets.on
+      offset: SmoOrnament.offsets.on,
+      accidentalAbove: '',
+      accidentalBelow: ''
     }));
   }
   serialize(): SmoOrnamentParamsSer {
@@ -635,6 +670,13 @@ export class SmoOrnament extends SmoNoteModifierBase {
     // handle some legacy changes
     if (typeof(SmoOrnament.legacyJazz[this.ornament]) === 'string') {
       this.ornament = SmoOrnament.legacyJazz[this.ornament];
+    }
+    // an accidental Smoosic can't draw means none
+    if (SmoOrnament.accidentals.indexOf(this.accidentalAbove) < 0) {
+      this.accidentalAbove = '';
+    }
+    if (SmoOrnament.accidentals.indexOf(this.accidentalBelow) < 0) {
+      this.accidentalBelow = '';
     }
   }
 }
@@ -1469,6 +1511,137 @@ export class SmoFretText extends SmoNoteModifierBase {
   }
   serialize(): SmoFretTextParamsSer {
     return { ctor: 'SmoFretText', texts: JSON.parse(JSON.stringify(this.texts)) };
+  }
+}
+
+/**
+ * A finger number and a string number on one pitch of a note
+ * @category SmoObject
+ */
+export interface SmoFingeringEntry {
+  /** the index of the pitch in the note, 0 for the lowest */
+  pitchIndex: number,
+  /** the finger number, '0' to '5', 'T' for the thumb, or '' for none */
+  finger: string,
+  /** a value from SmoFingering.positions; saved by name */
+  fingerPosition: number,
+  /** the string number, 1 to 8, drawn circled; 0 for none */
+  stringNumber: number,
+  /** a value from SmoFingering.positions; saved by name */
+  stringPosition: number
+}
+/**
+ * @category SmoObject
+ */
+export interface SmoFingeringParams {
+  entries: Partial<SmoFingeringEntry>[]
+}
+/**
+ * @category serialization
+ */
+export interface SmoFingeringParamsSer {
+  ctor: string,
+  entries: any[]
+}
+/**
+ * Finger numbers and string numbers on the pitches of a note, one entry per pitch that has either
+ * @category SmoObject
+ */
+export class SmoFingering extends SmoNoteModifierBase {
+  entries: SmoFingeringEntry[] = [];
+  /**
+   * Where a finger or string number is drawn.  auto is above the note, or below it for a finger
+   * number in a lower voice
+   */
+  static get positions(): Record<string, number> {
+    return { auto: 0, above: 1, below: 2, left: 3, right: 4 };
+  }
+  static get fingers(): string[] {
+    return ['', '0', '1', '2', '3', '4', '5', 'T'];
+  }
+  static get maxString(): number {
+    return 8;
+  }
+  static get defaults(): SmoFingeringParams {
+    return { entries: [] };
+  }
+  /**
+   * A position from a name or a number, auto for anything else
+   */
+  static readPosition(value: any): number {
+    const positions = SmoFingering.positions;
+    if (typeof (value) === 'string' && typeof (positions[value]) === 'number') {
+      return positions[value];
+    }
+    const num = Number(value);
+    if (Number.isInteger(num) && Object.values(positions).indexOf(num) >= 0) {
+      return num;
+    }
+    return positions.auto;
+  }
+  static positionName(value: number): string {
+    return Object.keys(SmoFingering.positions).find((key) => SmoFingering.positions[key] === value) ?? 'auto';
+  }
+  /**
+   * Clean up a list of entries: whole, non-negative pitch indices, known fingers and positions,
+   * strings 0 to 8, entries with no finger and no string number dropped, one entry per pitch (the
+   * last one wins), in pitch order
+   */
+  static normalize(entries: Partial<SmoFingeringEntry>[] | undefined): SmoFingeringEntry[] {
+    const byPitch: Record<number, SmoFingeringEntry> = {};
+    (Array.isArray(entries) ? entries : []).forEach((entry) => {
+      const pitchIndex = Math.round(Number(entry?.pitchIndex));
+      if (!Number.isFinite(pitchIndex) || pitchIndex < 0) {
+        return;
+      }
+      const finger = typeof (entry?.finger) === 'string' || typeof (entry?.finger) === 'number' ? String(entry.finger).trim() : '';
+      const stringNumber = Math.round(Number(entry?.stringNumber ?? 0));
+      const fixed: SmoFingeringEntry = {
+        pitchIndex,
+        finger: SmoFingering.fingers.indexOf(finger) >= 0 ? finger : '',
+        fingerPosition: SmoFingering.readPosition(entry?.fingerPosition),
+        stringNumber: Number.isFinite(stringNumber) && stringNumber >= 0 && stringNumber <= SmoFingering.maxString ? stringNumber : 0,
+        stringPosition: SmoFingering.readPosition(entry?.stringPosition)
+      };
+      if (fixed.finger.length || fixed.stringNumber > 0) {
+        byPitch[pitchIndex] = fixed;
+      }
+    });
+    return Object.keys(byPitch).map((key) => parseInt(key, 10)).sort((a, b) => a - b)
+      .map((pitchIndex) => byPitch[pitchIndex]);
+  }
+  constructor(params: Partial<SmoFingeringParams>) {
+    super('SmoFingering');
+    this.entries = SmoFingering.normalize(params?.entries);
+  }
+  /**
+   * @param pitchIndex index of the pitch in the note
+   * @returns the entry for that pitch, if it has one
+   */
+  entryFor(pitchIndex: number): SmoFingeringEntry | undefined {
+    return this.entries.find((ee) => ee.pitchIndex === pitchIndex);
+  }
+  /**
+   * Entries with defaults left out and positions saved by name
+   */
+  serialize(): SmoFingeringParamsSer {
+    const entries = this.entries.map((entry) => {
+      const rv: any = { pitchIndex: entry.pitchIndex };
+      if (entry.finger.length) {
+        rv.finger = entry.finger;
+      }
+      if (entry.fingerPosition !== SmoFingering.positions.auto) {
+        rv.fingerPosition = SmoFingering.positionName(entry.fingerPosition);
+      }
+      if (entry.stringNumber > 0) {
+        rv.stringNumber = entry.stringNumber;
+      }
+      if (entry.stringPosition !== SmoFingering.positions.auto) {
+        rv.stringPosition = SmoFingering.positionName(entry.stringPosition);
+      }
+      return rv;
+    });
+    return { ctor: 'SmoFingering', entries };
   }
 }
 
