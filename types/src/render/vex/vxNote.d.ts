@@ -81,5 +81,11 @@ export declare class VxNote {
      * A tap is marked with a 'T' over its first tab note, as in VexFlow's example
      */
     addTapMark(): void;
+    /**
+     * Finger numbers above or below are stacked text, like piano fingering; left or right they sit
+     * beside the note head.  String numbers are circled.  Numbers on pitches the note doesn't have, and
+     * on rests, aren't drawn.
+     */
+    addFingering(): void;
     addModifiers(): void;
 }

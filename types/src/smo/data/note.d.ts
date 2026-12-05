@@ -1,4 +1,4 @@
-import { SmoNoteModifierBase, SmoArticulation, SmoLyric, SmoGraceNote, SmoMicrotone, SmoOrnament, SmoDynamicText, SmoArpeggio, SmoArticulationParametersSer, GraceNoteParamsSer, SmoOrnamentParamsSer, SmoMicrotoneParamsSer, SmoClefChangeParamsSer, SmoClefChange, SmoLyricParamsSer, SmoDynamicTextSer, SmoTabNote, SmoTabNoteParamsSer, SmoTabNoteParams, SmoFretText, SmoFretTextParamsSer, SmoFretTextEntry, SmoBend, SmoBendParamsSer, SmoBendStep } from './noteModifiers';
+import { SmoNoteModifierBase, SmoArticulation, SmoLyric, SmoGraceNote, SmoMicrotone, SmoOrnament, SmoDynamicText, SmoArpeggio, SmoArticulationParametersSer, GraceNoteParamsSer, SmoOrnamentParamsSer, SmoMicrotoneParamsSer, SmoClefChangeParamsSer, SmoClefChange, SmoLyricParamsSer, SmoDynamicTextSer, SmoTabNote, SmoTabNoteParamsSer, SmoTabNoteParams, SmoFretText, SmoFretTextParamsSer, SmoFretTextEntry, SmoBend, SmoBendParamsSer, SmoBendStep, SmoFingering, SmoFingeringParamsSer, SmoFingeringEntry } from './noteModifiers';
 import { Ticks, Pitch, SmoAttrs, Transposable, SvgBox } from './common';
 import { FontInfo } from '../../common/vex';
 import { Note } from "vexflow_smoosic";
@@ -96,6 +96,10 @@ export interface SmoNoteParams {
      * a guitar bend, drawn on the tab note
      */
     bend?: SmoBend;
+    /**
+     * finger and string numbers on the pitches
+     */
+    fingering?: SmoFingering;
     /**
      * fill, for the pretty
      */
@@ -200,6 +204,10 @@ export interface SmoNoteParamsSer {
      */
     bend?: SmoBendParamsSer;
     /**
+     * finger and string numbers on the pitches
+     */
+    fingering?: SmoFingeringParamsSer;
+    /**
       * does this note end the secondary beam group
       */
     endSecondaryBeam: boolean;
@@ -288,6 +296,7 @@ export declare class SmoNote implements Transposable {
     tabNote?: SmoTabNote;
     fretText?: SmoFretText;
     bend?: SmoBend;
+    fingering?: SmoFingering;
     clef: string;
     clefNote: SmoClefChange | null;
     graceNotes: SmoGraceNote[];
@@ -416,6 +425,23 @@ export declare class SmoNote implements Transposable {
      */
     setFretText(texts: SmoFretTextEntry[]): void;
     clearFretText(): void;
+    /**
+     * Set the finger and string numbers on the pitches.  An empty list removes them.
+     * @param entries one entry per pitch that has a finger or string number
+     */
+    setFingering(entries: Partial<SmoFingeringEntry>[]): void;
+    /**
+     * After the pitches change, move each finger and string number to the new index of its pitch, and
+     * drop the ones whose pitch is gone.  Pitches are matched by object, so pass the pitch array as it
+     * was before the change (a copy of the array, not of the pitches).
+     * @param before the pitch objects before the change, in their old order
+     */
+    remapFingering(before: Pitch[]): void;
+    /**
+     * Remove one pitch of a chord, with its finger and string numbers
+     * @param index the pitch to remove
+     */
+    removePitchAt(index: number): void;
     /**
      * Set the guitar bend on the note.  An empty phrase removes it.
      * @param phrase the steps of the bend

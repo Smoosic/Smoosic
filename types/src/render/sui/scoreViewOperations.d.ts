@@ -7,7 +7,7 @@ import { KeyEvent, SvgBox, Pitch, PitchLetter } from '../../smo/data/common';
 import { SmoRenderConfiguration } from './configuration';
 import { SmoSystemGroup, SmoPageLayout, SmoGlobalLayout, SmoAudioPlayerSettings, SmoScorePreferences, SmoScoreInfo } from '../../smo/data/scoreModifiers';
 import { SmoTextGroup } from '../../smo/data/scoreText';
-import { SmoDynamicText, SmoGraceNote, SmoArticulation, SmoOrnament, SmoLyric, SmoArpeggioType, SmoClefChange, SmoTabNote, SmoFretTextEntry, SmoBendStep } from '../../smo/data/noteModifiers';
+import { SmoDynamicText, SmoGraceNote, SmoArticulation, SmoOrnament, SmoLyric, SmoArpeggioType, SmoClefChange, SmoTabNote, SmoFretTextEntry, SmoBendStep, SmoFingeringEntry, SmoOrnamentOptions } from '../../smo/data/noteModifiers';
 import { SmoTempo, SmoVolta, SmoRehearsalMark, SmoMeasureFormat, SmoTimeSignature } from '../../smo/data/measureModifiers';
 import { UndoBuffer } from '../../smo/xform/undo';
 import { createStaffModifierType, MakeTupletOperation } from '../../smo/xform/operations';
@@ -231,6 +231,16 @@ export declare class SuiScoreViewOperations extends SuiScoreView {
      * @param texts text for each pitch position that has some
      */
     setFretText(texts: SmoFretTextEntry[]): Promise<void>;
+    /**
+     * Set the accidentals above and below, and delayed, on the trills, mordents and turns of the selected notes
+     * @param options the fields to set; fields left out are unchanged
+     */
+    setOrnamentOptions(options: SmoOrnamentOptions): Promise<void>;
+    /**
+     * Set the finger and string numbers on the selected notes, by pitch position.  An empty list removes them.
+     * @param entries one entry per pitch position that has a finger or string number
+     */
+    setFingering(entries: Partial<SmoFingeringEntry>[]): Promise<void>;
     /**
      * Set the guitar bend on the selected notes.  An empty phrase removes it.
      * @param phrase the steps of the bend

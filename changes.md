@@ -1,6 +1,21 @@
 <sub>[Github site](https://github.com/smoosic) | [change notes](https://smoosic.github.io//Smoosic/changes.html) | [application](https://smoosic.github.io//Smoosic/release/html/smoosic.html)<sub> 
 
 
+## 12-04-2026
+Ornament accidentals and delayed ornaments (GitHub issue #79, split from #1), and finger and string numbers (#15).
+
+* **Ornament accidentals:** Notes > Ornaments has an accidental above and an accidental below for trills, mordents and turns, drawn small over and under the ornament.  The controls appear when a selected note has one of those ornaments (#79).
+* **Delayed ornaments:** the Delayed switch in the same dialog draws the trill, mordent or turn after the note, halfway to the next one.  This is the ornament's existing `offset: "after"`, which could be saved but not set (#79).
+* **Finger and string numbers:** Notes > Fingering has a row for each pitch of the selected note, lowest first, with a finger number (0 to 5, or T for the thumb), a string number (1 to 8) and a position for each.  OK sets them on all the selected notes, pitch by pitch.  By default finger numbers are stacked above the note, or below it in a lower voice; string numbers are circled, above the note.  Adding or removing a chord pitch keeps each number on its pitch (#15).
+* **Fixed:** VexFlow drew an ornament's accidentals to its left, and a delayed ornament before its note in a measure with a clef or time signature.
+* **Saved form** (described in SmoSchema 2.3.0):
+  * An ornament saves `accidentalAbove` and `accidentalBelow` (`"#"`, `"b"`, `"n"`, `"##"`, `"bb"`) when they are set.
+  * A note saves `fingering`: `{ "ctor": "SmoFingering", "entries": [{ "pitchIndex": 0, "finger": "1", "stringNumber": 5, "stringPosition": "below" }] }`.  Positions are saved by name; an empty finger, string 0 and the default position aren't saved.
+* **API changes.**
+  * `SmoOrnament.accidentalAbove`, `accidentalBelow`, `accidentals`, `hasOptions()`; `SmoOrnamentOptions`.
+  * `SmoFingering` (with `positions`, `normalize`, `entryFor`) and `SmoFingeringEntry`; `SmoNote.fingering`, `setFingering`, `remapFingering`, `removePitchAt`.  `SmoNote.sortPitches` and `toggleAddPitch` keep finger and string numbers on their pitch.
+  * `SmoOperation.setOrnamentOptions` and `setFingering`; view operations `setOrnamentOptions` and `setFingering`.
+
 ## 12-03-2026
 Grace notes can be edited like notes (GitHub issue #73 and #74–#77).
 
