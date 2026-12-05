@@ -4,6 +4,7 @@ import { SuiOscillator, SuiSampler, SuiOscillatorSoundfont } from './oscillator'
 import { SuiSampleMedia } from './samples';
 import { SuiScoreView } from '../sui/scoreView';
 import { SmoScore } from '../../smo/data/score';
+import { Pitch } from '../../smo/data/common';
 import { SmoSelector, SmoSelection } from '../../smo/xform/selections';
 import { SmoAudioPitch, SmoMusic } from '../../smo/data/music';
 import { SuiAudioAnimationParams } from './musicCursor';
@@ -222,20 +223,15 @@ export class SuiAudioPlayer {
             selector 
           }
 
-          for (let x = 0; x < smoNote.audioData.playedNotes.length; ++x) {
-            const playedNote = smoNote.audioData.playedNotes[x];
-            const noteDuration = (playedNote.duration * sPerTick);
-            smoNote.getMicrotones();
-            const volume = smoNote.audioData.volume.length > x ? smoNote.audioData.volume[x] : 0;
-            soundData.volume = Math.max(soundData.volume, volume);
-            const oscData: OscAudioData = {
-              pitches: [],
-              duration: noteDuration,
-              durationPct: playedNote.durationPct,
-              delay
-            };
-            playedNote.pitches.forEach((pitch, pitchIx:number) => {
-              const { midinumber, detune, frequency } = SmoMusic.midiNumberAndDetuneFromPitch(pitch, xpose, smoNote.getMicrotone(pitchIx));
+          // A played pitch gets the microtone of the written pitch it is; an ornament's neighbour notes get none
+          const microtoneFor = (pitch: Pitch) => {
+            const written = smoNote.pitches.findIndex((pp) =>
+              pp.letter === pitch.letter && pp.accidental === pitch.accidental && pp.octave === pitch.octave);
+            return written >= 0 ? smoNote.getMicrotone(written) : undefined;
+          }
+          const addPitches = (oscData: OscAudioData, pitches: Pitch[]) => {
+            pitches.forEach((pitch) => {
+              const { midinumber, detune, frequency } = SmoMusic.midiNumberAndDetuneFromPitch(pitch, xpose, microtoneFor(pitch));
               const midiFreq: midiFrequency = { midinumber, detune };
               const freqRound = Math.round(frequency);
               if (!freqDuplicates[curTick]) {
@@ -252,7 +248,33 @@ export class SuiAudioPlayer {
                 voiceCount[curTick] += 1;
               }
             });
+          }
+          const playedNotes = smoNote.audioData.playedNotes;
+          for (let x = 0; x < playedNotes.length; ++x) {
+            const playedNote = playedNotes[x];
+            const noteDuration = (playedNote.duration * sPerTick);
+            const volume = smoNote.audioData.volume.length > x ? smoNote.audioData.volume[x] : 0;
+            soundData.volume = Math.max(soundData.volume, volume);
+            const oscData: OscAudioData = {
+              pitches: [],
+              duration: noteDuration,
+              durationPct: playedNote.durationPct,
+              delay
+            };
+            addPitches(oscData, playedNote.pitches);
             soundData.frequencies.push(oscData);
+            // Pitches held from here to the end of the note, e.g. under an ornamented top pitch
+            if (playedNote.holdPitches && playedNote.holdPitches.length) {
+              const heldTicks = playedNotes.slice(x).map((pn) => pn.duration).reduce((a, b) => a + b, 0);
+              const heldData: OscAudioData = {
+                pitches: [],
+                duration: heldTicks * sPerTick,
+                durationPct: playedNotes[playedNotes.length - 1].durationPct,
+                delay
+              };
+              addPitches(heldData, playedNote.holdPitches);
+              soundData.frequencies.push(heldData);
+            }
             delay += noteDuration;
           }
           

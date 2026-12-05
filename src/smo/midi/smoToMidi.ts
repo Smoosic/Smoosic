@@ -192,9 +192,15 @@ export class SmoToMidi {
             }
             for (let nix = 0; nix < voice.notes.length; ++nix) {
               const note = voice.notes[nix];
+              // pitches held to the end of the note, e.g. under an ornamented top pitch
+              let heldPitches: string[] = [];
+              // ticks of the note played so far; each played note is rounded from where it starts,
+              // so that short ornament notes don't add up to more or less than the note
+              let playedTicks = 0;
               for (let sndix = 0; sndix < note.audioData.playedNotes.length; ++sndix) {
                 const snd = note.audioData.playedNotes[sndix];
-                const duration = Math.round(beatTime * (snd.duration / 4096));
+                const duration = Math.round(beatTime * ((playedTicks + snd.duration) / 4096)) - Math.round(beatTime * (playedTicks / 4096));
+                playedTicks += snd.duration;
                 const silenceTime = duration - Math.round(duration * snd.durationPct);
                 const soundTime = duration - silenceTime;
                 // Note: we calculate detune, but MIDI note needs a midi number.  We could support it maybe
@@ -214,6 +220,12 @@ export class SmoToMidi {
                   });
                   track.addEvent(rest);
                 } else {
+                  if (snd.holdPitches && snd.holdPitches.length) {
+                    heldPitches = SmoMusic.smoPitchesToMidiStrings(snd.holdPitches, -1 * measure.transposeIndex);
+                    heldPitches.forEach((pitch) => {
+                      track.addEvent(new Writer.NoteOnEvent({ channel, pitch, velocity, wait: 'T0' }));
+                    });
+                  }
                   const midiNote = new Writer.NoteEvent({
                     channel,
                     pitch: midiPitches,
@@ -232,6 +244,9 @@ export class SmoToMidi {
                   }
                 }
               }
+              heldPitches.forEach((pitch) => {
+                track.addEvent(new Writer.NoteOffEvent({ channel, pitch, velocity: 0, duration: 'T0', delta: 0 }));
+              });
             }
           }
         }
