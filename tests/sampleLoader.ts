@@ -129,6 +129,128 @@ const reset = async () => {
   warnings.length = 0;
 };
 
+// --- the download that gives up when no data arrives ---
+interface FakeDownload {
+  /** the signal the loader passed to fetch */
+  signal: AbortSignal,
+  /** deliver the response, without any of its body */
+  respond: () => void,
+  /** make fetch itself fail */
+  fail: (err: Error) => void,
+  /** deliver one piece of the body */
+  send: (text: string) => void,
+  /** end the body */
+  end: () => void
+}
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+/**
+ * Replace fetch with one download that the test delivers by hand.  Like the real one, it
+ * fails with the signal's reason when the signal aborts.
+ */
+const fakeDownload = (): FakeDownload => {
+  const download: any = {};
+  const parts: any[] = [];
+  let takePart: ((part: any) => void) | null = null;
+  let failRead: ((err: any) => void) | null = null;
+  const deliver = (part: any) => {
+    const take = takePart;
+    takePart = null;
+    if (take) {
+      take(part);
+    } else {
+      parts.push(part);
+    }
+  };
+  download.send = (text: string) => deliver({ done: false, value: new TextEncoder().encode(text) });
+  download.end = () => deliver({ done: true, value: undefined });
+  const reader = {
+    read: () => new Promise((resolve, reject) => {
+      if (parts.length > 0) {
+        resolve(parts.shift());
+      } else {
+        takePart = resolve;
+        failRead = reject;
+      }
+    })
+  };
+  (globalThis as any).fetch = (url: string, init: any) => new Promise((resolve, reject) => {
+    download.signal = init.signal;
+    init.signal.addEventListener('abort', () => {
+      reject(init.signal.reason);
+      if (failRead) {
+        failRead(init.signal.reason);
+      }
+    });
+    download.respond = () => resolve({ status: 200, body: { getReader: () => reader } });
+    download.fail = reject;
+  });
+  return download;
+};
+const fetchChecks = async () => {
+  const realFetch = (globalThis as any).fetch;
+  const realLimit = SuiSampleMedia.maxDownloadStall;
+  const limit = 60;
+  const url = 'https://example.invalid/violin-ogg.js';
+  SuiSampleMedia.maxDownloadStall = limit;
+
+  // F1: the limit is on the time without data, not on the whole download
+  let download = fakeDownload();
+  let response: any = null;
+  let error: any = null;
+  let started = Date.now();
+  const whole = SuiSampleMedia.fetchSamples(url).then((got) => { response = got; }, (err) => { error = err; });
+  await sleep(20);
+  download.respond();
+  await sleep(20);
+  download.send('MIDI.');
+  await sleep(20);
+  download.send('Soundfont');
+  await sleep(20);
+  download.end();
+  await whole;
+  const text = response ? await response.text() : '';
+  check('F1 a download that keeps delivering outlasts the limit', Date.now() - started > limit && error === null, `${error}`);
+  check('F1 and returns all of it', text === 'MIDI.Soundfont' && response.status === 200, text);
+  await sleep(limit + 30);
+  check('F1 nothing is aborted once it is done', !download.signal.aborted);
+
+  // F2: no answer at all
+  download = fakeDownload();
+  error = null;
+  started = Date.now();
+  await SuiSampleMedia.fetchSamples(url).then(() => {}, (err) => { error = err; });
+  check('F2 no answer: it gives up after the limit', error !== null && Date.now() - started >= limit - 5, `${Date.now() - started}`);
+  check('F2 says why', `${error}`.indexOf('no data for 0.06 seconds') >= 0, `${error}`);
+  check('F2 and aborts the request', download.signal.aborted);
+
+  // F3: the body stops part way
+  download = fakeDownload();
+  error = null;
+  const partial = SuiSampleMedia.fetchSamples(url).then(() => {}, (err) => { error = err; });
+  await sleep(20);
+  download.respond();
+  await sleep(20);
+  download.send('MIDI.');
+  started = Date.now();
+  await partial;
+  check('F3 a body that stops: it gives up after the limit', `${error}`.indexOf('no data') >= 0 && Date.now() - started >= limit - 5, `${error}`);
+  check('F3 and aborts the request', download.signal.aborted);
+
+  // F4: an ordinary failure is passed on
+  download = fakeDownload();
+  error = null;
+  const noNetwork = new Error('no network');
+  const failed = SuiSampleMedia.fetchSamples(url).then(() => {}, (err) => { error = err; });
+  download.fail(noNetwork);
+  await failed;
+  check('F4 a failed request fails with its own error', error === noNetwork, `${error}`);
+  await sleep(limit + 30);
+  check('F4 and nothing is aborted afterwards', !download.signal.aborted);
+
+  (globalThis as any).fetch = realFetch;
+  SuiSampleMedia.maxDownloadStall = realLimit;
+};
+
 const loaderChecks = async () => {
   // L1: nothing is fetched until loading is turned on
   SuiSampleMedia.setScoreInstruments(['piano']);
@@ -207,6 +329,7 @@ const loaderChecks = async () => {
   SuiSampleMedia.setScoreInstruments(['trumpet', 'tuba']);
   await tick();
   SuiSampleMedia.setScoreInstruments(['trumpet']);
+  check('L7 an instrument dropped before its turn stops waiting at once', loading() === 'trumpet', loading());
   made[0].finish();
   await tick();
   check('L7 an instrument dropped before its turn is never fetched', madeKeys() === 'trumpet' && loading() === '', madeKeys());
@@ -298,6 +421,42 @@ const loaderChecks = async () => {
   await tick();
   check('L12 settled when the last one arrives', quiet && loaded() === 'bass,piano', loaded());
   await reset();
+
+  // L14: the player's instruments go ahead of the score's that are still waiting
+  SuiSampleMedia.setAutoLoad(true);
+  SuiSampleMedia.setScoreInstruments(['piano', 'violin', 'cello', 'flute']);
+  await tick();
+  let fluteReady = false;
+  SuiSampleMedia.holdInstruments(['flute']).then(() => { fluteReady = true; });
+  await tick();
+  check('L14 a hold does not cut in on the load in flight', madeKeys() === 'piano' && !fluteReady, madeKeys());
+  check('L14 the held instrument is listed first', SuiSampleMedia.status().needed.join(',') === 'flute,piano,violin,cello',
+    SuiSampleMedia.status().needed.join(','));
+  made[0].finish();
+  await tick();
+  check('L14 the held instrument loads next', madeKeys() === 'piano,flute' && !fluteReady, madeKeys());
+  made[1].finish();
+  await tick();
+  check('L14 the wait ends when it arrives, before the rest', fluteReady && loaded() === 'flute,piano', loaded());
+  await finishAll();
+  check('L14 the rest follow in score order', madeKeys() === 'piano,flute,violin,cello', madeKeys());
+  check('L14 and all end loaded', loaded() === 'cello,flute,piano,violin', loaded());
+  await reset();
+
+  // L15: a hold that ends before its instrument's turn leaves the score's order
+  SuiSampleMedia.setAutoLoad(true);
+  SuiSampleMedia.setScoreInstruments(['piano', 'violin', 'cello', 'flute']);
+  await tick();
+  SuiSampleMedia.holdInstruments(['flute']);
+  SuiSampleMedia.releaseHold();
+  made[0].finish();
+  await tick();
+  check('L15 after the hold is released the score order is back', madeKeys() === 'piano,violin', madeKeys());
+  await finishAll();
+  check('L15 and the instrument still loads for the score', madeKeys() === 'piano,violin,cello,flute' && loaded() === 'cello,flute,piano,violin', madeKeys());
+  await reset();
+
+  await fetchChecks();
 
   // L13: samplePromise loads everything and keeps it.  Last, because it cannot be undone.
   const all = Object.keys(instrumentSampleMap);

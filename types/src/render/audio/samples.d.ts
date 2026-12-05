@@ -1,5 +1,6 @@
 import { SmoOscillatorInfo } from '../../smo/data/staffModifiers';
 import { Soundfont } from 'smplr';
+import type { StorageResponse } from 'smplr';
 export declare const instrumentSampleMap: Record<string, string>;
 /**
  * The samplers that are ready to play, by Smoosic instrument key.  Only {@link SuiSampleMedia}
@@ -65,6 +66,10 @@ export interface SampleLoaderStatus {
  *
  * The first two count only once {@link SuiSampleMedia.setAutoLoad} has turned loading on, so
  * a page that only displays a score downloads nothing.
+ *
+ * Instruments load one at a time.  When one finishes, the next is chosen from those still
+ * waiting: the player's first, then the score's.  A download that receives no data for
+ * {@link SuiSampleMedia.maxDownloadStall} is given up, so it cannot hold back the rest.
  * @category SuiAudio
  */
 export declare class SuiSampleMedia {
@@ -79,8 +84,14 @@ export declare class SuiSampleMedia {
     private static scoreKeys;
     private static heldKeys;
     private static pinnedKeys;
+    /**
+     * The longest a sample download may go without receiving any data, in milliseconds.  After
+     * that it counts as failed, and the next instrument loads.
+     */
+    static maxDownloadStall: number;
     private static loading;
-    private static loadQueue;
+    private static loadEnded;
+    private static activeKey;
     private static endHoldWait;
     static getFamilyForInstrument(instKey: string): string;
     /**
@@ -124,6 +135,13 @@ export declare class SuiSampleMedia {
      */
     static createSampler(key: string): Soundfont;
     /**
+     * Download a sample file for the audio library, giving up if no data arrives for
+     * {@link SuiSampleMedia.maxDownloadStall}.  The limit is on the time without data and not on
+     * the whole download, so a slow connection that keeps delivering is left to finish.
+     * @returns the response once all of it has arrived.  Rejects if the download fails or stalls.
+     */
+    static fetchSamples(url: string): Promise<StorageResponse>;
+    /**
      * Send a loaded sampler to the reverb.  There is one reverb for all instruments: a reverb
      * cannot be removed once created, so one per instrument would pile up as instruments
      * come and go.
@@ -141,6 +159,8 @@ export declare class SuiSampleMedia {
     private static neededKeys;
     private static finishHoldWait;
     private static reconcile;
+    private static startNextLoad;
+    private static endLoad;
     private static loadInstrument;
     private static releaseSampler;
 }

@@ -12,6 +12,7 @@ import {
   Reverb,
   Soundfont2Sampler,
 } from 'smplr';
+import type { StorageResponse } from 'smplr';
 
 export const instrumentSampleMap: Record<string, string> = {
   'piano':'acoustic_grand_piano',
@@ -101,6 +102,10 @@ export interface SampleLoaderStatus {
  *
  * The first two count only once {@link SuiSampleMedia.setAutoLoad} has turned loading on, so
  * a page that only displays a score downloads nothing.
+ *
+ * Instruments load one at a time.  When one finishes, the next is chosen from those still
+ * waiting: the player's first, then the score's.  A download that receives no data for
+ * {@link SuiSampleMedia.maxDownloadStall} is given up, so it cannot hold back the rest.
  * @category SuiAudio
  */
 export class SuiSampleMedia {
@@ -115,10 +120,18 @@ export class SuiSampleMedia {
   private static scoreKeys: string[] = [];
   private static heldKeys: string[] = [];
   private static pinnedKeys: string[] = [];
-  // loads that are running or waiting their turn.  These promises never reject.
+  /**
+   * The longest a sample download may go without receiving any data, in milliseconds.  After
+   * that it counts as failed, and the next instrument loads.
+   */
+  static maxDownloadStall: number = 10000;
+  // The instrument being fetched, and those waiting their turn.  Each promise resolves when
+  // that instrument is loaded, has failed, or is no longer needed.  These promises never reject.
   private static loading: Record<string, Promise<void>> = Object.create(null);
-  // instruments load one after another: each decodes to about 100 MB.
-  private static loadQueue: Promise<void> = Promise.resolve();
+  // resolves the promise in `loading` for the same key
+  private static loadEnded: Record<string, () => void> = Object.create(null);
+  // the one instrument being fetched.  Instruments load one at a time: each decodes to about 100 MB.
+  private static activeKey: string | null = null;
   private static endHoldWait: (() => void) | null = null;
   static getFamilyForInstrument(instKey: string): string {
     const sound = SuiSampleMedia.instrumentChooser[instKey];
@@ -225,9 +238,51 @@ export class SuiSampleMedia {
    * library, so a test can replace them.
    */
   static createSampler(key: string): Soundfont {
-    const options = key === 'percussion' ?
+    const source = key === 'percussion' ?
       { instrumentUrl: percussionSampleUrl } : { instrument: instrumentSampleMap[key] };
-    return new Soundfont(SuiSampleMedia.audio, options);
+    return new Soundfont(SuiSampleMedia.audio, { ...source, storage: { fetch: SuiSampleMedia.fetchSamples } });
+  }
+  /**
+   * Download a sample file for the audio library, giving up if no data arrives for
+   * {@link SuiSampleMedia.maxDownloadStall}.  The limit is on the time without data and not on
+   * the whole download, so a slow connection that keeps delivering is left to finish.
+   * @returns the response once all of it has arrived.  Rejects if the download fails or stalls.
+   */
+  static async fetchSamples(url: string): Promise<StorageResponse> {
+    const limit = SuiSampleMedia.maxDownloadStall;
+    const stalled = new Error(`no data for ${limit / 1000} seconds`);
+    const abort = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined = undefined;
+    const dataArrived = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => abort.abort(stalled), limit);
+    };
+    try {
+      dataArrived();
+      const response = await fetch(url, { signal: abort.signal });
+      const chunks: BlobPart[] = [];
+      const reader = response.body ? response.body.getReader() : null;
+      while (reader) {
+        dataArrived();
+        const part = await reader.read();
+        if (part.done) {
+          break;
+        }
+        chunks.push(part.value);
+      }
+      const body = new Blob(chunks);
+      return {
+        status: response.status,
+        text: () => body.text(),
+        arrayBuffer: () => body.arrayBuffer(),
+        json: async () => JSON.parse(await body.text())
+      };
+    } catch (err) {
+      // an abort is reported in different ways; say what happened
+      throw abort.signal.aborted ? stalled : err;
+    } finally {
+      clearTimeout(timer);
+    }
   }
   /**
    * Send a loaded sampler to the reverb.  There is one reverb for all instruments: a reverb
@@ -280,7 +335,7 @@ export class SuiSampleMedia {
       endWait();
     }
   }
-  // Make what is loaded match what is needed: release the rest, and start loading what is missing.
+  // Make what is loaded match what is needed: release the rest, and queue what is missing.
   private static reconcile() {
     const needed = SuiSampleMedia.neededKeys();
     Object.keys(loadedSoundfonts).forEach((key) => {
@@ -292,44 +347,72 @@ export class SuiSampleMedia {
     });
     needed.forEach((key) => {
       if (!loadedSoundfonts[key] && !SuiSampleMedia.loading[key]) {
-        const load = SuiSampleMedia.loadQueue.then(() => SuiSampleMedia.loadInstrument(key));
-        SuiSampleMedia.loading[key] = load;
-        SuiSampleMedia.loadQueue = load;
+        SuiSampleMedia.loading[key] = new Promise<void>((resolve) => {
+          SuiSampleMedia.loadEnded[key] = resolve;
+        });
       }
     });
+    // An instrument that is waiting and no longer needed is never fetched.  The one being
+    // fetched is left to finish: see loadInstrument.
+    Object.keys(SuiSampleMedia.loading).forEach((key) => {
+      if (key !== SuiSampleMedia.activeKey && needed.indexOf(key) < 0) {
+        SuiSampleMedia.endLoad(key);
+      }
+    });
+    SuiSampleMedia.startNextLoad();
   }
-  // Load one instrument.  What is needed can change while this waits its turn or fetches, so it
-  // is checked before and after.  A failure is logged, and the next reconcile tries again.
+  // Start fetching the next instrument, unless one is being fetched.  The order is decided here
+  // and not when an instrument is queued, so one the player asks for later still goes ahead of
+  // the score's: neededKeys lists the player's first.
+  private static startNextLoad() {
+    if (SuiSampleMedia.activeKey !== null) {
+      return;
+    }
+    const next = SuiSampleMedia.neededKeys().find((key) => !!SuiSampleMedia.loading[key]);
+    if (next !== undefined) {
+      SuiSampleMedia.activeKey = next;
+      SuiSampleMedia.loadInstrument(next);
+    }
+  }
+  // The load for this instrument is over, whatever came of it.
+  private static endLoad(key: string) {
+    const ended = SuiSampleMedia.loadEnded[key];
+    delete SuiSampleMedia.loading[key];
+    delete SuiSampleMedia.loadEnded[key];
+    if (ended) {
+      ended();
+    }
+  }
+  // Fetch one instrument, then start the next.  What is needed can change during the fetch, so
+  // it is checked again afterwards.  A failure is logged, and the next reconcile tries again.
+  // This never rejects.
   private static async loadInstrument(key: string): Promise<void> {
     let sampler: Soundfont | null = null;
-    if (SuiSampleMedia.neededKeys().indexOf(key) >= 0) {
-      try {
-        sampler = SuiSampleMedia.createSampler(key);
-        await sampler.load;
-      } catch (err) {
-        console.warn(`could not load the samples for ${key}: ${err}`);
-        if (sampler) {
-          SuiSampleMedia.releaseSampler(key, sampler);
-        }
-        sampler = null;
+    try {
+      sampler = SuiSampleMedia.createSampler(key);
+      await sampler.load;
+    } catch (err) {
+      console.warn(`could not load the samples for ${key}: ${err}`);
+      if (sampler) {
+        SuiSampleMedia.releaseSampler(key, sampler);
       }
-    }
-    delete SuiSampleMedia.loading[key];
-    if (!sampler) {
-      return;
+      sampler = null;
     }
     // A sampler is only released once its load has finished.  Released sooner, it would go on
     // filling its buffers, and they could not be freed.
-    if (SuiSampleMedia.neededKeys().indexOf(key) < 0) {
+    if (sampler && SuiSampleMedia.neededKeys().indexOf(key) < 0) {
       SuiSampleMedia.releaseSampler(key, sampler);
-      return;
+    } else if (sampler) {
+      try {
+        SuiSampleMedia.connectEffects(sampler);
+      } catch (err) {
+        console.warn(`could not add reverb to ${key}: ${err}`);
+      }
+      loadedSoundfonts[key] = sampler;
     }
-    try {
-      SuiSampleMedia.connectEffects(sampler);
-    } catch (err) {
-      console.warn(`could not add reverb to ${key}: ${err}`);
-    }
-    loadedSoundfonts[key] = sampler;
+    SuiSampleMedia.activeKey = null;
+    SuiSampleMedia.endLoad(key);
+    SuiSampleMedia.startNextLoad();
   }
   // stop() first: it clears the notes the sampler has scheduled.  disconnect() alone frees the
   // buffers and leaves those notes to throw when their time comes.
