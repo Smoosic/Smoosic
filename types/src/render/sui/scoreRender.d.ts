@@ -2,7 +2,8 @@ import { SvgBox, SvgPoint } from '../../smo/data/common';
 import { SmoMeasure } from '../../smo/data/measure';
 import { SmoScore } from '../../smo/data/score';
 import { SmoTextGroup } from '../../smo/data/scoreText';
-import { SmoSelection } from '../../smo/xform/selections';
+import { SmoSelection, SmoSelector } from '../../smo/xform/selections';
+import { SmoNote } from '../../smo/data/note';
 import { SmoSystemStaff } from '../../smo/data/systemStaff';
 import { StaffModifierBase } from '../../smo/data/staffModifiers';
 import { SuiMapper } from './mapper';
@@ -12,6 +13,7 @@ import { layoutDebug } from './layoutDebug';
 import { SmoRenderConfiguration, SuiNavigation } from './configuration';
 import { UndoBuffer } from '../../smo/xform/undo';
 import { SvgPageMap, SvgPage } from './svgPageMap';
+import { Note } from '../../common/vex';
 /**
  * a renderer creates the SVG render context for vexflow from the given element. Then it
  * renders the initial score.
@@ -81,6 +83,11 @@ export declare class SuiScoreRender {
     _renderNextSystemPromise(systemIx: number, keys: number[], printing: boolean): Promise<unknown>;
     _renderNextSystem(lineIx: number, keys: number[], printing: boolean): Promise<void>;
     unrenderMeasure(measure: SmoMeasure): void;
+    /**
+     * If a slur end points at a grace note that was drawn with its note, return the grace note;
+     * otherwise the note's own VexFlow note.
+     */
+    graceVexNote(selector: SmoSelector, note: SmoNote | null, vexNote: Note | null): Note | null;
     renderModifiers(staff: SmoSystemStaff, system: VxSystem): StaffModifierBase[];
     drawPageLines(): void;
     replaceSelection(staffMap: Record<number | string, {

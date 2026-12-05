@@ -91,7 +91,7 @@ const messy = JSON.parse(JSON.stringify(numeric));
 const firstNote = messy.staves[0].measures[0].voices[0].notes[0];  // a tuplet note, which saves its ticks
 firstNote.ticks.numerator = String(firstNote.ticks.numerator);
 firstNote.fillStyle = '#aaaaaa7f';
-const slurJson = messy.staves[0].modifiers.find((mm: any) => mm.ctor === 'SmoSlur');
+const slurJson = messy.staves[0].modifiers.find((mm: any) => mm.ctor === 'SmoSlur' && mm.startSelector.measure === 4);
 // the same position, as text, the way some older scores have it (AUTO is the default, so it may not be there)
 const slurPosition = typeof (slurJson.position) === 'number' ? slurJson.position : SmoSlur.positions.AUTO;
 slurJson.position = String(slurPosition);
@@ -104,18 +104,18 @@ lyricJson.translateX = lyricJson.translateX + 0.25;
 // an old lyric font, copied from the score's font list, with pointSize instead of size
 lyricJson.fontInfo = { family: 'times', pointSize: 12, purpose: 4, name: 'lyrics', custom: false, style: 'normal', weight: 'normal' };
 const fromMessy = saveDocument(load(messy));
-const slurOut = fromMessy.staves[0].modifiers.find((mm: any) => mm.ctor === 'SmoSlur');
+const slurOut = fromMessy.staves[0].modifiers.find((mm: any) => mm.ctor === 'SmoSlur' && mm.startSelector.measure === 4);
 checks.check('a number saved as text loads as a number', fromMessy.staves[0].measures[0].voices[0].notes[0].ticks.numerator === Number(firstNote.ticks.numerator));
-const slurCurrent = current.staves[0].modifiers.find((mm: any) => mm.ctor === 'SmoSlur');
+const slurCurrent = current.staves[0].modifiers.find((mm: any) => mm.ctor === 'SmoSlur' && mm.startSelector.measure === 4);
 checks.check('an enumeration saved as text loads by its number', slurOut.position === slurCurrent.position
-  && (load(messy).staves[0].modifiers.find((mm) => mm.ctor === 'SmoSlur') as SmoSlur).position === slurPosition);
+  && (load(messy).staves[0].modifiers.find((mm) => mm.ctor === 'SmoSlur' && mm.startSelector.measure === 4) as SmoSlur).position === slurPosition);
 checks.check('fractional offsets are saved as whole numbers', slurOut.cp1y === Math.round(slurJson.cp1y));
 checks.check('the old display state and extra font properties are not saved again', withoutVersion(fromMessy) === expected);
 checks.strict('a messy older score saves valid in strict mode', fromMessy);
 
 // --- names and numbers that don't mean anything fall back to the defaults
 const unknown = JSON.parse(JSON.stringify(current));
-const unknownSlur = unknown.staves[0].modifiers.find((mm: any) => mm.ctor === 'SmoSlur');
+const unknownSlur = unknown.staves[0].modifiers.find((mm: any) => mm.ctor === 'SmoSlur' && mm.startSelector.measure === 4);
 unknownSlur.orientation = 'sideways';
 const unknownBarline = unknown.staves[0].measures[3].modifiers.find((mm: any) => mm.ctor === 'SmoBarline');
 unknownBarline.barline = 'fancyBar';
@@ -127,7 +127,7 @@ try {
 }
 checks.check('a score with an unknown enumeration name loads', loadedUnknown !== null);
 if (loadedUnknown) {
-  const slur = loadedUnknown.staves[0].modifiers.find((mm) => mm.ctor === 'SmoSlur') as SmoSlur;
+  const slur = loadedUnknown.staves[0].modifiers.find((mm) => mm.ctor === 'SmoSlur' && mm.startSelector.measure === 4) as SmoSlur;
   checks.check('an unknown name falls back to the default', slur.orientation === SmoSlur.defaults.orientation);
   const result = validateStrict(saveDocument(loadedUnknown));
   checks.check('and the score saves valid in strict mode', result.valid, formatErrors(result.errors));

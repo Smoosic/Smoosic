@@ -464,6 +464,23 @@ export class VxSystem {
       if (SmoSelector.lt(smoEnd.selector, slur.endSelector)) {
         slurX += 15;
       }
+      // A slur with an end on a grace note is small: from note head to note head, on the side away from
+      // the grace note's stem.  The slur's own offsets and control points adjust it from there.
+      const graceEnd = [vxStart, vxEnd].find((nn) => nn instanceof VF.GraceNote) as StemmableNote | undefined;
+      if (graceEnd) {
+        startPosition = SmoSlur.positions.HEAD;
+        endPosition = SmoSlur.positions.HEAD;
+        if (slur.orientation === SmoSlur.orientations.AUTO) {
+          openingDirection = graceEnd.getStemDirection() === VF.Stem.UP ? 'up' : 'down';
+        } else {
+          openingDirection = slur.orientation === SmoSlur.orientations.UP ? 'down' : 'up';
+        }
+        const defs = SmoSlur.defaults;
+        yOffset = 4 + slur.yOffset - defs.yOffset;
+        slurX = -4 + slur.xOffset - defs.xOffset;
+        svgPoint[0] = { x: slur.cp1x - defs.cp1x, y: 6 + slur.cp1y - defs.cp1y } as SVGPoint;
+        svgPoint[1] = { x: slur.cp2x - defs.cp2x, y: 6 + slur.cp2y - defs.cp2y } as SVGPoint;
+      }
       const smoVexSlurParams = {
         vxStart, vxEnd,
         thickness: slur.thickness,

@@ -8,7 +8,7 @@ import { SuiScoreViewOperations } from '../render/sui/scoreViewOperations';
 import { BrowserEventSource } from '../ui/eventSource';
 import { SuiKeyCommands } from './keyCommands';
 import { KeyBinding, ModalEventHandler } from './common';
-import { ModifierTab } from '../smo/xform/selections';
+import { ModifierTab, SmoSelector } from '../smo/xform/selections';
 import { SuiMenuManager } from '../ui/menus/manager';
 import { SmoConfiguration } from './configuration';
 import { NoteEntryCaret } from '../render/sui/NoteEntryCaret';
@@ -69,6 +69,11 @@ export declare class SuiEventHandler implements ModalEventHandler {
     createPiano(): void;
     resizeEvent(): void;
     createModifierDialog(modifierSelection: ModifierTab): import("./exports").SuiDialogBase | null;
+    /**
+     * Grace note mode is on while grace notes are selected: open the grace note dialog when one becomes
+     * selected (by a click or Alt+arrow), and let it update or close itself for the new selection.
+     */
+    syncGraceNoteMode(): Promise<void>;
     trackerModifierSelect(ev: KeyEvent): void;
     bindResize(): void;
     get renderElement(): Element;
@@ -80,6 +85,14 @@ export declare class SuiEventHandler implements ModalEventHandler {
     handleMetaKeyDown(evdata: any): void;
     evKey(evdata: any): Promise<void>;
     mouseMove(ev: any): void;
+    /**
+     * The grace note of a selected note that a click landed on, if any.  The note entry caret covers the
+     * selected note and its grace notes, so these clicks are found before the caret gets them.
+     */
+    clickedGraceNote(ev: any): {
+        selector: SmoSelector;
+        index: number;
+    } | null;
     mouseClick(ev: any): Promise<void>;
     mouseUp(ev: any): void;
     mouseDown(ev: any): Promise<void>;

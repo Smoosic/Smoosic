@@ -320,6 +320,25 @@ export class SmoSystemStaff implements SmoObjectParams {
     }
     return params;
   }
+  /**
+   * A single `pitches` entry in a slur's selector points at a grace note.  Slurs saved before that
+   * sometimes kept the pitch that was selected when the slur was made.  On a note without grace notes
+   * the entry can't mean a grace note, so clear it; then adding a grace note later doesn't move the slur.
+   * @param slur the slur being loaded
+   * @param staffId the staff being loaded
+   * @param measures the staff's measures
+   */
+  static clearStaleSlurPitches(slur: StaffModifierBase, staffId: number, measures: SmoMeasure[]) {
+    [slur.startSelector, slur.endSelector].forEach((selector) => {
+      if (!selector || !Array.isArray(selector.pitches) || selector.pitches.length === 0 || selector.staff !== staffId) {
+        return;
+      }
+      const note = measures[selector.measure]?.voices[selector.voice ?? 0]?.notes[selector.tick];
+      if (note && note.graceNotes.length === 0) {
+        selector.pitches = [];
+      }
+    });
+  }
   // ### deserialize
   // parse formerly serialized staff.
   static deserialize(jsonObj: SmoSystemStaffParamsSer, transposeInstruments: boolean): SmoSystemStaff {
@@ -415,6 +434,9 @@ export class SmoSystemStaff implements SmoObjectParams {
         if (mod.ctor === 'SmoStaffTextBracket') {
           params.textBrackets!.push(mod as SmoStaffTextBracket);
         } else {
+          if (mod.ctor === 'SmoSlur') {
+            SmoSystemStaff.clearStaleSlurPitches(mod, params.staffId, params.measures);
+          }
           params.modifiers.push(mod);
         }
       });
@@ -716,7 +738,19 @@ export class SmoSystemStaff implements SmoObjectParams {
     this._setRenderableModifiers(this.renderableModifiers.filter((mod: StaffModifierBase) =>
       mod.attrs.type !== modifier.attrs.type ||
         SmoSelector.neq(mod.startSelector, modifier.startSelector) ||
-        SmoSelector.neq(mod.endSelector, modifier.endSelector)));
+        SmoSelector.neq(mod.endSelector, modifier.endSelector) ||
+        !SmoSystemStaff.sameSlurEnds(mod, modifier)));
+  }
+  /**
+   * Slurs on the same notes are different slurs if they start or end on different grace notes (a
+   * single `pitches` entry).  Other modifiers don't compare pitches.
+   */
+  static sameSlurEnds(a: StaffModifierBase, b: StaffModifierBase): boolean {
+    if (a.ctor !== 'SmoSlur' || b.ctor !== 'SmoSlur') {
+      return true;
+    }
+    const graceEnd = (sel: SmoSelector) => (Array.isArray(sel.pitches) && sel.pitches.length === 1) ? sel.pitches[0] : -1;
+    return graceEnd(a.startSelector) === graceEnd(b.startSelector) && graceEnd(a.endSelector) === graceEnd(b.endSelector);
   }
   /**
    * Remove the staff modifiers (slurs, ties, hairpins, brackets and so on) that start or end in a measure.
@@ -764,6 +798,11 @@ export class SmoSystemStaff implements SmoObjectParams {
     return rv;
   }
   getModifier(modData: any) {
+    // Several slurs can start on one note (on different grace notes), so look for the same id first
+    const byId = this.renderableModifiers.find((mod) => modData.attrs?.id && mod.attrs.id === modData.attrs.id);
+    if (byId) {
+      return byId;
+    }
     return this.renderableModifiers.find((mod) =>
       SmoSelector.eq(mod.startSelector, modData.startSelector) && mod.attrs.type === modData.attrs.type);
   }

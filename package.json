@@ -78,6 +78,7 @@
     "test:schema-library": "ts-node -P tests/tsconfig.json tests/schemaLibrary.ts",
     "test:enum-migration": "ts-node -P tests/tsconfig.json tests/enumMigration.ts",
     "test:guitar-tab": "ts-node -P tests/tsconfig.json tests/guitarTab.ts",
+    "test:grace-notes": "ts-node -P tests/tsconfig.json tests/graceNotes.ts",
     "test:demos": "npm --prefix ../Demos run check:local",
     "convert:library": "ts-node -P tests/tsconfig.json tools/convertLibrary.ts",
     "server": "node ./build/index.js",

@@ -156,6 +156,15 @@ export declare class SmoSystemStaff implements SmoObjectParams {
     static get defaultParameters(): string[];
     get renderableModifiers(): StaffModifierBase[];
     serialize(options: SmoStaffSerializationOptions): SmoSystemStaffParamsSer;
+    /**
+     * A single `pitches` entry in a slur's selector points at a grace note.  Slurs saved before that
+     * sometimes kept the pitch that was selected when the slur was made.  On a note without grace notes
+     * the entry can't mean a grace note, so clear it; then adding a grace note later doesn't move the slur.
+     * @param slur the slur being loaded
+     * @param staffId the staff being loaded
+     * @param measures the staff's measures
+     */
+    static clearStaleSlurPitches(slur: StaffModifierBase, staffId: number, measures: SmoMeasure[]): void;
     static deserialize(jsonObj: SmoSystemStaffParamsSer, transposeInstruments: boolean): SmoSystemStaff;
     /**
      * We have created a score with staff mappings.  Update the selectors in staff modifiers so that
@@ -212,6 +221,11 @@ export declare class SmoSystemStaff implements SmoObjectParams {
     _setRenderableModifiers(mods: StaffModifierBase[]): void;
     addStaffModifier(modifier: StaffModifierBase): void;
     removeStaffModifier(modifier: StaffModifierBase): void;
+    /**
+     * Slurs on the same notes are different slurs if they start or end on different grace notes (a
+     * single `pitches` entry).  Other modifiers don't compare pitches.
+     */
+    static sameSlurEnds(a: StaffModifierBase, b: StaffModifierBase): boolean;
     /**
      * Remove the staff modifiers (slurs, ties, hairpins, brackets and so on) that start or end in a measure.
      * Used when the notes of the measure are removed.  Modifiers that only pass over the measure are kept.

@@ -1,5 +1,5 @@
 import { SmoNote } from '../../smo/data/note';
-import { SmoLyric } from '../../smo/data/noteModifiers';
+import { SmoLyric, SmoGraceNote } from '../../smo/data/noteModifiers';
 import { SmoMeasure, MeasureTickmaps } from '../../smo/data/measure';
 import { Pitch } from '../../smo/data/common';
 import { StemmableNote, Note, TabNote } from '../../common/vex';
@@ -62,6 +62,15 @@ export declare class VxNote {
     addAnnotationToNote(vexNote: Note, annotation: SmoLyric, onTab?: boolean): void;
     addChordChangeToNote(vexNote: Note, lyric: SmoLyric): void;
     createLyric(): void;
+    /**
+     * Beam a note's grace notes in runs.  A grace note of a quarter or longer is never beamed and ends
+     * the run before it.  A grace note whose beamState is 'end' ends the run after itself, and
+     * 'secondary' breaks the secondary beams after it.  Runs of two or more are beamed.
+     * @param grace the VexFlow group
+     * @param smoGrace the grace notes
+     * @param vexGrace the VexFlow grace notes, in the same order
+     */
+    static beamGraceNotes(grace: any, smoGrace: SmoGraceNote[], vexGrace: StemmableNote[]): void;
     createGraceNotes(): void;
     addArticulations(): void;
     /**

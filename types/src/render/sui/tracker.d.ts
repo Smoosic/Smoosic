@@ -29,6 +29,8 @@ export interface TrackerKeyHandler {
  */
 export declare class SuiTracker extends SuiMapper implements TrackerKeyHandler {
     idleTimer: number;
+    /** the selected pitch of a selected grace chord, or -1 */
+    gracePitchIndex: number;
     musicCursorGlyph: SVGSVGElement | null;
     deferPlayAdvance: boolean;
     delegate: TrackerDelegate | null;
@@ -47,6 +49,30 @@ export declare class SuiTracker extends SuiMapper implements TrackerKeyHandler {
     _getOffsetSelection(offset: number): SmoSelector;
     getSelectedGraceNotes(): ModifierTab[];
     isGraceNoteSelected(): boolean;
+    /**
+     * The note whose grace notes are selected, and the indices of the selected grace notes in order.
+     * Null if no grace note is selected.
+     */
+    getSelectedGraceIndices(): {
+        selection: SmoSelection;
+        indices: number[];
+    } | null;
+    /**
+     * Select grace notes of a note by index, after the note has been drawn.  The note becomes the
+     * selection.  Indices past the end are ignored; if none are left, the note is selected.
+     * @param selector the note
+     * @param indices indices of its grace notes
+     * @returns true if a grace note was selected
+     */
+    selectGraceNotes(selector: SmoSelector, indices: number[]): boolean;
+    /**
+     * Move the grace note selection to the grace note before or after.  It stops at the first and last
+     * grace note, and doesn't move on to the note.  With several selected, it moves from the first (left)
+     * or the last (right); at the end it selects just that one.
+     * @param offset -1 for the one before, 1 for the one after
+     * @returns true if the selection changed
+     */
+    moveGraceNoteSelection(offset: number): boolean;
     _growGraceNoteSelections(offset: number): void;
     get autoPlay(): boolean;
     growSelectionRight(): void;
@@ -68,6 +94,10 @@ export declare class SuiTracker extends SuiMapper implements TrackerKeyHandler {
     setPitchIndex(index: number): void;
     getPitchIndex(): number;
     clearPitchIndex(): void;
+    /**
+     * The selected pitch of a selected grace chord, or -1
+     */
+    getGracePitchIndex(): number;
     _moveSelectionPitch(index: number): void;
     moveSelectionPitchUp(): void;
     moveSelectionPitchDown(): void;

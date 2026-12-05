@@ -3,6 +3,7 @@
  * See specs/046-schema-sync.
  */
 import { SmoScore } from '../src/smo/data/score';
+import { Pitch } from '../src/smo/data/common';
 import { SmoNote } from '../src/smo/data/note';
 import { SmoMeasureFormat, SmoBarline, SmoRepeatSymbol, SmoVolta, SmoMeasureText, SmoRehearsalMark,
   SmoTempo, SmoTimeSignature } from '../src/smo/data/measureModifiers';
@@ -52,6 +53,26 @@ export const buildFeatureScore = (): SmoScore => {
     flagState: SmoGraceNote.flagStates.up, slash: true, pitches: [{ letter: 'd', accidental: '#', octave: 5 }],
     ticks: { numerator: 2048, denominator: 1, remainder: 0 }
   }), 0);
+  // editable grace notes (specs/048-grace-note-editing): a grace chord, dotted grace notes and a beam break
+  const graceSpecs: { pitches: Pitch[], ticks: number }[] = [
+    { pitches: [{ letter: 'e', accidental: 'n', octave: 5 }, { letter: 'g', accidental: 'n', octave: 5 }], ticks: 1024 },
+    { pitches: [{ letter: 'f', accidental: 'n', octave: 5 }], ticks: 1536 },
+    { pitches: [{ letter: 'a', accidental: 'n', octave: 5 }], ticks: 1024 },
+    { pitches: [{ letter: 'b', accidental: 'n', octave: 5 }], ticks: 3072 }
+  ];
+  graceSpecs.forEach((gg, ix) => {
+    SmoOperation.addGraceNote(sel(0, 1, 2), new SmoGraceNote({
+      pitches: gg.pitches, ticks: { numerator: gg.ticks, denominator: 1, remainder: 0 }
+    }), ix);
+  });
+  noteAt(0, 1, 2).graceNotes[1].beamState = SmoGraceNote.beamStates.end;
+  noteAt(0, 1, 2).graceNotes[0].beamState = SmoGraceNote.beamStates.secondary;
+  // slurs on grace notes: over the grace notes, from a grace note to its note, and from a note to a grace note
+  SmoOperation.addStaffModifier(sel(0, 1, 2), SmoOperation.createGraceSlur(score, sel(0, 1, 2), 0, 3));
+  SmoOperation.addStaffModifier(sel(0, 1, 2), SmoOperation.createGraceSlur(score, sel(0, 1, 2), 2, -1));
+  const toGrace = SmoOperation.createSlur(score, sel(0, 1, 1), sel(0, 1, 2));
+  toGrace.endSelector.pitches = [0];
+  SmoOperation.addStaffModifier(sel(0, 1, 1), toGrace);
   noteAt(0, 1, 1).tones.push(new SmoMicrotone({ ctor: 'SmoMicrotone', tone: 'sharp25', pitch: 0 }));
   noteAt(0, 1, 1).setArpeggio(new SmoArpeggio({ type: 'roll_up' }));
   noteAt(0, 1, 2).setArticulation(new SmoArticulation({ articulation: 'staccato', position: 'below' }), true);

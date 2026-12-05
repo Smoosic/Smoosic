@@ -33,6 +33,16 @@ export interface DialogInstallParams {
      * to do something that needs another dialog, which can't be shown until this one is gone.
      */
     afterCloseCb?: DialogCallback;
+    /**
+     * A modeless dialog leaves the keyboard and mouse with the score: the key bindings and clicks keep
+     * working while it is open, and Escape isn't handled by the dialog.  Used by the grace note dialog,
+     * whose keys act on the selected grace notes.
+     */
+    modeless?: boolean;
+    /**
+     * For a modeless dialog: called if another dialog replaces it before it is closed
+     */
+    replacedCb?: () => void;
 }
 /**
  * The callbacks can be confusing.  Dialog CB button calls this callback,
