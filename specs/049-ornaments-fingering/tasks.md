@@ -60,9 +60,9 @@
 - [X] T019 Extend tests/featureScore.ts and tests/schemaFeatureScore.ts with ornament accidentals, a delayed ornament, a fingered chord with string numbers; run the strict schema suites against the sibling SmoSchema
 - [X] T020 Update changes.md and regenerate types/ (`npm run types`), then `npm run build`
 - [X] T021 Run every unit suite in package.json and `npx tsc --noEmit`
-- [ ] T022 Demos: scripted ornament and fingering demo, runner page, pages and visual checks (localOnly), baseline after looking at the picture, in ../Demos/src/ornamentFingeringDemo.ts, ../Demos/test/ornamentFingeringDemo.html, ../Demos/checks/*.ts
-- [ ] T023 Demos: Fingering dialog check and Ornaments dialog options check (localOnly) in ../Demos/checks/dialogCatalog.ts
-- [ ] T024 Run `npm run test:demos` from Smoosic; restore ../Demos/build; run Demos `npm run build`; SmoSchema `npm test`
+- [X] T022 Demos: scripted ornament and fingering demo, runner page, pages and visual checks (localOnly), baseline after looking at the picture, in ../Demos/src/ornamentFingeringDemo.ts, ../Demos/test/ornamentFingeringDemo.html, ../Demos/checks/*.ts
+- [X] T023 Demos: Fingering dialog check and Ornaments dialog options check (localOnly) in ../Demos/checks/dialogCatalog.ts
+- [X] T024 Run `npm run test:demos` from Smoosic; restore ../Demos/build; run Demos `npm run build`; SmoSchema `npm test`
 - [X] T025 Record implementation decisions in research.md
 
 ## Dependencies
