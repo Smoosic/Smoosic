@@ -1,6 +1,33 @@
 <sub>[Github site](https://github.com/smoosic) | [change notes](https://smoosic.github.io//Smoosic/changes.html) | [application](https://smoosic.github.io//Smoosic/release/html/smoosic.html)<sub> 
 
 
+## 12-05-2026
+Grace notes and ornaments play the way they are written (GitHub issue #1).  The score player and MIDI export play the same notes.
+
+* **Grace notes** sound on the beat, taking their time from their own note; they no longer shorten the note before them.
+  * Grace notes take half of the main note's value together, shared by their written values, so a 16th is shorter than an 8th.
+  * When every grace note is slashed they are quick: each a quarter of its written value, and together at most a quarter of the main note.
+  * They play even when the main note is staccato, tenuto or marcato.
+* **Ornament accidentals** (set in Notes > Ornaments since #79) change the upper or lower neighbour the ornament plays.  Without them, the neighbours follow the key signature.
+* **Ornaments:**
+  * The lower mordent (`mordent_inverted`) plays main, lower, main.  The inverted turn plays lower, main, upper, main.  Before, both played like their upper forms.
+  * Delayed ornaments play after the main note: a delayed turn or mordent comes at the end of the note, and a delayed trill starts halfway through.
+* **Chords:** only the top pitch of a chord is ornamented, and the other pitches hold.  Before, a trill on a chord played each pitch's trill one after another.
+* **Compound ornaments** are played out note by note.  These figures are Smoosic's own choice; U is the upper neighbour, M the main note and L the lower neighbour:
+  * prallprall: M U M U M
+  * lineprall: U (leaning), then M U M
+  * upprall: L M, then a trill
+  * upmordent: L M U M
+  * downmordent: U M L M
+  * prallup: a trill ending L M U M
+  * pralldown: a trill ending U M L M
+* **Ornaments on tied notes** are played over the whole tie.
+* **Fixed:** B sharp (and B double sharp, C double flat) played and exported an octave off, and transposed or sorted in chords as if it were an octave off.  Ornament neighbours no longer take the main note's microtone.
+* **API changes.**
+  * `PlayedNote.holdPitches`: pitches that start with a played note and hold to the end of the note.
+  * `PopulateAudioData` is exported from the library.
+  * New functions in `updateAudio.ts`: `realizeNote`, `graceNotesPlayed`, `ornamentPlayed`, `playedOrnament` and `ornamentNeighbour`.  These replace `updateForOrnaments`.
+
 ## 12-04-2026
 Ornament accidentals and delayed ornaments (GitHub issue #79, split from #1), and finger and string numbers (#15).
 

@@ -2,10 +2,21 @@ import { SmoNoteModifierBase, SmoArticulation, SmoLyric, SmoGraceNote, SmoMicrot
 import { Ticks, Pitch, SmoAttrs, Transposable, SvgBox } from './common';
 import { FontInfo } from '../../common/vex';
 import { Note } from "vexflow_smoosic";
+/**
+ * One sound within a note, worked out for playback and MIDI export, never saved.
+ * Each played note starts when the one before it ends.
+ */
 export interface PlayedNote {
     pitches: Pitch[];
+    /** length in ticks */
     duration: number;
+    /** the part of the duration that sounds */
     durationPct: number;
+    /**
+     * Pitches that start with this played note and hold until the note ends, e.g. the lower pitches
+     * of a chord whose top pitch is ornamented.  They don't move the start of the next played note.
+     */
+    holdPitches?: Pitch[];
 }
 export interface SmoAudioData {
     volume: number[];
