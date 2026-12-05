@@ -1,6 +1,7 @@
 // [Smoosic](https://github.com/AaronDavidNewman/Smoosic)
 // Copyright (c) Aaron David Newman 2021.
 import { SuiOscillator, SuiSampler, SuiOscillatorSoundfont } from './oscillator';
+import { SuiSampleMedia } from './samples';
 import { SuiScoreView } from '../sui/scoreView';
 import { SmoScore } from '../../smo/data/score';
 import { SmoSelector, SmoSelection } from '../../smo/xform/selections';
@@ -137,6 +138,10 @@ export class SuiAudioPlayer {
   static get audioBufferSize() {
     return 512;
   }
+  /**
+   * The longest that playback waits for instruments that are still loading, in milliseconds.
+   */
+  static maxInstrumentWait: number = 15000;
   static incrementInstanceId() {
     const id = SuiAudioPlayer.instanceId + 1;
     SuiAudioPlayer.instanceId = id;
@@ -156,6 +161,7 @@ export class SuiAudioPlayer {
       a.audioAnimation.clearAudioAnimationHandler(0);
     }
     SuiAudioPlayer.playing = false;
+    SuiSampleMedia.releaseHold();
   }
 
   instanceId: number;
@@ -477,6 +483,7 @@ export class SuiAudioPlayer {
       a.cuedSounds.reset();
     }
     SuiAudioPlayer.playing = false;
+    SuiSampleMedia.releaseHold();
   }
 
   static get playingInstance() {
@@ -497,14 +504,54 @@ export class SuiAudioPlayer {
     // return Promise.all(par);
   }
 
+  /**
+   * Keep the instruments in this music loaded for as long as it plays, and wait for any that
+   * are still loading, showing the progress bar meanwhile.  The wait ends early if playback
+   * is stopped, and after {@link SuiAudioPlayer.maxInstrumentWait} at most, so a download
+   * that stalls cannot keep playback from starting.  An instrument that arrives after that
+   * is heard from then on.
+   */
+  private async waitForInstruments() {
+    let waiting = true;
+    let barShown = false;
+    let timer = 0;
+    const loaded = SuiSampleMedia.holdInstruments(this.score.getInstrumentKeys(), (percent) => {
+      if (!waiting) {
+        return;
+      }
+      if (!barShown) {
+        barShown = true;
+        this.view.navigation.showProgressModal('Loading audio samples');
+      }
+      this.view.navigation.setProgress(percent);
+    });
+    const waitedEnough = new Promise<void>((resolve) => {
+      timer = window.setTimeout(resolve, SuiAudioPlayer.maxInstrumentWait);
+    });
+    await Promise.race([loaded, waitedEnough]);
+    waiting = false;
+    window.clearTimeout(timer);
+    if (barShown) {
+      this.view.navigation.hideProgressModal();
+    }
+  }
   // Starts the player.
   async play() {
     let i = 0;
     if (SuiAudioPlayer.playing) {
       return;
     }
+    // Wake the audio now, while the click or key that asked for playback is being handled.
+    if (SuiOscillator.audio.state === 'suspended') {
+      SuiOscillator.audio.resume();
+    }
     SuiAudioPlayer._playingInstance = this;
     SuiAudioPlayer.playing = true;
+    await this.waitForInstruments();
+    // Playback may have been stopped, or started again by another player, during the wait.
+    if (!SuiAudioPlayer.playing || SuiAudioPlayer._playingInstance !== this) {
+      return;
+    }
     const startIndex = this.view.tracker.getFirstMeasureOfSelection()?.measureNumber.measureIndex ?? 0;
     await this.startPlayer(startIndex);
   }

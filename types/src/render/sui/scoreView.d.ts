@@ -61,6 +61,15 @@ export declare abstract class SuiScoreView implements layoutProvider {
     debug: layoutDebug;
     navigation: SuiNavigation;
     constructor(config: SmoRenderConfiguration, score: SmoScore, undoBuffer: UndoBuffer);
+    /**
+     * Tell the sample loader which instruments the score uses, so it loads the ones that are
+     * new and releases the ones no longer used.  Called wherever that can change: a new score,
+     * a staff added or removed, an instrument change, and undo of those.
+     *
+     * This goes by the whole score, not the part on display, so that switching between a part
+     * and the score does not load or release anything.
+     */
+    syncInstrumentSamples(): void;
     /** Note that the score has been edited since it was last saved or loaded */
     markScoreChanged(): void;
     /**
