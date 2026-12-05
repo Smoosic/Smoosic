@@ -840,6 +840,12 @@ export class SmoToXml {
           notationsElement.appendChild(ornamentsElement);
         }
       }
+      const position = note.tabNote?.positions[i];
+      if (!note.isRest() && position && note.tabNote?.positions.length === note.pitches.length) {
+        const technical = nn(notationsElement, 'technical', null, '');
+        nn(technical, 'string', position, 'string');
+        nn(technical, 'fret', position, 'fret');
+      }
       const jazzOrnaments = note.getJazzOrnaments();
       const articulations = note.articulations;
       if (jazzOrnaments.length || articulations.length) {

@@ -12,7 +12,7 @@ import { SmoTempo, SmoMeasureFormat, SmoMeasureModifierBase, SmoVolta, SmoBarlin
 import { SmoScore, isEngravingFont } from '../data/score';
 import { SmoMeasure, SmoMeasureParams } from '../data/measure';
 import { SmoMusic } from '../data/music';
-import { SmoGraceNote, SmoOrnament, SmoArticulation } from '../data/noteModifiers';
+import { SmoGraceNote, SmoOrnament, SmoArticulation, SmoTabNote } from '../data/noteModifiers';
 import { SmoSystemStaff } from '../data/systemStaff';
 import { SmoNote, SmoNoteParams } from '../data/note';
 import { Pitch, PitchKey, Clef } from '../data/common';
@@ -578,6 +578,31 @@ export class XmlToSmo {
     // parse wedge (hairpin)
     XmlToSmo.wedge(directionElement, xmlState);
   }
+  private static readTabPosition(element: Element, note: SmoNote, pitchIndex: number) {
+    // SmoTabNote stores one position per pitch, in chord order. An incomplete
+    // chord cannot be assigned without guessing the remaining positions.
+    const technicals = element.querySelectorAll('notations > technical');
+    for (const technical of technicals) {
+      const stringText = technical.querySelector('string')?.textContent?.trim() ?? '';
+      const fretText = technical.querySelector('fret')?.textContent?.trim() ?? '';
+      const string = Number(stringText);
+      const fret = Number(fretText);
+      if (!/^\+?\d+$/.test(stringText) || !Number.isSafeInteger(string) || string < 1 ||
+          !/^\+?\d+$/.test(fretText) || !Number.isSafeInteger(fret)) {
+        continue;
+      }
+      if (pitchIndex === 0) {
+        note.setTabNote({ ...SmoTabNote.defaults, noteId: note.attrs.id, positions: [{ string, fret }] });
+      } else if (note.tabNote) {
+        note.tabNote.positions.push({ string, fret });
+      }
+      return;
+    }
+    if (note.tabNote) {
+      note.clearTabNote();
+    }
+  }
+
   // ### note
   // /score-partwise/part/measure/note
   static note(noteElement: Element, xmlState: XmlState) {
@@ -706,6 +731,9 @@ export class XmlToSmo {
         xmlState.updateBeamState(beamState, durationData.alteration, voice, voiceIndex);
         xmlState.updateTupletStates(tupletInfos, voice,
           staffIndex, voiceIndex);
+      }
+      if (noteType === 'n') {
+        XmlToSmo.readTabPosition(noteElement, xmlState.previousNote, pitchIndex);
       }
     } else {
       if (chordNode.length) {
