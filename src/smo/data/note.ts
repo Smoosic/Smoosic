@@ -11,7 +11,7 @@ import { SmoNoteModifierBase, SmoArticulation, SmoLyric, SmoGraceNote, SmoMicrot
   SmoClefChangeParamsSer, SmoClefChange, SmoLyricParamsSer, SmoDynamicTextSer, SmoTabNote,
   SmoTabNoteParamsSer,
   SmoTabNoteParams, SmoFretText, SmoFretTextParamsSer, SmoFretTextEntry, SmoBend, SmoBendParamsSer, SmoBendStep,
-  SmoFretPosition} from './noteModifiers';
+  SmoFretPosition, SmoFingering, SmoFingeringParamsSer, SmoFingeringEntry} from './noteModifiers';
 import { SmoMusic } from './music';
 import { Ticks, Pitch, SmoAttrs, Transposable, PitchLetter, SvgBox, getId } from './common';
 import { FontInfo, vexCanonicalNotes } from '../../common/vex';
@@ -123,6 +123,10 @@ export interface SmoNoteParams {
    */
   bend?: SmoBend,
   /**
+   * finger and string numbers on the pitches
+   */
+  fingering?: SmoFingering,
+  /**
    * fill, for the pretty
    */
   fillStyle: string | null,
@@ -227,6 +231,10 @@ export interface SmoNoteParamsSer  {
    */
   bend?: SmoBendParamsSer,
   /**
+   * finger and string numbers on the pitches
+   */
+  fingering?: SmoFingeringParamsSer,
+  /**
     * does this note end the secondary beam group
     */
   endSecondaryBeam: boolean,
@@ -330,6 +338,9 @@ export class SmoNote implements Transposable {
       const bend = new SmoBend(params.bend);
       this.bend = bend.phrase.length ? bend : undefined;
     }
+    if (params.fingering) {
+      this.setFingering(params.fingering.entries);
+    }
     const pitches = params.pitches ? params.pitches : defs.pitches;
     const ticks = params.ticks ? params.ticks : defs.ticks;
     this.ticks = JSON.parse(JSON.stringify(ticks));
@@ -389,6 +400,7 @@ export class SmoNote implements Transposable {
   tabNote?: SmoTabNote;
   fretText?: SmoFretText;
   bend?: SmoBend;
+  fingering?: SmoFingering;
   clef: string = 'treble';
   clefNote: SmoClefChange | null = null;
   graceNotes: SmoGraceNote[] = [];
@@ -734,6 +746,46 @@ export class SmoNote implements Transposable {
     this.fretText = undefined;
   }
   /**
+   * Set the finger and string numbers on the pitches.  An empty list removes them.
+   * @param entries one entry per pitch that has a finger or string number
+   */
+  setFingering(entries: Partial<SmoFingeringEntry>[]) {
+    const fingering = new SmoFingering({ entries });
+    this.fingering = fingering.entries.length ? fingering : undefined;
+  }
+  /**
+   * After the pitches change, move each finger and string number to the new index of its pitch, and
+   * drop the ones whose pitch is gone.  Pitches are matched by object, so pass the pitch array as it
+   * was before the change (a copy of the array, not of the pitches).
+   * @param before the pitch objects before the change, in their old order
+   */
+  remapFingering(before: Pitch[]) {
+    if (!this.fingering) {
+      return;
+    }
+    const entries: SmoFingeringEntry[] = [];
+    this.fingering.entries.forEach((entry) => {
+      const pitch = before[entry.pitchIndex];
+      const index = pitch ? this.pitches.indexOf(pitch) : -1;
+      if (index >= 0) {
+        entries.push({ ...entry, pitchIndex: index });
+      }
+    });
+    this.setFingering(entries);
+  }
+  /**
+   * Remove one pitch of a chord, with its finger and string numbers
+   * @param index the pitch to remove
+   */
+  removePitchAt(index: number) {
+    if (index < 0 || index >= this.pitches.length || this.pitches.length < 2) {
+      return;
+    }
+    const before = [...this.pitches];
+    this.pitches.splice(index, 1);
+    this.remapFingering(before);
+  }
+  /**
    * Set the guitar bend on the note.  An empty phrase removes it.
    * @param phrase the steps of the bend
    */
@@ -774,7 +826,12 @@ export class SmoNote implements Transposable {
     const keyIndex = ((pitch: Pitch) =>
       canon.indexOf(pitch.letter) + pitch.octave * 12
     );
+    const before = [...note.pitches];
     note.pitches.sort((a, b) => keyIndex(a) - keyIndex(b));
+    // finger and string numbers stay with their pitch
+    if (note instanceof SmoNote) {
+      note.remapFingering(before);
+    }
   }
   setNoteHead(notehead: string) {
     this.noteHead = notehead;
@@ -930,6 +987,7 @@ export class SmoNote implements Transposable {
    * @param pitch
    */
   toggleAddPitch(pitch: Pitch) {
+    const before = [...this.pitches];
     const pitches: Pitch[] = [];
     let exists = false;
     this.pitches.forEach((o) => {
@@ -946,6 +1004,7 @@ export class SmoNote implements Transposable {
       this.pitches.push(JSON.parse(JSON.stringify(pitch)));
       this.noteType = 'n';
     }
+    this.remapFingering(before);
     SmoNote.sortPitches(this);
   }
   /**
@@ -1071,6 +1130,9 @@ export class SmoNote implements Transposable {
     }
     if (this.bend && this.bend.phrase.length) {
       params.bend = this.bend.serialize();
+    }
+    if (this.fingering && this.fingering.entries.length) {
+      params.fingering = this.fingering.serialize();
     }
     if (this.clefNote) {
       params.clefNote = this.clefNote.serialize();
