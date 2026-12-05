@@ -255,6 +255,18 @@ export interface SmoOrnamentParamsSer extends SmoOrnamentParams {
     ctor: string;
 }
 /**
+ * The settings of a trill, mordent or turn that the Ornaments dialog changes
+ * @category SmoObject
+ */
+export interface SmoOrnamentOptions {
+    /** accidental above, '' for none */
+    accidentalAbove?: string;
+    /** accidental below, '' for none */
+    accidentalBelow?: string;
+    /** 'after' draws the ornament delayed */
+    offset?: string;
+}
+/**
  * Ornaments map to vex ornaments.  articulations vs. ornaments
  * is kind of arbitrary
  * @category SmoObject
@@ -272,9 +284,26 @@ export declare class SmoOrnament extends SmoNoteModifierBase {
     isJazz(): boolean;
     isMordent(): boolean;
     isTurn(): boolean;
+    /**
+     * True for the ornaments that take an accidental above or below and can be delayed: trills,
+     * mordents and turns
+     */
+    hasOptions(): boolean;
     position: string;
     offset: string;
     ornament: string;
+    /**
+     * accidental drawn above a trill, mordent or turn, empty for none
+     */
+    accidentalAbove: string;
+    /**
+     * accidental drawn below a trill, mordent or turn, empty for none
+     */
+    accidentalBelow: string;
+    /**
+     * The accidentals an ornament can show
+     */
+    static get accidentals(): string[];
     static get parameterArray(): string[];
     static get positions(): {
         above: string;
@@ -688,6 +717,71 @@ export declare class SmoFretText extends SmoNoteModifierBase {
      */
     textFor(pitchIndex: number): string | null;
     serialize(): SmoFretTextParamsSer;
+}
+/**
+ * A finger number and a string number on one pitch of a note
+ * @category SmoObject
+ */
+export interface SmoFingeringEntry {
+    /** the index of the pitch in the note, 0 for the lowest */
+    pitchIndex: number;
+    /** the finger number, '0' to '5', 'T' for the thumb, or '' for none */
+    finger: string;
+    /** a value from SmoFingering.positions; saved by name */
+    fingerPosition: number;
+    /** the string number, 1 to 8, drawn circled; 0 for none */
+    stringNumber: number;
+    /** a value from SmoFingering.positions; saved by name */
+    stringPosition: number;
+}
+/**
+ * @category SmoObject
+ */
+export interface SmoFingeringParams {
+    entries: Partial<SmoFingeringEntry>[];
+}
+/**
+ * @category serialization
+ */
+export interface SmoFingeringParamsSer {
+    ctor: string;
+    entries: any[];
+}
+/**
+ * Finger numbers and string numbers on the pitches of a note, one entry per pitch that has either
+ * @category SmoObject
+ */
+export declare class SmoFingering extends SmoNoteModifierBase {
+    entries: SmoFingeringEntry[];
+    /**
+     * Where a finger or string number is drawn.  auto is above the note, or below it for a finger
+     * number in a lower voice
+     */
+    static get positions(): Record<string, number>;
+    static get fingers(): string[];
+    static get maxString(): number;
+    static get defaults(): SmoFingeringParams;
+    /**
+     * A position from a name or a number, auto for anything else
+     */
+    static readPosition(value: any): number;
+    static positionName(value: number): string;
+    /**
+     * Clean up a list of entries: whole, non-negative pitch indices, known fingers and positions,
+     * strings 0 to 8, entries with no finger and no string number dropped, one entry per pitch (the
+     * last one wins), in pitch order
+     */
+    static normalize(entries: Partial<SmoFingeringEntry>[] | undefined): SmoFingeringEntry[];
+    constructor(params: Partial<SmoFingeringParams>);
+    /**
+     * @param pitchIndex index of the pitch in the note
+     * @returns the entry for that pitch, if it has one
+     */
+    entryFor(pitchIndex: number): SmoFingeringEntry | undefined;
+    /**
+     * Entries with defaults left out and positions saved by name
+     */
+    serialize(): SmoFingeringParamsSer;
 }
 /**
  * One step of a bend: up or down, with its label, such as 'Full' or '1/2'

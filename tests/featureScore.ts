@@ -8,7 +8,7 @@ import { SmoNote } from '../src/smo/data/note';
 import { SmoMeasureFormat, SmoBarline, SmoRepeatSymbol, SmoVolta, SmoMeasureText, SmoRehearsalMark,
   SmoTempo, SmoTimeSignature } from '../src/smo/data/measureModifiers';
 import { SmoGraceNote, SmoMicrotone, SmoArpeggio, SmoLyric, SmoDynamicText, SmoArticulation, SmoOrnament,
-  SmoClefChange, SmoTabNote, SmoBend } from '../src/smo/data/noteModifiers';
+  SmoClefChange, SmoTabNote, SmoBend, SmoFingering } from '../src/smo/data/noteModifiers';
 import { SmoInstrument, SmoPedalMarking, SmoTabStave, SmoTabTie, SmoSlur } from '../src/smo/data/staffModifiers';
 import { SmoSystemGroup, SmoPageLayout } from '../src/smo/data/scoreModifiers';
 import { SmoTextGroup, SmoScoreText } from '../src/smo/data/scoreText';
@@ -77,6 +77,8 @@ export const buildFeatureScore = (): SmoScore => {
   noteAt(0, 1, 1).setArpeggio(new SmoArpeggio({ type: 'roll_up' }));
   noteAt(0, 1, 2).setArticulation(new SmoArticulation({ articulation: 'staccato', position: 'below' }), true);
   noteAt(0, 1, 2).ornaments.push(new SmoOrnament({ ornament: 'tr', position: 'above', offset: 'after' }));
+  // a turn with accidentals above and below (specs/049-ornaments-fingering)
+  noteAt(0, 1, 3).ornaments.push(new SmoOrnament({ ornament: 'turn', accidentalAbove: 'b', accidentalBelow: '##' }));
   noteAt(0, 1, 3).noteHead = 'X2';
   noteAt(0, 2, 0).flagState = SmoNote.flagStates.down;
   noteAt(0, 2, 1).beamState = SmoNote.beamStates.end;
@@ -151,6 +153,10 @@ export const buildFeatureScore = (): SmoScore => {
   SmoOperation.addTabTies(score, [sel(0, 5, 0), sel(0, 5, 1)], 'tap');
   // fret text in place of a fret number, a bend, and vibrato on a staff with and without a tab stave
   SmoOperation.setFretText([sel(0, 3, 1)], [{ pitchIndex: 1, text: 'x' }]);
+  // finger and string numbers on the pitches of a chord (specs/049-ornaments-fingering)
+  SmoOperation.setFingering([sel(0, 3, 1)], [
+    { pitchIndex: 0, finger: '1', stringNumber: 5, stringPosition: SmoFingering.positions.below },
+    { pitchIndex: 1, finger: 'T', fingerPosition: SmoFingering.positions.left }]);
   SmoOperation.setBend([sel(0, 3, 2)], [{ type: SmoBend.bendTypes.UP, text: 'Full' }, { type: SmoBend.bendTypes.DOWN, text: '' }]);
   const harshVibrato = SmoOperation.createVibrato(sel(0, 3, 2), sel(0, 3, 3));
   harshVibrato.harsh = true;

@@ -268,7 +268,7 @@ export declare const Smo: {
     SuiTextMenu: typeof SuiTextMenu;
     SuiVoiceMenu: typeof SuiVoiceMenu;
     SuiBeamMenu: typeof SuiBeamMenu;
-    SuiGraceNoteDialog: (parameters: import("../ui/dialogs/dialog").SuiDialogParams) => void;
+    SuiGraceNoteDialog: (parameters: import("../ui/dialogs/dialog").SuiDialogParams) => Promise<void>;
     SuiDurationNoteVue: (parameters: import("../ui/dialogs/dialog").SuiDialogParams) => void;
     SuiComponentAdapter: typeof SuiComponentAdapter;
     SuiDialogAdapterBase: typeof SuiDialogAdapterBase;

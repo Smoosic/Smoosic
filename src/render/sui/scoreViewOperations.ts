@@ -15,7 +15,7 @@ import { SmoSystemGroup, SmoPageLayout, SmoGlobalLayout, SmoLayoutManager, SmoAu
 import { SmoTextGroup } from '../../smo/data/scoreText';
 import { SmoDynamicText, SmoNoteModifierBase, SmoGraceNote, SmoArticulation, 
   SmoOrnament, SmoLyric, SmoMicrotone, SmoArpeggio, SmoArpeggioType, SmoClefChange, 
-  SmoTabNote, SmoFretTextEntry, SmoBendStep} from '../../smo/data/noteModifiers';
+  SmoTabNote, SmoFretTextEntry, SmoBendStep, SmoFingeringEntry, SmoOrnamentOptions} from '../../smo/data/noteModifiers';
 import { SmoTempo, SmoVolta, SmoBarline, SmoRepeatSymbol, 
   SmoRehearsalMark, SmoMeasureFormat, SmoTimeSignature } from '../../smo/data/measureModifiers';
 import { UndoBuffer } from '../../smo/xform/undo';
@@ -419,8 +419,9 @@ export class SuiScoreViewOperations extends SuiScoreView {
         // If this is a chord and a specific pitch is selected, just remove that pitch
         const pitchIndex = this.tracker.getPitchIndex();
         if (sel.note.pitches.length > 1 && pitchIndex >= 0 && pitchIndex < sel.note.pitches.length) {
-          sel.note.pitches.splice(pitchIndex, 1);
-          altSel!.note!.pitches.splice(pitchIndex, 1);
+          // the removed pitch's finger and string numbers go with it
+          sel.note.removePitchAt(pitchIndex);
+          (altSel!.note! as SmoNote).removePitchAt(pitchIndex);
           SmoNote.sortPitches(sel.note);
           SmoNote.sortPitches(altSel!.note! as SmoNote);
           this.tracker.clearPitchIndex();
@@ -868,6 +869,40 @@ export class SuiScoreViewOperations extends SuiScoreView {
     this._undoSelections('fret text', measureSelections);
     SmoOperation.setFretText(selections, texts);
     SmoOperation.setFretText(altSelections, texts);
+    this.renderer.addToReplaceQueue(measureSelections);
+    await this.renderer.updatePromise();
+  }
+  /**
+   * Set the accidentals above and below, and delayed, on the trills, mordents and turns of the selected notes
+   * @param options the fields to set; fields left out are unchanged
+   */
+  async setOrnamentOptions(options: SmoOrnamentOptions) {
+    const selections = this.tracker.selections.filter((sel) => sel.note !== null);
+    if (!selections.length) {
+      return;
+    }
+    const altSelections = this._getEquivalentSelections(selections);
+    const measureSelections = SmoSelection.getMeasureList(selections);
+    this._undoSelections('ornament options', measureSelections);
+    SmoOperation.setOrnamentOptions(selections, options);
+    SmoOperation.setOrnamentOptions(altSelections, options);
+    this.renderer.addToReplaceQueue(measureSelections);
+    await this.renderer.updatePromise();
+  }
+  /**
+   * Set the finger and string numbers on the selected notes, by pitch position.  An empty list removes them.
+   * @param entries one entry per pitch position that has a finger or string number
+   */
+  async setFingering(entries: Partial<SmoFingeringEntry>[]) {
+    const selections = this.tracker.selections.filter((sel) => sel.note !== null);
+    if (!selections.length) {
+      return;
+    }
+    const altSelections = this._getEquivalentSelections(selections);
+    const measureSelections = SmoSelection.getMeasureList(selections);
+    this._undoSelections('fingering', measureSelections);
+    SmoOperation.setFingering(selections, entries);
+    SmoOperation.setFingering(altSelections, entries);
     this.renderer.addToReplaceQueue(measureSelections);
     await this.renderer.updatePromise();
   }

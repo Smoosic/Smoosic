@@ -2,7 +2,7 @@ import { Pitch, PitchLetter } from '../data/common';
 import { SmoNote } from '../data/note';
 import { SmoScore } from '../data/score';
 import { SmoSystemStaff, SmoSystemStaffParams } from '../data/systemStaff';
-import { SmoGraceNote, SmoDynamicText, SmoTabNote, SmoFretTextEntry, SmoBendStep } from '../data/noteModifiers';
+import { SmoGraceNote, SmoDynamicText, SmoTabNote, SmoFretTextEntry, SmoBendStep, SmoFingeringEntry, SmoOrnamentOptions } from '../data/noteModifiers';
 import { SmoRehearsalMark, SmoMeasureText, SmoVolta, SmoMeasureFormat, SmoTempo, SmoBarline, SmoTimeSignature, SmoRepeatSymbol } from '../data/measureModifiers';
 import { SmoStaffHairpin, SmoSlur, SmoTie, StaffModifierBase, SmoInstrument, SmoSlurParams, SmoStaffTextBracket, SmoTabStave, SmoTabTie, SmoTabTieKind, SmoVibrato } from '../data/staffModifiers';
 import { SmoSystemGroup } from '../data/scoreModifiers';
@@ -259,6 +259,20 @@ export declare class SmoOperation {
      * @param texts text for each pitch position that has some
      */
     static setFretText(selections: SmoSelection[], texts: SmoFretTextEntry[]): void;
+    /**
+     * Set the accidentals above and below, and delayed (offset 'after'), on the trills, mordents and
+     * turns of the selected notes.  Other ornaments are left alone.
+     * @param selections the notes
+     * @param options the fields to set; fields left out are unchanged
+     */
+    static setOrnamentOptions(selections: SmoSelection[], options: SmoOrnamentOptions): void;
+    /**
+     * Set the finger and string numbers on each selected note, by pitch position.  Entries for pitches
+     * a note doesn't have are skipped.  An empty list removes them.
+     * @param selections the notes
+     * @param entries one entry per pitch position
+     */
+    static setFingering(selections: SmoSelection[], entries: Partial<SmoFingeringEntry>[]): void;
     /**
      * Set the guitar bend on each selected note.  An empty phrase removes it.
      * @param selections the notes

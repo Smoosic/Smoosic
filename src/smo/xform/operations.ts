@@ -8,7 +8,8 @@ import { SmoMeasureParams, SmoMeasure, SmoVoice } from '../data/measure';
 import { SmoSystemStaff, SmoSystemStaffParams } from '../data/systemStaff';
 import { SmoArticulation, SmoGraceNote, SmoLyric, SmoMicrotone, SmoOrnament,
   SmoDynamicText, SmoNoteModifierBase,
-  SmoTabNote, SmoFretTextEntry, SmoBendStep} from '../data/noteModifiers';
+  SmoTabNote, SmoFretTextEntry, SmoBendStep, SmoFingeringEntry,
+  SmoOrnamentOptions} from '../data/noteModifiers';
 import {
   SmoRehearsalMark, SmoMeasureText, SmoVolta, SmoMeasureFormat, SmoTempo, SmoBarline,
   SmoTimeSignature, SmoRepeatSymbol
@@ -914,6 +915,47 @@ export class SmoOperation {
     selections.forEach((sel) => {
       if (sel.note) {
         sel.note.setFretText(texts);
+      }
+    });
+  }
+  /**
+   * Set the accidentals above and below, and delayed (offset 'after'), on the trills, mordents and
+   * turns of the selected notes.  Other ornaments are left alone.
+   * @param selections the notes
+   * @param options the fields to set; fields left out are unchanged
+   */
+  static setOrnamentOptions(selections: SmoSelection[], options: SmoOrnamentOptions) {
+    selections.forEach((sel) => {
+      if (!sel.note) {
+        return;
+      }
+      sel.note.ornaments.forEach((ornament) => {
+        if (!ornament.hasOptions()) {
+          return;
+        }
+        if (typeof (options.accidentalAbove) === 'string' && SmoOrnament.accidentals.indexOf(options.accidentalAbove) >= 0) {
+          ornament.accidentalAbove = options.accidentalAbove;
+        }
+        if (typeof (options.accidentalBelow) === 'string' && SmoOrnament.accidentals.indexOf(options.accidentalBelow) >= 0) {
+          ornament.accidentalBelow = options.accidentalBelow;
+        }
+        if (options.offset === SmoOrnament.offsets.on || options.offset === SmoOrnament.offsets.after) {
+          ornament.offset = options.offset;
+        }
+      });
+    });
+  }
+  /**
+   * Set the finger and string numbers on each selected note, by pitch position.  Entries for pitches
+   * a note doesn't have are skipped.  An empty list removes them.
+   * @param selections the notes
+   * @param entries one entry per pitch position
+   */
+  static setFingering(selections: SmoSelection[], entries: Partial<SmoFingeringEntry>[]) {
+    selections.forEach((sel) => {
+      if (sel.note) {
+        const count = sel.note.pitches.length;
+        sel.note.setFingering(entries.filter((entry) => typeof (entry.pitchIndex) === 'number' && entry.pitchIndex < count));
       }
     });
   }

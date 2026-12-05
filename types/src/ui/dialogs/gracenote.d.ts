@@ -34,6 +34,8 @@ interface GraceNoteModeSession {
  */
 export declare class SuiGraceNoteMode {
     static session: GraceNoteModeSession | null;
+    /** the dialog is being opened (a grace note is being added first) */
+    static opening: boolean;
     static isOpen(): boolean;
     /**
      * Update the dialog for the current selection, or close it when grace note mode has ended:
@@ -54,5 +56,5 @@ export declare class SuiGraceNoteMode {
  * Open the grace note dialog, which shows grace note mode.  If it's already open, it's refreshed.
  * @category SuiDialog
  */
-export declare const SuiGraceNoteDialog: (parameters: SuiDialogParams) => void;
+export declare const SuiGraceNoteDialog: (parameters: SuiDialogParams) => Promise<void>;
 export {};
