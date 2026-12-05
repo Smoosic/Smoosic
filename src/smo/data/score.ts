@@ -1551,6 +1551,22 @@ export class SmoScore {
     const staff: SmoSystemStaff = this.staves[selector.staff];
     return staff.getStaffInstrument(selector.measure);
   }
+  /**
+   * The instruments used anywhere in the score: the `instrument` key of every instrument
+   * on every staff, each listed once.  This includes 'none', if a staff has no instrument.
+   */
+  getInstrumentKeys(): string[] {
+    const keys: string[] = [];
+    this.staves.forEach((staff) => {
+      Object.keys(staff.measureInstrumentMap).forEach((measureIndex) => {
+        const key = staff.measureInstrumentMap[parseInt(measureIndex, 10)].instrument;
+        if (keys.indexOf(key) < 0) {
+          keys.push(key);
+        }
+      });
+    });
+    return keys;
+  }
 
   swapStaves(index1: number, index2: number): void {
     if (this.staves.length < index1 || this.staves.length < index2) {
