@@ -79,6 +79,7 @@ A user imports a MIDI file recorded from a keyboard, where a legato line overlap
 - A part that is dropped as the fifth voice does not change the time of any later note.
 - The clef of a measure is chosen from the notes of all its voices, not voice 1 alone. Rests in every voice are centred for that clef.
 - A voice whose last note ends before the end of a measure is filled with rests to the end of the measure.
+- The sample file keytime is in 6/8. Today it imports as one short 4/4 measure; with FR-016 it imports as one full 6/8 measure. This is the only change to the three sample files.
 
 ## Requirements *(mandatory)*
 
@@ -102,8 +103,9 @@ A user imports a MIDI file recorded from a keyboard, where a legato line overlap
 - **FR-011**: A voice other than voice 1 MUST appear in a measure only if it has a note in that measure, or if a higher-numbered voice has one. A voice with no notes in such a measure MUST be filled with rests.
 - **FR-012**: Every voice that appears in a measure MUST fill the measure, with rests where it doesn't play.
 - **FR-013**: The clef of a measure MUST be chosen from the notes of all its voices.
-- **FR-014**: A track with one part at a time MUST import exactly as before this change.
+- **FR-014**: A track with one part at a time MUST import exactly as before this change, apart from FR-016 and the rests that FR-012 adds at the end of a track that stops before its last measure is full.
 - **FR-015**: MIDI export, saving and loading of scores MUST NOT change. Nothing new is saved.
+- **FR-016**: The time signatures in the file MUST be used. Today they are ignored and every file imports in 4/4 (the import looks for an event name the parser doesn't use). A 6/8 file imports in 6/8. A change of time signature, tempo or key partway through the file MUST apply from where it occurs; today a note that doesn't start exactly on the change gets the setting from before the previous change.
 
 ### Key Entities
 
@@ -116,7 +118,7 @@ A user imports a MIDI file recorded from a keyboard, where a legato line overlap
 ### Measurable Outcomes
 
 - **SC-001**: In every overlapping case in the user stories, each imported note has the length it was played with, after quantizing.
-- **SC-002**: The three sample MIDI files import with the same notes, rests, ties and triplets as before the change.
+- **SC-002**: The three sample MIDI files import with the same notes, rests, ties and triplets as before the change, except that keytime is in 6/8 (FR-016).
 - **SC-003**: In every measure of every imported test file, every voice adds up to the length of the measure.
 - **SC-004**: A recorded-style line with overlaps shorter than the tolerance imports as one voice, with no added rests.
 - **SC-005**: All existing unit checks and Demos checks pass, and no Demos picture changes.
