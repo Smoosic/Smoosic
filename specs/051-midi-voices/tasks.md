@@ -79,8 +79,8 @@
 
 - [X] T011 In tests/midiVoices.ts, import the three sample files when ../SmoScores is checked out. Check that they give the T002 baseline: ties keeps its tie, triplet its triplet, and keytime is 6/8.
 - [X] T012 Run the T001 comparison on the branch against the T002 baseline. Tracks without overlapping notes must match exactly. Examine every difference in tracks with overlapping notes.
-- [ ] T013 [P] Add an entry to changes.md, and regenerate types/ (`npm run types`, then `npm run build`).
-- [ ] T014 Run tsc, all unit suites and `npm run build`.
+- [X] T013 [P] Add an entry to changes.md, and regenerate types/ (`npm run types`, then `npm run build`).
+- [X] T014 Run tsc, all unit suites and `npm run build`.
 - [ ] T015 In Demos, add a 'midi voices' QUnit check in src/checks/logicChecks.ts:
   - build a small two-voice MIDI file in the page, import it and check both voices;
   - skip it for the published Smoosic 2.0.5 and earlier.
