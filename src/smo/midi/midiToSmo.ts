@@ -18,7 +18,7 @@ import {SmoTuplet, SmoTupletTree} from "../data/tuplet";
 import { SmoOperation } from "../xform/operations";
 
 export type MidiEventType = 'text' | 'copyrightNotice' | 'trackName' | 'instrumentName' | 'lyrics' | 'marker' |
-  'cuePoint' | 'channelPrefix' | 'portPrefix' | 'endOfTrack' | 'setTempo' | 'smpteOffset' | 'SmoTimeSignature' | 'keySignature' |
+  'cuePoint' | 'channelPrefix' | 'portPrefix' | 'endOfTrack' | 'setTempo' | 'smpteOffset' | 'timeSignature' | 'keySignature' |
   'sequencerSpecific' | 'unknownMeta' |
   'noteOff' | 'noteOn' | 'noteAftertouch' | 'controller' | 'programChange' | 'channelAftertouch' | 'pitchBend';
 
@@ -82,6 +82,9 @@ export interface EventSmoData {
   tick: number
 }
 
+/**
+ * @returns the value of the latest change at or before the tick
+ */
 export function getValueForTick<T>(arg: Record<number, T>, tick: number) {
   const keys = Object.keys(arg);
   let maxKey = 0;
@@ -89,7 +92,7 @@ export function getValueForTick<T>(arg: Record<number, T>, tick: number) {
   keys.forEach((key) => {
     const keyInt = parseInt(key, 10);
     if (keyInt <= tick && keyInt > maxKey && arg[keyInt]) {
-      rv = arg[maxKey];
+      rv = arg[keyInt];
       maxKey = keyInt;
     }
   });
@@ -209,14 +212,14 @@ export class MidiToSmo {
   handleMetadata(trackEvent: MidiTrackEvent, ticks: number) {
     if (trackEvent.meta) {
       const mtype = trackEvent.type;
-      if (mtype === 'SmoTimeSignature') {
+      if (mtype === 'timeSignature') {
         /**
          * whenever we get a time signature event, recompute ticks per measure
          */
         const numerator = trackEvent.numerator!;
         const denominator = trackEvent.denominator!;
         const tsDef = SmoTimeSignature.defaults;
-        tsDef.times.push({actualBeats: numerator, beatDuration:denominator});
+        tsDef.times = [{actualBeats: numerator, beatDuration:denominator}];
         const ts = new SmoTimeSignature(tsDef);
         this.SmoTimeSignatureMap[ticks] = ts;
       } else if (mtype === 'setTempo') {
