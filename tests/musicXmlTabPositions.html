@@ -1,0 +1,52 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>MusicXML tablature position round trip</title>
+<!-- Run npm ci and npm run build, then open this file in a browser. -->
+<script src="../node_modules/jquery/dist/jquery.js"></script>
+<script src="../build/smoosic.js"></script>
+<pre id="result">Running…</pre>
+<script>
+const result = document.getElementById('result');
+try {
+  Smo.noteModifierDynamicCtorInit();
+  Smo.measureModifierDynamicCtorInit();
+  Smo.staffModifierDynamicCtorInit();
+  Smo.scoreModifierDynamicCtorInit();
+
+  function note(step, string, fret, chord = false, lyric = '') {
+    const technical = string === null ? '' :
+      `<notations><technical><string>${string}</string><fret>${fret}</fret></technical></notations>`;
+    return `<note>${chord ? '<chord/>' : ''}<pitch><step>${step}</step><octave>3</octave></pitch>
+      <duration>1</duration><voice>1</voice><type>quarter</type>${technical}
+      ${lyric ? '<lyric number="1"><text>' + lyric + '</text></lyric>' : ''}</note>`;
+  }
+
+  const xml = `<score-partwise version="4.0">
+    <part-list><score-part id="P1"><part-name>Guitar</part-name></score-part></part-list>
+    <part id="P1"><measure number="1"><attributes><divisions>1</divisions>
+    <time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes>
+    ${note('E', 4, 2, false, 'Pe')}${note('G', 3, 0, true)}
+    ${note('E', 4, 2)}${note('E', null, null)}${note('G', 3, 0, true)}
+    ${note('C', 0, 1)}</measure></part></score-partwise>`;
+  const score = Smo.XmlToSmo.convert(new DOMParser().parseFromString(xml, 'application/xml'));
+  const notes = score.staves[0].measures[0].voices[0].notes;
+  notes[0].getTrueLyrics()[0].setText('ção');
+  notes[1].tabNote.positions[0] = { string: 5, fret: 7 };
+  const output = Smo.SmoToXml.convert(score);
+  const positions = Array.from(output.querySelectorAll('part > measure > note'), n => {
+    const technical = n.querySelector('notations > technical');
+    return technical ? [technical.querySelector('string').textContent, technical.querySelector('fret').textContent] : null;
+  });
+  const expected = [['4', '2'], ['3', '0'], ['5', '7'], null, null, null];
+  if (JSON.stringify(positions) !== JSON.stringify(expected)) {
+    throw new Error('Unexpected positions: ' + JSON.stringify(positions));
+  }
+  if (output.querySelector('lyric > text').textContent !== 'ção') {
+    throw new Error('Edited lyric lost');
+  }
+  result.textContent = 'Passed';
+} catch (error) {
+  result.textContent = String(error);
+  throw error;
+}
+</script>
