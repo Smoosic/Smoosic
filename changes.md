@@ -1,6 +1,30 @@
 <sub>[Github site](https://github.com/smoosic) | [change notes](https://smoosic.github.io//Smoosic/changes.html) | [application](https://smoosic.github.io//Smoosic/release/html/smoosic.html)<sub> 
 
 
+## 12-06-2026
+MIDI import handles several voices in one track (GitHub issue #4).
+
+* **Voices.** A note that is still sounding when another starts no longer gets cut short and merged into a chord with it.
+  * It goes in another voice of the same staff, up to 4 voices.
+  * The part already sounding keeps its voice. Parts that start together go highest first. When two lines move at the same moment, each continues in the voice closest in pitch.
+  * A part that would need a fifth voice is left out, and the other voices are unchanged.
+  * A voice appears only in measures where it plays, or below a higher voice that plays. It is filled with rests to the end of the measure.
+  * Ties and triplets are found in each voice.
+* **Played MIDI.** An overlap shorter than half the quantize value (a 32nd with the default 16th) counts as legato, and stays in one voice. Notes that start and end within that distance of each other are one chord.
+* **Matching.** Each release ends the earliest unreleased note of its pitch and channel. Before, a release could drop other notes of the same pitch.
+* **Time signatures from the file are used.** Before, every file imported in 4/4.
+  * Each measure is as long as the time signature where it starts, so a pickup measure is the right length.
+  * A change of time signature, tempo or key partway through applies from where it occurs.
+* **Fixed:**
+  * A note starting on a bar line is no longer tied to the note before it.
+  * A note held over several bar lines is tied in every measure.
+  * A format 0 file with several channels keeps each channel's timing.
+  * The clef is chosen from all voices.
+* **API changes.**
+  * New in `MidiToSmo`: `collectNotes`, `groupChords`, `assignVoices`, `voiceEvents`, `assembleMeasures`, `restsFor`, `tolerance`, `maxVoices` and `standardLengths`. These replace `collapseMidiEvents` and `pushPopMidiEvent`.
+  * `createNotesFromEvents` takes a voice number, and `tieMap` entries are `{ measure, voice }`.
+  * New types: `MidiImportedNote`, `MidiImportedChord` and `MidiTieEnd`.
+
 ## 12-05-2026
 Grace notes and ornaments play the way they are written (GitHub issue #1).  The score player and MIDI export play the same notes.
 
