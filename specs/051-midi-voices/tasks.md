@@ -88,7 +88,7 @@
   - run `npm run test:demos` and check that no picture changed;
   - restore `Demos/build`;
   - check that Demos still type-checks against the published Smoosic.
-- [ ] T016 Commit, push and open PRs (Smoosic, then Demos), with the merge order noted.
+- [X] T016 Commit, push and open PRs (Smoosic, then Demos), with the merge order noted.
 
 ## Dependencies
 
