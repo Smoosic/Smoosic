@@ -364,6 +364,7 @@ export declare const Smo: {
     SmoNote: typeof SmoNote;
     IsPitchLetter: typeof IsPitchLetter;
     ScoreRoadMapBuilder: typeof ScoreRoadMapBuilder;
+    PopulateAudioData: (score: SmoScore, roadMap: ScoreRoadMapBuilder) => void;
     SmoStaffHairpin: typeof SmoStaffHairpin;
     StaffModifierBase: typeof StaffModifierBase;
     SmoStaffTextBracket: typeof SmoStaffTextBracket;

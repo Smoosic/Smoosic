@@ -894,8 +894,13 @@ export class SmoMusic {
     }
     const intVal = SmoMusic.noteValues[
       SmoMusic.stripVexOctave(SmoMusic.pitchToVexKey(pitch))].int_val;
-    const octave = (pitch.letter === 'c' && pitch.accidental === 'b' && pitch.octave > 0) ?
-      pitch.octave - 1 : pitch.octave;
+    // C flats sound in the octave below, B sharps in the octave above
+    let octave = pitch.octave;
+    if (pitch.letter === 'c' && (pitch.accidental === 'b' || pitch.accidental === 'bb') && pitch.octave > 0) {
+      octave -= 1;
+    } else if (pitch.letter === 'b' && (pitch.accidental === '#' || pitch.accidental === '##')) {
+      octave += 1;
+    }
     return octave * 12 + intVal;
   }
 
