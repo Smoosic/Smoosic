@@ -18,7 +18,7 @@ import {SmoTuplet, SmoTupletTree} from "../data/tuplet";
 import { SmoOperation } from "../xform/operations";
 
 export type MidiEventType = 'text' | 'copyrightNotice' | 'trackName' | 'instrumentName' | 'lyrics' | 'marker' |
-  'cuePoint' | 'channelPrefix' | 'portPrefix' | 'endOfTrack' | 'setTempo' | 'smpteOffset' | 'SmoTimeSignature' | 'keySignature' |
+  'cuePoint' | 'channelPrefix' | 'portPrefix' | 'endOfTrack' | 'setTempo' | 'smpteOffset' | 'timeSignature' | 'keySignature' |
   'sequencerSpecific' | 'unknownMeta' |
   'noteOff' | 'noteOn' | 'noteAftertouch' | 'controller' | 'programChange' | 'channelAftertouch' | 'pitchBend';
 
@@ -50,6 +50,7 @@ export interface RunningMetadata {
   tempo: SmoTempo
 }
 /**
+ * No longer used: notes are matched as {@link MidiImportedNote}.  Kept for code that imports the type.
  * @category serialization
  */
 export interface MidiNoteOn {
@@ -81,7 +82,40 @@ export interface EventSmoData {
   measure: number,
   tick: number
 }
+/**
+ * One played note, from its note-on to the release matched with it.  Times are in Smoosic ticks.
+ * @category serialization
+ */
+export interface MidiImportedNote {
+  start: number,
+  end: number,
+  noteNumber: number,
+  channel: number
+}
+/**
+ * Notes that start and end together, within {@link MidiToSmo.tolerance}.  A chord goes in one voice.
+ * @category serialization
+ */
+export interface MidiImportedChord {
+  start: number,
+  end: number,
+  /** MIDI note numbers */
+  notes: number[],
+  /** the highest note */
+  top: number
+}
+/**
+ * A tie found when a note is split at a bar line: the measure the tie ends in, and the voice
+ * @category serialization
+ */
+export interface MidiTieEnd {
+  measure: number,
+  voice: number
+}
 
+/**
+ * @returns the value of the latest change at or before the tick
+ */
 export function getValueForTick<T>(arg: Record<number, T>, tick: number) {
   const keys = Object.keys(arg);
   let maxKey = 0;
@@ -89,7 +123,7 @@ export function getValueForTick<T>(arg: Record<number, T>, tick: number) {
   keys.forEach((key) => {
     const keyInt = parseInt(key, 10);
     if (keyInt <= tick && keyInt > maxKey && arg[keyInt]) {
-      rv = arg[maxKey];
+      rv = arg[keyInt];
       maxKey = keyInt;
     }
   });
@@ -103,45 +137,69 @@ export class MidiToSmo {
   SmoTimeSignatureMap: Record<number, SmoTimeSignature> = {};
   tempoMap: Record<number, SmoTempo> = {};
   keySignatureMap: Record<number, string> = {};
-  tieMap: Record<number, number[]> = {};
+  /** for each staff, the tied notes found when splitting at bar lines: the measure the tie ends in, and the voice */
+  tieMap: Record<number, MidiTieEnd[]> = {};
   timeDivision: number = 480;
   trackIndex: number = 0;
-  eventIndex: number = 0; // index into current track
   maxMeasure: number = 0;
   quantizeTicks: number = MidiToSmo.quantizeTicksDefault;
-  eot: boolean = false;
-  midiOnNotes: Record<number, MidiNoteOn[]> = {};
+  /**
+   * The times of the current track's note events that weren't part of a note, in order.  Smoosic writes a
+   * rest as a note-on with velocity 0 and a release.  Rests are split at these times, and the track
+   * runs at least to the last one.
+   */
+  silentTimes: number[] = [];
 
   midi: any; // MIDI JSON from MIDI parser
   static get quantizeTicksDefault() {
     return 1024;
   }
   /**
+   * The most voices a staff gets.  A part that would need another voice is left out.
+   */
+  static get maxVoices() {
+    return 4;
+  }
+  /**
+   * Overlaps shorter than this count as legato, and notes that start and end within this of each other
+   * are a chord: half the quantize value, in Smoosic ticks
+   */
+  get tolerance() {
+    return this.quantizeTicks / 2;
+  }
+  /**
    * Since midi has very little metadata, we don't know the original clef.
-   * so just use the one (treble or bass) that uses the fewest ledger lines
+   * so just use the one (treble or bass) that uses the fewest ledger lines, in all voices
    * @internal
    * @param notes notes in measure
-   * @returns 
+   * @returns
    */
   static guessClefForNotes(measure: SmoMeasure): Clef {
     let trebleMax = 0;
     let bassMax = 0;
-    measure.voices[0].notes.forEach((note) => {
-      note.pitches.forEach((pitch) => {
-        const tl = Math.abs(SmoMusic.pitchToStaffLine('treble', pitch));
-        const bl = Math.abs(SmoMusic.pitchToStaffLine('bass', pitch));
-        trebleMax = Math.max(trebleMax, tl);
-        bassMax = Math.max(bassMax, bl);
-      })
+    measure.voices.forEach((voice) => {
+      voice.notes.forEach((note) => {
+        if (note.noteType === 'r') {
+          return;
+        }
+        note.pitches.forEach((pitch) => {
+          const tl = Math.abs(SmoMusic.pitchToStaffLine('treble', pitch));
+          const bl = Math.abs(SmoMusic.pitchToStaffLine('bass', pitch));
+          trebleMax = Math.max(trebleMax, tl);
+          bassMax = Math.max(bassMax, bl);
+        });
+      });
     });
     const clef: Clef = trebleMax <= bassMax ? 'treble' : 'bass';
     measure.clef = clef;
     // For rests, make sure the rest is centered in the clef
-    measure.voices[0].notes.forEach((note) => {
-      if (note.noteType === 'r') {
-        note.pitches = [SmoMeasure.defaultPitchForClef[clef]];
-      }
-      note.clef = clef;
+    measure.voices.forEach((voice) => {
+      voice.notes.forEach((note) => {
+        if (note.noteType === 'r') {
+          note.pitches = [SmoMeasure.defaultPitchForClef[clef]];
+        }
+        note.clef = clef;
+      });
     });
     return clef;
   }
@@ -209,14 +267,14 @@ export class MidiToSmo {
   handleMetadata(trackEvent: MidiTrackEvent, ticks: number) {
     if (trackEvent.meta) {
       const mtype = trackEvent.type;
-      if (mtype === 'SmoTimeSignature') {
+      if (mtype === 'timeSignature') {
         /**
          * whenever we get a time signature event, recompute ticks per measure
          */
         const numerator = trackEvent.numerator!;
         const denominator = trackEvent.denominator!;
         const tsDef = SmoTimeSignature.defaults;
-        tsDef.times.push({actualBeats: numerator, beatDuration:denominator});
+        tsDef.times = [{actualBeats: numerator, beatDuration:denominator}];
         const ts = new SmoTimeSignature(tsDef);
         this.SmoTimeSignatureMap[ticks] = ts;
       } else if (mtype === 'setTempo') {
@@ -273,20 +331,21 @@ export class MidiToSmo {
   /**
    * @internal
    */
-  addToTieMap(measureIndex: number) {
+  addToTieMap(measureIndex: number, voice: number) {
     const staffIx = this.trackIndex;
     if (typeof (this.tieMap[staffIx]) === 'undefined') {
       this.tieMap[staffIx] = [];
     }
-    this.tieMap[staffIx].push(measureIndex);
+    this.tieMap[staffIx].push({ measure: measureIndex, voice });
   }
   /**
-   * Step 3 in the 3-step process.  Quantize the note durations and convert the midi
-   * event into SmoNotes.
-   * @param events 
-   * @returns 
+   * Step 3 in the 3-step process.  Quantize the note durations of one voice and convert the midi
+   * events into SmoNotes.  Each measure returned holds the voice's notes as its only voice.
+   * @param events
+   * @param voice the voice the events are for, for its triplets and ties
+   * @returns
    */
-  createNotesFromEvents(events: EventSmoData[]): SmoMeasure[] {
+  createNotesFromEvents(events: EventSmoData[], voice: number = 0): SmoMeasure[] {
     let measureIndex = 0;
     const measures: SmoMeasure[] = [];
     let measure: SmoMeasure | null = null;
@@ -326,20 +385,96 @@ export class MidiToSmo {
           defs.totalTicks = ev.tupletInfo.totalTicks;
           defs.startIndex = voiceLen - 3;
           defs.endIndex = voiceLen - 1;
+          defs.voice = voice;
           const tuplet = new SmoTuplet(defs);
           this.adjustTupletNotes(tupletNotes, tuplet);
           const tupletTree: SmoTupletTree = new SmoTupletTree({tuplet: tuplet});
           measure.tupletTrees.push(tupletTree);
         }
         if (ev.isTied) {
-          this.addToTieMap(measureIndex);
+          this.addToTieMap(measureIndex, voice);
         }
       }
     });
-    measures.forEach((measure) => {
-      measure.clef = MidiToSmo.guessClefForNotes(measure);
-    });
     return measures;
+  }
+  /**
+   * Rests that add up to the ticks: the longest standard rest that fits, then the next, and so on
+   * @internal
+   */
+  /**
+   * Note lengths, longest first: whole note to 128th, plain and dotted
+   */
+  static get standardLengths(): number[] {
+    return [16384, 12288, 8192, 6144, 4096, 3072, 2048, 1536, 1024, 768, 512, 256, 128];
+  }
+  static restsFor(ticks: number): SmoNote[] {
+    const rv: SmoNote[] = [];
+    let left = Math.round(ticks);
+    MidiToSmo.standardLengths.forEach((length) => {
+      while (left >= length) {
+        const defs = SmoNote.defaults;
+        defs.ticks.numerator = length;
+        defs.noteType = 'r';
+        rv.push(new SmoNote(defs));
+        left -= length;
+      }
+    });
+    return rv;
+  }
+  /**
+   * Put the voices of a staff together.  Each voice's measures come from {@link createNotesFromEvents}.
+   * A voice is in a measure if it has a note there, or if a higher-numbered voice does; voice 1 always is.
+   * A voice that has to be in a measure it doesn't reach gets a rest for each beat, and every voice is
+   * filled with rests to the end of the measure.
+   * @internal
+   */
+  assembleMeasures(voiceMeasures: SmoMeasure[][]): SmoMeasure[] {
+    const rv: SmoMeasure[] = [];
+    const count = Math.max(...voiceMeasures.map((vm) => vm.length));
+    for (let m = 0; m < count; ++m) {
+      const present = voiceMeasures.map((vm) => vm[m]);
+      const base = present.find((mm) => mm) as SmoMeasure;
+      let last = 0;
+      present.forEach((mm, vi) => {
+        if (mm && mm.voices[0].notes.some((note) => note.noteType !== 'r')) {
+          last = vi;
+        }
+      });
+      const measureDefs = SmoMeasure.defaults;
+      measureDefs.keySignature = base.keySignature;
+      measureDefs.timeSignature = new SmoTimeSignature(base.timeSignature);
+      measureDefs.tempo = new SmoTempo(base.tempo);
+      const measure = new SmoMeasure(measureDefs);
+      const measureTicks = SmoMusic.timeSignatureToTicks(base.timeSignature.actualBeats, base.timeSignature.beatDuration);
+      for (let vi = 0; vi <= last; ++vi) {
+        const source = present[vi];
+        if (!source) {
+          measure.voices.push({ notes: SmoMeasure.timeSignatureNotes(base.timeSignature, 'treble') });
+          continue;
+        }
+        const notes = source.voices[0].notes;
+        const sum = notes.reduce((total, note) => total + note.tickCount, 0);
+        const tiedOn = (this.tieMap[this.trackIndex] ?? []).some((tie) => tie.measure === m + 1 && tie.voice === vi);
+        const lastNote = notes[notes.length - 1];
+        if (sum < measureTicks && tiedOn && lastNote && lastNote.noteType === 'n' && !lastNote.isTuplet) {
+          // the note tied into the next measure was quantized a little short: it lasts to the bar line, if
+          // that is a note length; otherwise the measure is left short, so the tie isn't lost
+          const length = lastNote.tickCount + measureTicks - sum;
+          if (measureTicks - sum <= this.quantizeTicks && MidiToSmo.standardLengths.indexOf(length) >= 0) {
+            lastNote.ticks = { numerator: length, denominator: 1, remainder: 0 };
+            lastNote.stemTicks = length;
+          }
+        } else if (sum < measureTicks) {
+          notes.push(...MidiToSmo.restsFor(measureTicks - sum));
+        }
+        measure.voices.push({ notes });
+        measure.tupletTrees.push(...source.tupletTrees);
+      }
+      measure.clef = MidiToSmo.guessClefForNotes(measure);
+      rv.push(measure);
+    }
+    return rv;
   }
 
   adjustTupletNotes(notes: SmoNote[], tuplet: SmoTuplet) {
@@ -379,91 +514,85 @@ export class MidiToSmo {
   /**
    * step 2 in the 3 step process.  Divide the music up into measures based on
    * tick duration.  If there are events overlapping measures, create extra events in the
-   * new measure (hence the expand) and shorten the original event
+   * new measure (hence the expand) and shorten the original event.  Each measure is as long as the
+   * time signature in effect where it starts, or that changes just after it (MIDI files written with rounded
+   * times can put the change a little late).  The parts of an event after the first are tied to it.
    * @param events
-   * @returns 
+   * @returns
    */
   expandMidiEvents(events: EventSmoData[]): EventSmoData[] {
     const rv: EventSmoData[] = [];
     if (events.length === 0) {
       return rv;
     }
-    let i = 0;
-    let ticksSoFar = 0;
+    // durations are fractional (e.g. triplets), so ignore what is left over from rounding
+    const epsilon = 0.5;
+    const ticksFor = (ts: SmoTimeSignature) => SmoMusic.timeSignatureToTicks(ts.actualBeats, ts.beatDuration);
+    let time = 0; // where the event starts, from the start of the track
+    let measureStart = 0;
+    // the time signature where a measure starts: a change up to half the quantize value later counts
+    const timeSignatureAt = (time: number) => this.getSmoTimeSignature(time + this.quantizeTicks / 2);
+    let measureTs = timeSignatureAt(0);
+    let measureTicks = ticksFor(measureTs);
     let measure = 0;
     let tick = 0;
     let tripletCount = 0;
     let tripletValue = 0;
-    for (i = 0; i < events.length; ++i) {
+    const nextMeasure = () => {
+      measureStart += measureTicks;
+      measure += 1;
+      tick = 0;
+      tripletCount = 0;
+      tripletValue = 0;
+      measureTs = timeSignatureAt(measureStart);
+      measureTicks = ticksFor(measureTs);
+      this.maxMeasure = Math.max(this.maxMeasure, measure);
+    };
+    for (let i = 0; i < events.length; ++i) {
       const ev = events[i];
       // If it's too small, continue.  Don't record the event but do count the ticks
       if (ev.durationTicks < 128) {
-        ticksSoFar += ev.durationTicks;
+        time += ev.durationTicks;
         continue;
       }
-      const ticksPerMeasure = SmoMusic.timeSignatureToTicks(ev.timeSignature.actualBeats, ev.timeSignature.beatDuration);
-      const nevent = MidiToSmo.copyEvent(ev);
-      if (ticksSoFar + ev.durationTicks > ticksPerMeasure) {
-        nevent.durationTicks = ticksPerMeasure - ticksSoFar;
-        if (nevent.durationTicks > 0) {
-          rv.push(nevent);
-          nevent.tick = tick;
+      let start = time;
+      let remaining = ev.durationTicks;
+      time += ev.durationTicks;
+      while (remaining > epsilon) {
+        while (start - measureStart >= measureTicks - epsilon) {
+          nextMeasure();
         }
-        tick = 0;
-        tripletCount = 0;
-        tripletValue = 0;
-        measure += 1;
-        ticksSoFar = 0;
-        this.maxMeasure = Math.max(this.maxMeasure, measure);
-        let overflow = ev.durationTicks - nevent.durationTicks;
-        while (overflow > ticksPerMeasure) {
-          const ovfEvent = MidiToSmo.copyEvent(nevent);
-          ovfEvent.tick = tick;
-          ovfEvent.measure = measure;
-          tick += 1;
-          measure += 1;
-          ovfEvent.durationTicks = ticksPerMeasure;
-          rv.push(ovfEvent);
-          overflow -= ticksPerMeasure;
+        const part = Math.min(remaining, measureStart + measureTicks - start);
+        const nevent = MidiToSmo.copyEvent(ev);
+        if (start > time - ev.durationTicks + epsilon) {
+          // the part of a note in a later measure: tied to the part before, with the settings of its measure
+          const metadata = this.getMetadata(start);
+          nevent.tempo = new SmoTempo(metadata.tempo);
+          nevent.keySignature = metadata.keySignature;
+          nevent.isTied = true;
         }
-        if (overflow > 0) {
-          const ovfEvent = MidiToSmo.copyEvent(nevent);
-          ovfEvent.isTied = true;
-          ovfEvent.durationTicks = overflow;
-          ovfEvent.measure = measure;
-          ovfEvent.tick = tick;
-          ticksSoFar += ovfEvent.durationTicks;
-          tick += 1;
-          rv.push(ovfEvent);
-          overflow = 0;
-        }
-      } else {
-        ticksSoFar += ev.durationTicks;
+        nevent.timeSignature = new SmoTimeSignature(measureTs);
+        nevent.durationTicks = part;
+        nevent.measure = measure;
+        nevent.tick = tick;
+        tick += 1;
+        const whole = part === ev.durationTicks;
         // Try to infer the presence of triplets.  If it looks like a triplet, mark it and we will
         // create the tuplet when we create the measure.
-        const possibleTriplet = this.tripletType(nevent.durationTicks);
+        const possibleTriplet = whole ? this.tripletType(nevent.durationTicks) : 0;
         if (possibleTriplet > 0 && (tripletValue === 0 || possibleTriplet === tripletValue)) {
           tripletCount += 1;
           tripletValue = possibleTriplet;
           if (tripletCount === 3) {
-            nevent.tupletInfo = {
+            const tupletInfo = (isLast: boolean): MidiTupletInfo => ({
               numNotes: 3,
               stemTicks: possibleTriplet / 2,
               totalTicks: possibleTriplet,
-              isLast: true
-            };
-            rv[rv.length - 1].tupletInfo = {
-              numNotes: 3,
-              stemTicks: possibleTriplet / 2,
-              totalTicks: possibleTriplet,
-              isLast: false
-            };
-            rv[rv.length - 2].tupletInfo = {
-              numNotes: 3,
-              stemTicks: possibleTriplet / 2,
-              totalTicks: possibleTriplet,
-              isLast: false
-            };
+              isLast
+            });
+            nevent.tupletInfo = tupletInfo(true);
+            rv[rv.length - 1].tupletInfo = tupletInfo(false);
+            rv[rv.length - 2].tupletInfo = tupletInfo(false);
             tripletCount = 0;
             tripletValue = 0;
           }
@@ -472,115 +601,173 @@ export class MidiToSmo {
           tripletValue = 0;
         }
         rv.push(nevent);
+        start += part;
+        remaining -= part;
       }
     }
     return rv;
   }
   /**
-   * Store midi on events.  If the midi on or off matches an existing
-   * stored event based on channel and note, return it so it can be processed
-   * @param ev raw event
-   * @param evIndex index of processed events
-   * @returns 
+   * Step 1a: the notes of a track.  Each note-on is matched with the next release of the same pitch on
+   * the same channel, earliest note first.  A note-on with velocity 0 is a release.  A note that is
+   * never released ends at the end of the track.  The metadata events fill the maps as they come.
+   * Also sets {@link silentTimes}.
+   * @param trackEvents
+   * @returns the notes, in the order they start
    */
-  pushPopMidiEvent(ev: MidiTrackEvent, evIndex: number): MidiNoteOn | null {
-    let rv: MidiNoteOn | null = null;
-    if (!ev.noteNumber || typeof (ev.channel) === 'undefined') {
-      return null;
-    }
-    if (this.midiOnNotes[ev.noteNumber]) {
-      const ix = this.midiOnNotes[ev.noteNumber].findIndex((x) => x.channel === ev.channel);
-      if (ix >= 0) {
-        rv = JSON.parse(JSON.stringify(this.midiOnNotes[ev.noteNumber][ix]));
-        this.midiOnNotes[ev.noteNumber].splice(ix);
-      }
-    }
-    if (!this.midiOnNotes[ev.noteNumber]) {
-      this.midiOnNotes[ev.noteNumber] = [];
-    }
-    if (ev.type === 'noteOn' && ev.velocity && ev.velocity > 0) {
-      this.midiOnNotes[ev.noteNumber].push({
-        note: ev.noteNumber,
-        channel: ev.channel,
-        smoIndex: evIndex
-      });
-    }
-    return rv;
-  }
-  /**
-   * Step 1 in the 3-step process.  Collapse midi events into 
-   * a single EventSmoData for each distinct tick that contains
-   * the metadata state, a duration, and note information.
-   * @param trackEvents 
-   * @returns 
-   */
-  collapseMidiEvents(trackEvents: MidiTrackEvent[]): EventSmoData[] {
-    const isEot = (ev: MidiTrackEvent) => {
-      if (!ev) {
-        return true;
-      }
-      if (typeof (ev.type) === 'undefined') {
-        return true;
-      }
-      return ev.type === 'endOfTrack';
-    }
-    if (this.eventIndex >= trackEvents.length) {
-      this.eot = true;
-      return [];
-    }
-    const rv: EventSmoData[] = [];
-    let cur = trackEvents[0];
-    let metadata: RunningMetadata = this.getMetadata(0);
-    let curSmo = this.createNewEvent(metadata);
-    let untrackedTicks = 0;
-    let ticks = 0;
-    while (this.eventIndex < trackEvents.length && !(this.eot)) {
-      if (isEot(cur)) {
-        this.eot = true;
+  collectNotes(trackEvents: MidiTrackEvent[]): MidiImportedNote[] {
+    const notes: MidiImportedNote[] = [];
+    const sounding: Record<string, MidiImportedNote[]> = {};
+    let midiTicks = 0;
+    this.silentTimes = [];
+    for (let i = 0; i < trackEvents.length; ++i) {
+      const ev = trackEvents[i];
+      if (!ev || typeof (ev.type) === 'undefined') {
         break;
       }
-      if (cur.deltaTime > 0) {
-        curSmo.durationTicks = this.getSmoTicks(cur.deltaTime);
-        ticks += curSmo.durationTicks;
-        // We only need to track note on/off events.  Other events update the global
-        // map, we need to keep track of the duration changes though.
-        if (cur.type === 'noteOn' || cur.type === 'noteOff') {
-          if (curSmo.pitches.length === 0) {
-            curSmo.isRest = true;
-          }
-          curSmo.durationTicks += untrackedTicks;
-          untrackedTicks = 0;
-          rv.push(curSmo);
+      midiTicks += ev.deltaTime;
+      const ticks = this.getSmoTicks(midiTicks);
+      if (ev.type === 'endOfTrack') {
+        break;
+      }
+      if (ev.type === 'noteOn' || ev.type === 'noteOff') {
+        if (typeof (ev.noteNumber) !== 'number' || typeof (ev.channel) !== 'number') {
+          continue;
+        }
+        const key = `${ev.channel}-${ev.noteNumber}`;
+        if (!sounding[key]) {
+          sounding[key] = [];
+        }
+        if (ev.type === 'noteOn' && ev.velocity) {
+          const note: MidiImportedNote = { start: ticks, end: ticks, noteNumber: ev.noteNumber, channel: ev.channel };
+          sounding[key].push(note);
+          notes.push(note);
         } else {
-          untrackedTicks += curSmo.durationTicks
-        }
-        curSmo = this.createNewEvent(metadata);
-      }
-      curSmo.timeSignature = metadata.timeSignature;
-      curSmo.tempo = metadata.tempo;
-      curSmo.keySignature = metadata.keySignature.toLowerCase();
-
-      if (cur.type === 'noteOn' || cur.type === 'noteOff') {
-        const mm = this.pushPopMidiEvent(cur, rv.length);
-        if (mm) {
-          const npitch = SmoMusic.getEnharmonicInKey(SmoMusic.smoIntToPitch(mm.note - 12), metadata.keySignature);
-          if (mm.smoIndex < rv.length) {
-            rv[mm.smoIndex].pitches.push(npitch);
-            rv[mm.smoIndex].isRest = false;
+          const note = sounding[key].shift();
+          if (note) {
+            note.end = ticks;
           } else {
-            console.warn('bad index in event mm.smoIndex');
+            // Smoosic writes a rest as a note-on with velocity 0 and a release
+            this.silentTimes.push(ticks);
           }
         }
-      } else if (cur.meta) {
-        this.handleMetadata(cur, ticks);
+      } else if (ev.meta) {
+        this.handleMetadata(ev, ticks);
       }
-      metadata = this.getMetadata(ticks);
-      this.eventIndex += 1;
-      cur = trackEvents[this.eventIndex];
-      if (isEot(cur)) {
-        this.eot = true;
-        break;
+    }
+    const trackEnd = this.getSmoTicks(midiTicks);
+    Object.keys(sounding).forEach((key) => sounding[key].forEach((note) => {
+      note.end = trackEnd;
+    }));
+    return notes.filter((note) => note.end > note.start);
+  }
+  /**
+   * Step 1b: notes that start and end together, within the tolerance, are a chord.
+   * @param notes
+   * @returns the chords in the order they start, the highest first when they start together
+   */
+  groupChords(notes: MidiImportedNote[]): MidiImportedChord[] {
+    const tolerance = this.tolerance;
+    const sorted = notes.slice().sort((a, b) => a.start - b.start || b.noteNumber - a.noteNumber);
+    const chords: MidiImportedChord[] = [];
+    sorted.forEach((note) => {
+      let chord: MidiImportedChord | null = null;
+      for (let i = chords.length - 1; i >= 0 && note.start - chords[i].start < tolerance; --i) {
+        if (Math.abs(chords[i].end - note.end) < tolerance) {
+          chord = chords[i];
+          break;
+        }
       }
+      if (chord === null) {
+        chords.push({ start: note.start, end: note.end, notes: [note.noteNumber], top: note.noteNumber });
+      } else if (chord.notes.indexOf(note.noteNumber) < 0) {
+        chord.notes.push(note.noteNumber);
+        chord.top = Math.max(chord.top, note.noteNumber);
+      }
+    });
+    return chords.sort((a, b) => a.start - b.start || b.top - a.top);
+  }
+  /**
+   * Step 1c: give each chord a voice, in the order the chords start (the highest first when they start
+   * together).  A voice is free when its last chord has ended, within the tolerance.  A chord continues a
+   * free voice whose last chord ended where this one starts, the closest in pitch if there are several;
+   * otherwise it takes the lowest free voice, or a new one.  A chord that would need more than
+   * {@link maxVoices} voices is left out.  When a chord starts just before the previous chord in its voice
+   * ends (legato), the previous chord ends where it starts.
+   * @param chords
+   * @returns the chords of each voice
+   */
+  assignVoices(chords: MidiImportedChord[]): MidiImportedChord[][] {
+    const tolerance = this.tolerance;
+    const voices: MidiImportedChord[][] = [];
+    const lastOf = (vi: number) => voices[vi][voices[vi].length - 1];
+    chords.forEach((chord) => {
+      const free: number[] = [];
+      voices.forEach((_voice, vi) => {
+        if (lastOf(vi).end - chord.start < tolerance) {
+          free.push(vi);
+        }
+      });
+      const continuing = free.filter((vi) => Math.abs(lastOf(vi).end - chord.start) < tolerance);
+      let voiceIx = -1;
+      if (continuing.length > 0) {
+        let distance = Infinity;
+        continuing.forEach((vi) => {
+          const d = Math.abs(lastOf(vi).top - chord.top);
+          if (d < distance) {
+            distance = d;
+            voiceIx = vi;
+          }
+        });
+      } else if (free.length > 0) {
+        voiceIx = free[0];
+      } else if (voices.length < MidiToSmo.maxVoices) {
+        voices.push([]);
+        voiceIx = voices.length - 1;
+      } else {
+        return;
+      }
+      const voice = voices[voiceIx];
+      if (voice.length > 0 && voice[voice.length - 1].end > chord.start) {
+        voice[voice.length - 1].end = chord.start;
+      }
+      voice.push(chord);
+    });
+    return voices;
+  }
+  /**
+   * Step 1d: the events of one voice, a rest for each gap and an event for each chord, each with the
+   * metadata where it starts.  The voice runs to the end of the track.  Rests are split at {@link silentTimes}.
+   * @param chords the chords of the voice
+   * @param end the end of the track
+   * @returns
+   */
+  voiceEvents(chords: MidiImportedChord[], end: number): EventSmoData[] {
+    const rv: EventSmoData[] = [];
+    let time = 0;
+    // A rest, split at the silent note events in it, as Smoosic writes one rest event for each rest
+    const rest = (from: number, to: number) => {
+      const times = this.silentTimes.filter((tt) => tt > from && tt < to);
+      [from, ...times].forEach((start, ix) => {
+        const ev = this.createNewEvent(this.getMetadata(start));
+        ev.durationTicks = (ix < times.length ? times[ix] : to) - start;
+        ev.isRest = true;
+        rv.push(ev);
+      });
+    };
+    chords.forEach((chord) => {
+      if (chord.start > time) {
+        rest(time, chord.start);
+      }
+      const metadata = this.getMetadata(chord.start);
+      const ev = this.createNewEvent(metadata);
+      ev.durationTicks = chord.end - chord.start;
+      ev.pitches = chord.notes.slice().sort((a, b) => a - b).map((note) => SmoMusic.getEnharmonicInKey(SmoMusic.smoIntToPitch(note - 12), metadata.keySignature));
+      rv.push(ev);
+      time = chord.end;
+    });
+    if (end > time) {
+      rest(time, end);
     }
     return rv;
   }
@@ -588,15 +775,22 @@ export class MidiToSmo {
     if (midi.header.format !== 0) {
       return midi.tracks;
     }
+    // Format 0: one track for every channel.  Split it into a track per channel, with each event's
+    // delta time counted from the previous event of its own channel.
     const trackData: any[] = [];
     const trackHash: Record<number | string, MidiTrackEvent[]> = {};
+    const lastTime: Record<number | string, number> = {};
     const trackEvents: MidiTrackEvent[] = midi.tracks[0];
+    let time = 0;
     trackEvents.forEach((ev) => {
+      time += ev.deltaTime;
       const channel = ev.channel ?? 0;
       if (!trackHash[channel]) {
         trackHash[channel] = [];
+        lastTime[channel] = 0;
       }
-      trackHash[channel].push(ev);
+      trackHash[channel].push({ ...ev, deltaTime: time - lastTime[channel] });
+      lastTime[channel] = time;
     });
     const trackKeys = Object.keys(trackHash);
     trackKeys.forEach((trackKey) => {
@@ -606,11 +800,12 @@ export class MidiToSmo {
   }
 
   /**
-   * Convert the midi to a score as best we can.  The conversion is made via a 3-step
-   * process.  
-   * 1. consolidate all the MIDI events into individual note on/off events with a duration
-   * 2. adjust the durations so the fit in with Smoosic measure lengths.
-   * 3. Create the {@link SmoNote} objects from the events.
+   * Convert the midi to a score as best we can.  Each track (each channel, in a format 0 file) is a staff.
+   * The conversion is made via a 3-step process.
+   * 1. match the notes, group them into chords and give each chord one of up to 4 voices; then make a
+   *    note or rest event with a duration for each chord and gap in each voice
+   * 2. split each voice's events at the bar lines.
+   * 3. Create the {@link SmoNote} objects from the events, and put the voices together in the measures.
    * @returns 
    */
   convert(): SmoScore {
@@ -619,34 +814,44 @@ export class MidiToSmo {
     const tracks = this.getTrackData(this.midi);
     try {
       tracks.forEach((trackEvents: MidiTrackEvent[], trackIx: number) => {
-        this.eventIndex = 0; // index into current track
         this.trackIndex = trackIx;
-        this.eot = false;
         this.tieMap[trackIx] = [];
-        const collapsed: EventSmoData[] = this.collapseMidiEvents(trackEvents);
-        const expanded: EventSmoData[] = this.expandMidiEvents(collapsed);
-        if (expanded.length > 0) {
+        const voices = this.assignVoices(this.groupChords(this.collectNotes(trackEvents)));
+        if (voices.length === 0 && this.silentTimes.length > 0) {
+          // a track of rests only (as Smoosic writes a voice that never plays) is still a staff
+          voices.push([]);
+        }
+        const lastSilent = this.silentTimes.length > 0 ? this.silentTimes[this.silentTimes.length - 1] : 0;
+        const end = voices.reduce((latest, voice) => (voice.length > 0 ? Math.max(latest, voice[voice.length - 1].end) : latest), lastSilent);
+        const voiceMeasures = voices.map((voice, vi) => this.createNotesFromEvents(this.expandMidiEvents(this.voiceEvents(voice, end)), vi))
+          .filter((measures) => measures.length > 0);
+        if (voiceMeasures.length > 0) {
           const staffDef = SmoSystemStaff.defaults;
           staffDef.staffId = trackIx;
-          staffDef.measures = this.createNotesFromEvents(expanded);
+          staffDef.measures = this.assembleMeasures(voiceMeasures);
 
           const staff = new SmoSystemStaff(staffDef);
-          // For notes that are tied across measures, add the tie
-          this.tieMap[trackIx].forEach((mm) => {
+          // For notes that are tied across measures, add the tie, in the voice it was found in
+          this.tieMap[trackIx].forEach((tieEnd) => {
+            const mm = tieEnd.measure;
+            const voice = tieEnd.voice;
             const startMeasure = staffDef.measures[mm - 1];
             const endMeasure = staffDef.measures[mm];
-            const endIx = startMeasure.voices[0].notes.length - 1;
-            const startNote = startMeasure.voices[0].notes[endIx];
-            const endNote = endMeasure.voices[0].notes[0];
+            if (!startMeasure || !endMeasure || !startMeasure.voices[voice] || !endMeasure.voices[voice]) {
+              return;
+            }
+            const endIx = startMeasure.voices[voice].notes.length - 1;
+            const startNote = startMeasure.voices[voice].notes[endIx];
+            const endNote = endMeasure.voices[voice].notes[0];
             if (startNote.noteType === 'n' &&
               endNote.noteType === 'n' && SmoMusic.pitchArraysMatch(startNote.pitches, endNote.pitches)) {
               const tieDefs = SmoTie.defaults;
               tieDefs.startSelector = {
-                staff: trackIx, measure: mm - 1, voice: 0, tick: endIx,
+                staff: trackIx, measure: mm - 1, voice, tick: endIx,
                 pitches: []
               }
               tieDefs.endSelector = {
-                staff: trackIx, measure: mm, voice: 0, tick: 0,
+                staff: trackIx, measure: mm, voice, tick: 0,
                 pitches: []
               }
               tieDefs.lines.push({ from: 0, to: 0 });
