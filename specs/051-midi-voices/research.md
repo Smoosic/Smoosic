@@ -50,9 +50,10 @@ All decisions below come from reading `src/smo/midi/midiToSmo.ts`, probing it wi
 - **Decision**: `createNotesFromEvents` takes the voice number. It builds that voice's notes per measure, sets `voice` on the triplets it finds, and records ties as (measure, voice). The measures for a staff are then assembled:
   - The staff has as many measures as its longest voice.
   - A measure's settings (key, time signature, tempo) come from voice 1's measure, or from the first voice that reaches that measure.
-  - A voice joins a measure if it has a note there (not only rests), or if a higher voice does (FR-011). A voice missing from a measure it must fill gets one rest per beat, the same notes Smoosic uses for a new empty measure (`SmoMeasure.timeSignatureNotes`).
+  - A voice joins a measure if it has a note there (not only rests), or if a higher voice does (FR-011). Every voice runs to the end of the track, so it usually has its own rests for such a measure. Only if it doesn't does it get one rest per beat, the same notes Smoosic uses for a new empty measure (`SmoMeasure.timeSignatureNotes`).
   - Voice 1 is always present, as rests if it plays nothing there.
   - A voice that ends partway through a measure is filled to the end of the measure with rests: the largest standard rest that fits, repeated (FR-012).
+  - Exception: if the voice's last note is tied into the next measure and was quantized short by no more than the quantize value, the note is lengthened to the bar line when that gives a standard length. Otherwise the measure is left short, so the tie isn't lost (a rest after it would break it).
 - **Ties**: for each recorded tie, the last note of that voice in one measure and the first note in the next are joined if both are notes with the same pitches, as today for voice 1.
 - **Clef**: `guessClefForNotes` looks at every voice and centres the rests of every voice (FR-013).
 
@@ -64,6 +65,32 @@ All decisions below come from reading `src/smo/midi/midiToSmo.ts`, probing it wi
   - `getValueForTick` returns the value of the change before the latest one at or before the tick.
 - **Decision**: match `timeSignature`, set `times` to the one signature, and make `getValueForTick` return the latest change at or before the tick. It is its own commit, ahead of the voice work.
 - **Rationale**: a trivial fix (fixed directly, no issue). It changes the import of every MIDI file that isn't in 4/4, so it is kept separate and named in the PR.
+
+## D7b. Found while comparing (implementation)
+
+Comparing imports of exported library scores before and after showed more problems, mostly exposed by D7 now that time signatures are read:
+
+- **Measure splitting** (`expandMidiEvents`): it compared each event against its own time signature, not the measure's, so a pickup measure took the next measure's length. It also tied a note that starts on a bar line to the note before it (false ties on repeated pitches), and didn't tie the middle parts of a note held over several measures.
+  - **Decision**: split from absolute time. Each measure is as long as the time signature where it starts, and every event in it carries that signature.
+  - A change written up to half the quantize value after the bar line counts: MIDI files written with rounded times (Smoosic's export uses 128 ticks a beat) can put it a little late.
+  - Own commit, after D7, as the comparison baseline.
+- **Rests**: Smoosic's export writes a rest as a velocity-0 note. Matched notes ignore these, but rest gaps are split where they occur, as the old import did. Otherwise one long rest crosses time signature changes.
+  - A track of rests only is still a staff, so staves don't shift.
+  - Each voice runs to the last of these events.
+- **Format 0**: when the track is split by channel, each event's delta time is now counted from the previous event of its own channel. Before, a channel's notes kept the delta from the combined track, so their timing was wrong.
+- **Chord pitches** are given low to high, as the releases came before, so pitches with the same letter keep their order.
+
+**Results** (115 library scores exported to MIDI on `main`):
+
+| Version | Same notes as the source | Right time signature | Right key |
+|---|---|---|---|
+| `main` | 20% of measures | 50% | |
+| D7 | 33% | 98.9% | 85% |
+| D7 and D7b | 35% | 99.2% | |
+| Branch | 35% | 99.2% | 95% |
+
+- Exact matches stay low because export plays repeats out, so later measures don't line up with the source.
+- No exported track has overlapping notes, so all of them still import with one voice.
 
 ## D8. Checks
 

@@ -78,7 +78,7 @@ A user imports a MIDI file recorded from a keyboard, where a legato line overlap
 - A note shorter than the smallest note the import keeps (today, notes under a 128th are dropped) is left out as today, in whichever voice it would have gone.
 - A part that is dropped as the fifth voice does not change the time of any later note.
 - The clef of a measure is chosen from the notes of all its voices, not voice 1 alone. Rests in every voice are centred for that clef.
-- A voice whose last note ends before the end of a measure is filled with rests to the end of the measure.
+- A voice whose last note ends before the end of a measure is filled with rests to the end of the measure. If that note is tied into the next measure, it is lengthened to the bar line instead (when it was quantized a little short), or the measure is left short, so the tie stays.
 - The sample file keytime is in 6/8. Today it imports as one short 4/4 measure; with FR-016 it imports as one full 6/8 measure. This is the only change to the three sample files.
 
 ## Requirements *(mandatory)*
@@ -103,9 +103,11 @@ A user imports a MIDI file recorded from a keyboard, where a legato line overlap
 - **FR-011**: A voice other than voice 1 MUST appear in a measure only if it has a note in that measure, or if a higher-numbered voice has one. A voice with no notes in such a measure MUST be filled with rests.
 - **FR-012**: Every voice that appears in a measure MUST fill the measure, with rests where it doesn't play.
 - **FR-013**: The clef of a measure MUST be chosen from the notes of all its voices.
-- **FR-014**: A track with one part at a time MUST import exactly as before this change, apart from FR-016 and the rests that FR-012 adds at the end of a track that stops before its last measure is full.
+- **FR-014**: A track with one part at a time MUST import exactly as before this change, apart from FR-016 to FR-018 and the rests that FR-012 adds at the end of a track that stops before its last measure is full.
 - **FR-015**: MIDI export, saving and loading of scores MUST NOT change. Nothing new is saved.
 - **FR-016**: The time signatures in the file MUST be used. Today they are ignored and every file imports in 4/4 (the import looks for an event name the parser doesn't use). A 6/8 file imports in 6/8. A change of time signature, tempo or key partway through the file MUST apply from where it occurs; today a note that doesn't start exactly on the change gets the setting from before the previous change.
+- **FR-017**: Each measure MUST be as long as the time signature where it starts. A note that starts on a bar line MUST NOT be tied to the note before it, and a note held over several bar lines MUST be tied in each measure.
+- **FR-018**: In a format 0 file split by channel, each channel's notes MUST keep their times.
 
 ### Key Entities
 
