@@ -382,91 +382,85 @@ export class MidiToSmo {
   /**
    * step 2 in the 3 step process.  Divide the music up into measures based on
    * tick duration.  If there are events overlapping measures, create extra events in the
-   * new measure (hence the expand) and shorten the original event
+   * new measure (hence the expand) and shorten the original event.  Each measure is as long as the
+   * time signature in effect where it starts, or that changes just after it (MIDI files written with rounded
+   * times can put the change a little late).  The parts of an event after the first are tied to it.
    * @param events
-   * @returns 
+   * @returns
    */
   expandMidiEvents(events: EventSmoData[]): EventSmoData[] {
     const rv: EventSmoData[] = [];
     if (events.length === 0) {
       return rv;
     }
-    let i = 0;
-    let ticksSoFar = 0;
+    // durations are fractional (e.g. triplets), so ignore what is left over from rounding
+    const epsilon = 0.5;
+    const ticksFor = (ts: SmoTimeSignature) => SmoMusic.timeSignatureToTicks(ts.actualBeats, ts.beatDuration);
+    let time = 0; // where the event starts, from the start of the track
+    let measureStart = 0;
+    // the time signature where a measure starts: a change up to half the quantize value later counts
+    const timeSignatureAt = (time: number) => this.getSmoTimeSignature(time + this.quantizeTicks / 2);
+    let measureTs = timeSignatureAt(0);
+    let measureTicks = ticksFor(measureTs);
     let measure = 0;
     let tick = 0;
     let tripletCount = 0;
     let tripletValue = 0;
-    for (i = 0; i < events.length; ++i) {
+    const nextMeasure = () => {
+      measureStart += measureTicks;
+      measure += 1;
+      tick = 0;
+      tripletCount = 0;
+      tripletValue = 0;
+      measureTs = timeSignatureAt(measureStart);
+      measureTicks = ticksFor(measureTs);
+      this.maxMeasure = Math.max(this.maxMeasure, measure);
+    };
+    for (let i = 0; i < events.length; ++i) {
       const ev = events[i];
       // If it's too small, continue.  Don't record the event but do count the ticks
       if (ev.durationTicks < 128) {
-        ticksSoFar += ev.durationTicks;
+        time += ev.durationTicks;
         continue;
       }
-      const ticksPerMeasure = SmoMusic.timeSignatureToTicks(ev.timeSignature.actualBeats, ev.timeSignature.beatDuration);
-      const nevent = MidiToSmo.copyEvent(ev);
-      if (ticksSoFar + ev.durationTicks > ticksPerMeasure) {
-        nevent.durationTicks = ticksPerMeasure - ticksSoFar;
-        if (nevent.durationTicks > 0) {
-          rv.push(nevent);
-          nevent.tick = tick;
+      let start = time;
+      let remaining = ev.durationTicks;
+      time += ev.durationTicks;
+      while (remaining > epsilon) {
+        while (start - measureStart >= measureTicks - epsilon) {
+          nextMeasure();
         }
-        tick = 0;
-        tripletCount = 0;
-        tripletValue = 0;
-        measure += 1;
-        ticksSoFar = 0;
-        this.maxMeasure = Math.max(this.maxMeasure, measure);
-        let overflow = ev.durationTicks - nevent.durationTicks;
-        while (overflow > ticksPerMeasure) {
-          const ovfEvent = MidiToSmo.copyEvent(nevent);
-          ovfEvent.tick = tick;
-          ovfEvent.measure = measure;
-          tick += 1;
-          measure += 1;
-          ovfEvent.durationTicks = ticksPerMeasure;
-          rv.push(ovfEvent);
-          overflow -= ticksPerMeasure;
+        const part = Math.min(remaining, measureStart + measureTicks - start);
+        const nevent = MidiToSmo.copyEvent(ev);
+        if (start > time - ev.durationTicks + epsilon) {
+          // the part of a note in a later measure: tied to the part before, with the settings of its measure
+          const metadata = this.getMetadata(start);
+          nevent.tempo = new SmoTempo(metadata.tempo);
+          nevent.keySignature = metadata.keySignature;
+          nevent.isTied = true;
         }
-        if (overflow > 0) {
-          const ovfEvent = MidiToSmo.copyEvent(nevent);
-          ovfEvent.isTied = true;
-          ovfEvent.durationTicks = overflow;
-          ovfEvent.measure = measure;
-          ovfEvent.tick = tick;
-          ticksSoFar += ovfEvent.durationTicks;
-          tick += 1;
-          rv.push(ovfEvent);
-          overflow = 0;
-        }
-      } else {
-        ticksSoFar += ev.durationTicks;
+        nevent.timeSignature = new SmoTimeSignature(measureTs);
+        nevent.durationTicks = part;
+        nevent.measure = measure;
+        nevent.tick = tick;
+        tick += 1;
+        const whole = part === ev.durationTicks;
         // Try to infer the presence of triplets.  If it looks like a triplet, mark it and we will
         // create the tuplet when we create the measure.
-        const possibleTriplet = this.tripletType(nevent.durationTicks);
+        const possibleTriplet = whole ? this.tripletType(nevent.durationTicks) : 0;
         if (possibleTriplet > 0 && (tripletValue === 0 || possibleTriplet === tripletValue)) {
           tripletCount += 1;
           tripletValue = possibleTriplet;
           if (tripletCount === 3) {
-            nevent.tupletInfo = {
+            const tupletInfo = (isLast: boolean): MidiTupletInfo => ({
               numNotes: 3,
               stemTicks: possibleTriplet / 2,
               totalTicks: possibleTriplet,
-              isLast: true
-            };
-            rv[rv.length - 1].tupletInfo = {
-              numNotes: 3,
-              stemTicks: possibleTriplet / 2,
-              totalTicks: possibleTriplet,
-              isLast: false
-            };
-            rv[rv.length - 2].tupletInfo = {
-              numNotes: 3,
-              stemTicks: possibleTriplet / 2,
-              totalTicks: possibleTriplet,
-              isLast: false
-            };
+              isLast
+            });
+            nevent.tupletInfo = tupletInfo(true);
+            rv[rv.length - 1].tupletInfo = tupletInfo(false);
+            rv[rv.length - 2].tupletInfo = tupletInfo(false);
             tripletCount = 0;
             tripletValue = 0;
           }
@@ -475,6 +469,8 @@ export class MidiToSmo {
           tripletValue = 0;
         }
         rv.push(nevent);
+        start += part;
+        remaining -= part;
       }
     }
     return rv;
