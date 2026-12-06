@@ -481,9 +481,16 @@ export class SuiRenderState implements SuiRendererBase {
       // The request is taken before the wait: one that arrives during the pass is for the next pass.
       const fullRedraw = this._fullRedraw;
       this._fullRedraw = false;
-      await this.renderer.layout(fullRedraw);
+      // Start the pass and mark the score clean, then wait for the lines to be drawn.  The state is
+      // clean while they are drawn, so an edit made meanwhile is queued and drawn, and a refresh
+      // asked for meanwhile runs when this pass ends.  Nothing changes the state after the wait:
+      // by then it may no longer be clean.
+      const pass = this.renderer.layout(fullRedraw);
       this.renderer.drawPageLines();
       this.setPassState(SuiRenderState.passStates.clean, 'rs: complete render');
+      this.dirty = false;
+      await pass;
+      return;
     }
     this.dirty = false;
   }
