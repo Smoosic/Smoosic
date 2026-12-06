@@ -5,14 +5,14 @@ import { layoutDebug } from '../sui/layoutDebug';
 import { SmoRepeatSymbol, SmoMeasureText, SmoBarline, SmoMeasureModifierBase, SmoRehearsalMark, SmoMeasureFormat } from '../../smo/data/measureModifiers';
 import { SourceSerifProFont } from '../../styles/font_metrics/ssp-serif-metrics';
 import { SmoOrnament, SmoArticulation, SmoDynamicText, SmoLyric, 
-  SmoArpeggio, SmoNoteModifierBase, VexAnnotationParams, SmoTabNote, SmoBend, SmoGraceNote } from '../../smo/data/noteModifiers';
+  SmoArpeggio, SmoNoteModifierBase, VexAnnotationParams, SmoTabNote, SmoBend, SmoGraceNote, SmoFingering } from '../../smo/data/noteModifiers';
 import { SmoSelection } from '../../smo/xform/selections';
 import { SmoMeasure, MeasureTickmaps } from '../../smo/data/measure';
 import { SvgHelpers } from '../sui/svgHelpers';
 import { Clef, IsClef, Pitch } from '../../smo/data/common';
 import { SvgPage } from '../sui/svgPageMap';
 import { toVexBarlineType, vexBarlineType, vexBarlinePosition, toVexBarlinePosition, toVexSymbol,
-  toVexTextJustification, toVexTextPosition, getVexChordBlocks, toVexStemDirection } from './smoAdapter';
+  toVexTextJustification, toVexTextPosition, getVexChordBlocks, toVexStemDirection, toVexFingeringPosition } from './smoAdapter';
 import { VexFlow, Stave,StemmableNote, Note, Beam, Tuplet, Voice,
   Accidental, Annotation, 
    getOrnamentGlyph,
@@ -20,6 +20,41 @@ import { VexFlow, Stave,StemmableNote, Note, Beam, Tuplet, Voice,
   TabNote} from '../../common/vex';
 
 const VF = VexFlow;
+
+/**
+ * Two corrections to VexFlow's ornament drawing:
+ * - VexFlow centers an ornament's accidentals on the point where it starts drawing the ornament, not on
+ *   the ornament, so they show up to its left.  This moves them over the middle of the ornament.
+ * - A delayed ornament goes halfway to the next note.  VexFlow measures the next note from the start of
+ *   the stave rather than from where the notes start, so after a clef or time signature the ornament
+ *   lands before its note.  This measures from where the notes start.
+ * @internal
+ */
+class SmoVexOrnament extends VF.Ornament {
+  private accidentalsCentered = false;
+  draw(): void {
+    const self = this as any;
+    if (self.delayed && self.delayXShift === undefined) {
+      const note = this.checkAttachedNote();
+      const stave = note.checkStave();
+      const startX = note.getModifierStartXY(this.getPosition(), this.checkIndex()).x;
+      const nextContext = VF.TickContext.getNextContext(note.getTickContext());
+      const nextX = nextContext ? stave.getNoteStartX() + nextContext.getX() : stave.getX() + stave.getWidth();
+      self.delayXShift = self.glyph.getMetrics().width / 2 + (nextX - startX) * 0.5;
+    }
+    if (!this.accidentalsCentered && (self.accidentalUpper || self.accidentalLower)) {
+      const glyph = self.glyph;
+      const center = this.getXShift() + glyph.originShift.x + glyph.getMetrics().width / 2;
+      [self.accidentalUpper, self.accidentalLower].forEach((accidental) => {
+        if (accidental) {
+          accidental.originShift.x += center;
+        }
+      });
+      this.accidentalsCentered = true;
+    }
+    super.draw();
+  }
+}
 /**
  * @category SuiRender
  */
@@ -148,9 +183,17 @@ export class VxNote {
     o.forEach((ll) => {
       if (!SmoOrnament.textNoteOrnaments[ll.ornament]) {
         const ornamentCode = getOrnamentGlyph(ll.ornament);
-        const mod = new VF.Ornament(ornamentCode);
+        const mod = new SmoVexOrnament(ornamentCode);
         if (ll.offset === SmoOrnament.offsets.after) {
           mod.setDelayed(true);
+        }
+        if (ll.hasOptions()) {
+          if (ll.accidentalAbove) {
+            mod.setUpperAccidental(ll.accidentalAbove);
+          }
+          if (ll.accidentalBelow) {
+            mod.setLowerAccidental(ll.accidentalBelow);
+          }
         }
         this.noteData.staveNote.addModifier(mod, 0);
       }
@@ -394,6 +437,53 @@ export class VxNote {
     tabNote.addModifier(tap, 0);
   }
 
+  /**
+   * Finger numbers above or below are stacked text, like piano fingering; left or right they sit
+   * beside the note head.  String numbers are circled.  Numbers on pitches the note doesn't have, and
+   * on rests, aren't drawn.
+   */
+  addFingering() {
+    const smoNote = this.noteData.smoNote;
+    const fingering = smoNote.fingering;
+    if (!fingering || smoNote.noteType !== 'n') {
+      return;
+    }
+    const vexNote = this.noteData.staveNote;
+    const positions = SmoFingering.positions;
+    const entries = fingering.entries.filter((ee) => ee.pitchIndex < smoNote.pitches.length);
+    // auto: above the top voice, below the others
+    const autoFinger = this.noteData.voiceIndex > 0 ? positions.below : positions.above;
+    const fingerPosition = (ee: { fingerPosition: number }) => ee.fingerPosition === positions.auto ? autoFinger : ee.fingerPosition;
+    // Stacked text grows away from the note: above, the lowest pitch's number goes nearest; below,
+    // the highest pitch's
+    const above = entries.filter((ee) => ee.finger.length && fingerPosition(ee) === positions.above);
+    const below = entries.filter((ee) => ee.finger.length && fingerPosition(ee) === positions.below).reverse();
+    const stack = (ee: { pitchIndex: number, finger: string }, justify: number) => {
+      const text = new VF.Annotation(ee.finger);
+      text.setFont('Arial', 9, 'bold');
+      text.setVerticalJustification(justify);
+      text.addClass('fingering');
+      vexNote.addModifier(text, ee.pitchIndex);
+    };
+    above.forEach((ee) => stack(ee, VF.Annotation.VerticalJustify.TOP));
+    below.forEach((ee) => stack(ee, VF.Annotation.VerticalJustify.BOTTOM));
+    entries.forEach((ee) => {
+      const pos = fingerPosition(ee);
+      if (ee.finger.length && (pos === positions.left || pos === positions.right)) {
+        const finger = new VF.FretHandFinger(ee.finger);
+        finger.setPosition(toVexFingeringPosition(pos));
+        vexNote.addModifier(finger, ee.pitchIndex);
+      }
+    });
+    entries.forEach((ee) => {
+      if (ee.stringNumber > 0) {
+        const stringNumber = new VF.StringNumber(String(ee.stringNumber));
+        stringNumber.setPosition(toVexFingeringPosition(ee.stringPosition));
+        vexNote.addModifier(stringNumber, ee.pitchIndex);
+      }
+    });
+  }
+
   addModifiers() {
     this.createAccidentals();
     this.createLyric();
@@ -401,6 +491,7 @@ export class VxNote {
     this.createJazzOrnaments();
     this.createGraceNotes();
     this.addArticulations();
+    this.addFingering();
     this.addBend();
     this.addTapMark();
   }

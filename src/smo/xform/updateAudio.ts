@@ -188,133 +188,240 @@ const setDynamics = (score: SmoScore) => {
     });
   });
 }
-const updateForOrnaments = (note: SmoNote , key: string, previousNote: SmoNote | undefined) => {
-  const trill: SmoOrnament | undefined = note.getOrnament('tr');
+const copyPitch = (pitch: Pitch): Pitch => JSON.parse(JSON.stringify(pitch));
+const letterOrder = ['c', 'd', 'e', 'f', 'g', 'a', 'b'];
+/**
+ * The upper (direction 1) or lower (direction -1) neighbour of a pitch, for an ornament.  With an
+ * accidental, it is the next letter with that accidental; without one, the next step in the key.
+ * @internal
+ */
+export const ornamentNeighbour = (pitch: Pitch, keySignature: string, direction: 1 | -1, accidental: string): Pitch => {
+  if (!accidental) {
+    return SmoMusic.getIntervalInKey(pitch, keySignature, direction);
+  }
+  const letterIx = letterOrder.indexOf(pitch.letter);
+  const nextIx = letterIx + direction;
+  let octave = pitch.octave;
+  if (nextIx > 6) {
+    octave += 1;
+  } else if (nextIx < 0) {
+    octave -= 1;
+  }
+  return { letter: letterOrder[(nextIx + 7) % 7] as Pitch['letter'], accidental, octave };
+}
+/**
+ * The played notes of a note's grace notes, which sound on the beat.  Together they take half of the
+ * note's written value, shared by their own values; when all of them are slashed, each takes a quarter
+ * of its own value, and together at most a quarter of the note's.
+ * @internal
+ */
+export const graceNotesPlayed = (note: SmoNote): PlayedNote[] => {
   const graceNotes: SmoGraceNote[] = note.getGraceNotes();
-  const hasMordent = note.hasMordent();
-  const hasTurn = note.hasTurn();
-  if (graceNotes.length > 0 && previousNote) {
-    const totalTicks = graceNotes.map((gn) => gn.tickCount()).reduce((a, b) => a + b, 0);
-    const lastPlayedNote = previousNote.audioData.playedNotes[previousNote.audioData.playedNotes.length - 1];
-    let exp = 1;
-    while (lastPlayedNote.duration  <= totalTicks / exp) {
-      exp *= 2;
+  if (graceNotes.length === 0 || note.isRest()) {
+    return [];
+  }
+  const values = graceNotes.map((gn) => gn.tickCount());
+  const valueSum = values.reduce((a, b) => a + b, 0);
+  let lengths: number[];
+  if (graceNotes.every((gn) => gn.slash)) {
+    lengths = values.map((value) => value / 4);
+    const cap = note.tickCount / 4;
+    const sum = valueSum / 4;
+    if (sum > cap) {
+      lengths = lengths.map((length) => length * cap / sum);
     }
-    lastPlayedNote.duration -= Math.floor(totalTicks / exp);
-    graceNotes.forEach((gn) => {
-      const gnTicks = Math.floor(gn.tickCount() / exp);
-      previousNote.audioData.playedNotes.push({
-        pitches: JSON.parse(JSON.stringify(gn.pitches)),
-        duration: gnTicks,
-        durationPct: 0.9
-      });
-    });
+  } else {
+    lengths = values.map((value) => value * (note.tickCount / 2) / valueSum);
   }
-  if (hasMordent) {
-    const nplayables: PlayedNote[] = [];
-    const oduration = note.audioData.playedNotes[0].duration;
-    const lower = JSON.parse(JSON.stringify(note.audioData.playedNotes[0]));
-    lower.duration = Math.min(Math.floor(oduration / 4), 2048);
-    const upperPitches:Pitch[] = [];
-    lower.pitches.forEach((lp:Pitch) => {
-      const upperPitch = SmoMusic.getIntervalInKey(lp, key, 1);
-      upperPitches.push(upperPitch);
-    });
-    const upper = JSON.parse(JSON.stringify(lower));
-    upper.pitches = upperPitches;
-
-    upper.duration = lower.duration;
-    const lower2 = JSON.parse(JSON.stringify(note.audioData.playedNotes[0]));
-    lower2.duration = oduration - (lower.duration + upper.duration);
-    nplayables.push(lower);
-    nplayables.push(upper);
-    nplayables.push(lower2);
-    note.audioData.playedNotes = nplayables;
-  }
-  else if (hasTurn) {
-    const nplayables: PlayedNote[] = [];
-    const oduration = note.audioData.playedNotes[0].duration;
-    const nduration = Math.min(2048, oduration / 8);
-    const original = JSON.parse(JSON.stringify(note.audioData.playedNotes[0]));
-    const lower = JSON.parse(JSON.stringify(original));
-    const upper = JSON.parse(JSON.stringify(original));
-    const original2 = JSON.parse(JSON.stringify(original));
-    const upperPitches:Pitch[] = [];
-    const lowerPitches:Pitch[] = [];
-    lower.pitches.forEach((lp:Pitch) => {
-      const lowerPitch = SmoMusic.getIntervalInKey(lp, key, -1);
-      lowerPitches.push(lowerPitch);
-    });
-    lower.pitches = lowerPitches;
-    upper.pitches.forEach((up:Pitch) => {
-      const upperPitch = SmoMusic.getIntervalInKey(up, key, 1);
-      upperPitches.push(upperPitch);
-    });
-    upper.pitches = upperPitches;
-    original.duration = nduration;
-    lower.duration = nduration;
-    upper.duration = nduration;
-    original2.duration = oduration - (nduration * 3);
-    nplayables.push(upper);
-    nplayables.push(original);
-    nplayables.push(lower);
-    nplayables.push(original2);
-    note.audioData.playedNotes = nplayables;
-  }
-  else if (trill) {
-    // replace the root pitch with trilled pitches
-    const nplayables: PlayedNote[] = [];
-    // There should only be one, pre-trill
-    for (let tx = 0; tx < note.audioData.playedNotes.length; ++tx) {
-      const playedNote = note.audioData.playedNotes[tx];
-      // The length of the trill
-      let targetDuration = playedNote.duration;
-      // The starting length of each note.  We decrease until we get the 1/2 that
-      let trillDuration = 1024;
-      const targetTrillDuration = trillDuration / 2;
-      // Make a separate trill for each note in the chord, it will be an oscillator, or note on/off pair
-      for (let ty = 0; ty < playedNote.pitches.length; ++ty) {
-        // TODO: get upper note from ornament definition
-        const lower = JSON.parse(JSON.stringify(playedNote.pitches[ty]));
-        const upper = SmoMusic.getIntervalInKey(lower, key, 1);
-
-        while (targetDuration > 0) {
-          [lower, upper].forEach((opitch) => {
-            if (targetDuration > 0) {
-              nplayables.push({
-                pitches: [JSON.parse(JSON.stringify(opitch))],
-                duration: Math.min(trillDuration, targetDuration),
-                durationPct: 1.0});
-            }
-            // decrease the duration by the trill note
-            targetDuration -= trillDuration;
-            // if this is < min time, decrease the note duration ~.707
-            if (trillDuration > targetTrillDuration) {
-              trillDuration /= Math.pow(2, 0.5)
-            }
-          });
-        }
-      }
-      
+  return graceNotes.map((gn, ix) => ({
+    pitches: gn.pitches.map(copyPitch),
+    duration: lengths[ix],
+    durationPct: 0.9
+  }));
+}
+type FigureNote = 'U' | 'M' | 'L';
+/**
+ * An ornament written out: quick notes (each a number of quick-note lengths), an optional trill, quick
+ * notes after the trill, and whether the main note holds at the end.
+ * @internal
+ */
+interface OrnamentFigure {
+  before: [FigureNote, number][],
+  trill: boolean,
+  after: [FigureNote, number][],
+  held: boolean,
+  /** quick notes are a quarter of the note (mordents) or an eighth (turns and the rest) */
+  quickDivisor: number
+}
+const figures: Record<string, OrnamentFigure> = {
+  mordent: { before: [['M', 1], ['U', 1]], trill: false, after: [], held: true, quickDivisor: 4 },
+  mordent_inverted: { before: [['M', 1], ['L', 1]], trill: false, after: [], held: true, quickDivisor: 4 },
+  turn: { before: [['U', 1], ['M', 1], ['L', 1]], trill: false, after: [], held: true, quickDivisor: 8 },
+  turn_inverted: { before: [['L', 1], ['M', 1], ['U', 1]], trill: false, after: [], held: true, quickDivisor: 8 },
+  tr: { before: [], trill: true, after: [], held: false, quickDivisor: 8 },
+  prallprall: { before: [['M', 1], ['U', 1], ['M', 1], ['U', 1]], trill: false, after: [], held: true, quickDivisor: 8 },
+  lineprall: { before: [['U', 2], ['M', 1], ['U', 1]], trill: false, after: [], held: true, quickDivisor: 8 },
+  upprall: { before: [['L', 1], ['M', 1]], trill: true, after: [], held: false, quickDivisor: 8 },
+  upmordent: { before: [['L', 1], ['M', 1], ['U', 1]], trill: false, after: [], held: true, quickDivisor: 8 },
+  downmordent: { before: [['U', 1], ['M', 1], ['L', 1]], trill: false, after: [], held: true, quickDivisor: 8 },
+  prallup: { before: [], trill: true, after: [['L', 1], ['M', 1], ['U', 1], ['M', 1]], held: false, quickDivisor: 8 },
+  pralldown: { before: [], trill: true, after: [['U', 1], ['M', 1], ['L', 1], ['M', 1]], held: false, quickDivisor: 8 }
+};
+/**
+ * The ornament that plays when a note has more than one: mordents (and the compound ornaments that
+ * are mordents), then turns, then the trill, then prallprall and lineprall.
+ * @internal
+ */
+export const playedOrnament = (note: SmoNote): SmoOrnament | undefined => {
+  const order: ((orn: SmoOrnament) => boolean)[] = [
+    (orn) => orn.isMordent(),
+    (orn) => orn.isTurn(),
+    (orn) => orn.ornament === SmoOrnament.ornaments.trill,
+    (orn) => orn.ornament === SmoOrnament.ornaments.prallprall || orn.ornament === SmoOrnament.ornaments.lineprall
+  ];
+  for (let i = 0; i < order.length; ++i) {
+    const found = note.ornaments.find((orn) => order[i](orn) && figures[orn.ornament] !== undefined);
+    if (found) {
+      return found;
     }
-    note.audioData.playedNotes = nplayables;
   }
+  return undefined;
+}
+/**
+ * Alternate two pitches for this long, starting with 16ths and speeding up to 32nds
+ */
+const trillSteps = (first: Pitch, second: Pitch, length: number): { pitch: Pitch, duration: number }[] => {
+  const steps: { pitch: Pitch, duration: number }[] = [];
+  let remaining = length;
+  let trillDuration = 1024;
+  const fastest = trillDuration / 2;
+  let ix = 0;
+  while (remaining > 0.001) {
+    steps.push({ pitch: ix % 2 === 0 ? first : second, duration: Math.min(trillDuration, remaining) });
+    remaining -= trillDuration;
+    if (trillDuration > fastest) {
+      trillDuration /= Math.pow(2, 0.5);
+    }
+    ix += 1;
+  }
+  return steps;
+}
+/**
+ * The played notes of an ornament on a note that plays for 'length' ticks.  Only the top pitch of a
+ * chord is ornamented; the other pitches hold from the start.
+ * @internal
+ */
+export const ornamentPlayed = (ornament: SmoOrnament, main: PlayedNote, length: number, keySignature: string): PlayedNote[] => {
+  const figure = figures[ornament.ornament];
+  let topIx = 0;
+  main.pitches.forEach((pitch, ix) => {
+    if (SmoMusic.smoPitchToInt(pitch) > SmoMusic.smoPitchToInt(main.pitches[topIx])) {
+      topIx = ix;
+    }
+  });
+  const pitches: Record<FigureNote, Pitch> = {
+    M: copyPitch(main.pitches[topIx]),
+    U: ornamentNeighbour(main.pitches[topIx], keySignature, 1, ornament.accidentalAbove),
+    L: ornamentNeighbour(main.pitches[topIx], keySignature, -1, ornament.accidentalBelow)
+  };
+  const held = main.pitches.filter((_, ix) => ix !== topIx).map(copyPitch);
+  const delayed = ornament.offset === SmoOrnament.offsets.after;
+  // the quick notes, as written for a delayed ornament without a trill: the main note merges with the held one
+  let quickBefore = figure.before;
+  if (delayed && !figure.trill) {
+    quickBefore = figure.before.concat([['M', 1]]);
+    if (quickBefore[0][0] === 'M') {
+      quickBefore = quickBefore.slice(1);
+    }
+  }
+  const units = quickBefore.concat(figure.after).map((step) => step[1]).reduce((a, b) => a + b, 0);
+  // usual quick-note length, shortened so that the figure fits
+  let quick = Math.floor(Math.min(length / figure.quickDivisor, 2048));
+  quick = Math.min(quick, Math.floor(length / (units + 1)));
+  const steps: { pitch: Pitch, duration: number }[] = [];
+  const addQuick = (list: [FigureNote, number][]) => {
+    list.forEach(([which, count]) => steps.push({ pitch: copyPitch(pitches[which]), duration: quick * count }));
+  };
+  const quickLength = (list: [FigureNote, number][]) => list.map((step) => step[1] * quick).reduce((a, b) => a + b, 0);
+  if (delayed && figure.trill) {
+    // the main note for the first half, then the figure in the second half
+    const firstHalf = length / 2;
+    steps.push({ pitch: copyPitch(pitches.M), duration: firstHalf });
+    addQuick(figure.before);
+    const trillLength = length - firstHalf - quickLength(figure.before) - quickLength(figure.after);
+    trillSteps(copyPitch(pitches.U), copyPitch(pitches.M), trillLength).forEach((step) => steps.push(step));
+    addQuick(figure.after);
+  } else if (delayed) {
+    // the main note, then the quick notes at the end
+    steps.push({ pitch: copyPitch(pitches.M), duration: length - quickLength(quickBefore) });
+    addQuick(quickBefore);
+  } else {
+    addQuick(figure.before);
+    if (figure.trill) {
+      const trillLength = length - quickLength(figure.before) - quickLength(figure.after);
+      const previous = figure.before.length ? figure.before[figure.before.length - 1][0] : '';
+      // a trill that follows the main note starts on the upper note
+      const [first, second] = previous === 'M' ? [pitches.U, pitches.M] : [pitches.M, pitches.U];
+      trillSteps(copyPitch(first), copyPitch(second), trillLength).forEach((step) => steps.push(step));
+    }
+    addQuick(figure.after);
+    if (figure.held) {
+      steps.push({ pitch: copyPitch(pitches.M), duration: length - quickLength(figure.before) });
+    }
+  }
+  const played: PlayedNote[] = steps.filter((step) => step.duration > 0).map((step) => ({
+    pitches: [step.pitch],
+    duration: step.duration,
+    durationPct: main.durationPct
+  }));
+  if (held.length && played.length) {
+    played[0].holdPitches = held;
+  }
+  return played;
+}
+
+/**
+ * Work out the played notes of a note once its whole length is known (for a tied note, the length of
+ * the tie): its grace notes on the beat, then the ornament, if there is one and ornaments are allowed,
+ * in what is left.  The note has one played note when this is called.
+ * @internal
+ */
+export const realizeNote = (note: SmoNote, keySignature: string, ornamentAllowed: boolean) => {
+  if (note.isRest() || note.audioData.playedNotes.length !== 1) {
+    return;
+  }
+  const main = note.audioData.playedNotes[0];
+  const grace = graceNotesPlayed(note);
+  const graceLength = grace.map((pn) => pn.duration).reduce((a, b) => a + b, 0);
+  main.duration -= graceLength;
+  let playedNotes = [main];
+  const ornament = ornamentAllowed ? playedOrnament(note) : undefined;
+  if (ornament) {
+    playedNotes = ornamentPlayed(ornament, main, main.duration, keySignature);
+  }
+  note.audioData.playedNotes = grace.concat(playedNotes);
 }
 
 /**
  * Set the note duration to account for ties.  Tied notes have greater duration,
  * notes tied to don't sound.
- * @param score 
- * @param roadMap 
+ * @param score
+ * @param roadMap
  */
 export const PopulateAudioData = (score: SmoScore, roadMap: ScoreRoadMapBuilder) => {
   setDynamics(score);
   const q = roadMap.jumpQueue;
   const trackVoices: Record<string, number> = {};
-  // Keep track of the last note in a tie
-  const tiedNotes: Record<number, SmoNote | undefined> = {};
-  // Keep track of the previous note for any ornaments that borrow from the previous notes' duration
-  const previousNote: Record<number, SmoNote | undefined> = {};
+  // Keep track of the first note in a tie, and the key it is in
+  const tiedNotes: Record<number, { note: SmoNote, key: string } | undefined> = {};
+  // The tie is complete: work out its grace notes and ornament
+  const endTie = (track: number) => {
+    const tied = tiedNotes[track];
+    if (tied) {
+      realizeNote(tied.note, tied.key, true);
+      tiedNotes[track] = undefined;
+    }
+  }
   for (let i = 0; i < q.length; ++i) {
     const segment = q[i];
     for (let k = 0; k < score.staves.length; ++k) {
@@ -326,41 +433,37 @@ export const PopulateAudioData = (score: SmoScore, roadMap: ScoreRoadMapBuilder)
           const trackCount = Object.keys(trackVoices).length + 1;
           trackVoices[trackKey] = trackCount;
         }
-        const currentTrack = trackVoices[trackKey];        
+        const currentTrack = trackVoices[trackKey];
         for (let j = segment.startMeasure; j <= segment.endMeasure; ++j) {
           const mm = staff.measures[j];
           if (mm.voices.length > v) {
             const voice = mm.voices[v];
             for (let n = 0; n < voice.notes.length; ++n) {
-              let selection = SmoSelection.noteSelection(score, 
+              let selection = SmoSelection.noteSelection(score,
                   staff.staffId, mm.measureNumber.measureIndex, v, n
                   );
               if (selection && selection.note) {
                 const note = selection.note;
                 const tieLen = staff.getTiesStartingAt(selection.selector);
-                const tiedNote = tiedNotes[currentTrack];
+                const tied = tiedNotes[currentTrack];
                 // Is this note tied to a previous note?
-                if (tiedNote) {
-                  tiedNote.audioData.playedNotes.forEach((pn) => {
+                if (tied) {
+                  tied.note.audioData.playedNotes.forEach((pn) => {
                     pn.duration += note.tickCount;
                     pn.durationPct = 1.0;
                   });
                   note.audioData.playedNotes = [];
                   // If the note is tied from a prevous note, is it also tied to the next note?
                   if (tieLen.length < 1) {
-                    updateForOrnaments(tiedNote, mm.keySignature, previousNote[currentTrack]);
-                    previousNote[currentTrack] = tiedNote;
-                    tiedNotes[currentTrack] = undefined;
+                    endTie(currentTrack);
                   }
                 } else if (tieLen.length) {
-                  tiedNotes[currentTrack] = note;
+                  tiedNotes[currentTrack] = { note, key: mm.keySignature };
                   note.audioData.playedNotes = [{
                     pitches: JSON.parse(JSON.stringify(note.pitches)),
                     duration: note.tickCount,
                     durationPct: 1.0
                   }];
-                  // This would only do something if the last note is tied to nothing
-                  updateForOrnaments(note, mm.keySignature, undefined);
                 } else {
                   note.audioData.playedNotes = [{
                     pitches: JSON.parse(JSON.stringify(note.pitches)),
@@ -368,13 +471,13 @@ export const PopulateAudioData = (score: SmoScore, roadMap: ScoreRoadMapBuilder)
                     durationPct: 1.0
                   }];
                   const articulations: SmoArticulation[] = note.getArticulations();
-                  const staccato = 
+                  const staccato =
                     articulations.findIndex((xx) => xx.articulation === SmoArticulation.articulations.staccato) >= 0;
-                  const tenuto = 
+                  const tenuto =
                     articulations.findIndex((xx) => xx.articulation === SmoArticulation.articulations.tenuto) >= 0;
-                  const marcato = 
+                  const marcato =
                     articulations.findIndex((xx) => xx.articulation === SmoArticulation.articulations.marcato) >= 0;
-                    // adjust duration for the articulation, otherwise made adjustments for any ornaments on the note
+                  // adjust duration for the articulation; a note with one of these plays no ornament
                   if (staccato && tenuto) {
                     note.audioData.playedNotes[0].durationPct = 0.85;
                   } else if (staccato) {
@@ -383,18 +486,18 @@ export const PopulateAudioData = (score: SmoScore, roadMap: ScoreRoadMapBuilder)
                     note.audioData.playedNotes[0].durationPct = 0.95;
                   } else if (marcato) {
                     note.audioData.playedNotes[0].durationPct = 0.45;
-                  } else {
-                    updateForOrnaments(note, mm.keySignature, previousNote[currentTrack]);
                   }
-                  previousNote[currentTrack] = note;
+                  realizeNote(note, mm.keySignature, !(staccato || tenuto || marcato));
                 }
               }
             }
           } else {
-            tiedNotes[currentTrack] = undefined;
+            endTie(currentTrack);
           }
         }
       }
     }
   };
+  // a tie to nothing, at the end of the music
+  Object.keys(tiedNotes).forEach((track) => endTie(parseInt(track, 10)));
 }

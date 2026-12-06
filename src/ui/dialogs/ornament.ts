@@ -1,9 +1,9 @@
 // [Smoosic](https://github.com/AaronDavidNewman/Smoosic)
 // Copyright (c) Aaron David Newman 2021.
 import { SuiDialogParams, InstallDialog } from './dialog';
-import { SmoOrnament } from '../../smo/data/noteModifiers';
+import { SmoOrnament, SmoOrnamentOptions } from '../../smo/data/noteModifiers';
 import { default as ornamentApp } from '../components/dialogs/ornaments.vue';
-import { replaceVueRoot, modalContainerId } from '../common';
+import { replaceVueRoot, modalContainerId, SelectOption } from '../common';
 import { DialogButtonDefinition } from '../buttons/button';
 import { reactive } from 'vue';
 
@@ -30,10 +30,56 @@ export const SuiOrnamentDialogVue = (parameters: SuiDialogParams) => {
       button.state = 'selected';
     }
   }
+  /**
+   * Accidentals and Delayed for the trills, mordents and turns of the selected notes.  The controls
+   * show the first such ornament, and are only shown when there is one; `version` changes when they
+   * appear or that ornament's values change, so they start from the current values.
+   */
+  const options = reactive({ available: false, version: 0, accidentalAbove: '', accidentalBelow: '', delayed: false });
+  const refreshOptions = () => {
+    let first: SmoOrnament | undefined;
+    parameters.view.tracker.selections.forEach((sel) => {
+      if (!first && sel.note) {
+        first = sel.note.ornaments.find((oo) => oo.hasOptions());
+      }
+    });
+    const accidentalAbove = first?.accidentalAbove ?? '';
+    const accidentalBelow = first?.accidentalBelow ?? '';
+    const delayed = first?.offset === SmoOrnament.offsets.after;
+    if (first && (!options.available || accidentalAbove !== options.accidentalAbove
+      || accidentalBelow !== options.accidentalBelow || delayed !== options.delayed)) {
+      options.version += 1;
+    }
+    options.available = first !== undefined;
+    options.accidentalAbove = accidentalAbove;
+    options.accidentalBelow = accidentalBelow;
+    options.delayed = delayed;
+  };
+  refreshOptions();
+  const accidentalOptions: SelectOption[] = [
+    { label: 'None', value: '' }, { label: 'Sharp', value: '#' }, { label: 'Flat', value: 'b' },
+    { label: 'Natural', value: 'n' }, { label: 'Double sharp', value: '##' }, { label: 'Double flat', value: 'bb' }
+  ];
+  const setOptions = async (changes: SmoOrnamentOptions) => {
+    await parameters.view.setOrnamentOptions(changes);
+  };
+  const accidentalAboveCb = async (value: string) => {
+    options.accidentalAbove = value;
+    await setOptions({ accidentalAbove: value });
+  };
+  const accidentalBelowCb = async (value: string) => {
+    options.accidentalBelow = value;
+    await setOptions({ accidentalBelow: value });
+  };
+  const delayedCb = async (value: boolean) => {
+    options.delayed = value;
+    await setOptions({ offset: value ? SmoOrnament.offsets.after : SmoOrnament.offsets.on });
+  };
   const ornamentCb = async (button: DialogButtonDefinition) => {
     transitionButtonState(button);
     const code = SmoOrnament.ornaments[button.id];
     await parameters.view.toggleArticulation(code, 'SmoOrnament');
+    refreshOptions();
   }  
 
   const basic: DialogButtonDefinition[] = reactive([{
@@ -239,7 +285,12 @@ export const SuiOrnamentDialogVue = (parameters: SuiDialogParams) => {
   }
   const appParams = {  domId: rootId,
     basic,
-    jazz
+    jazz,
+    options,
+    accidentalOptions,
+    accidentalAboveCb,
+    accidentalBelowCb,
+    delayedCb
   };
 
   InstallDialog({root: rootId, app: ornamentApp, appParams, dialogParams: parameters, commitCb, cancelCb });

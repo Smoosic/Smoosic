@@ -131,6 +131,7 @@ import { SmoSystemGroup, SmoAudioPlayerSettings, SmoScorePreferences, scoreModif
 import { SmoTextGroup, SmoTextGroupParams } from '../smo/data/scoreText';
 import { SmoOperation } from '../smo/xform/operations';
 import { ScoreRoadMapBuilder } from '../smo/xform/roadmap';
+import { PopulateAudioData } from '../smo/xform/updateAudio';
 import {
     SmoRehearsalMark, SmoMeasureFormat, SmoBarline, SmoRepeatSymbol,
     SmoVolta, SmoMeasureText, SmoTempo, SmoTimeSignature, measureModifierDynamicCtorInit
@@ -361,7 +362,7 @@ SuiPitchComposite,
   // Smo Music Objects
   SmoScore,  SmoScoreArchive,  SmoScorePreferences, scoreModifierDynamicCtorInit,  engravingFontTypes, isEngravingFont,
   XmlToSmo,  SmoToXml,  MidiToSmo,  SmoToMidi,  SmoMusic,  SmoAudioPitch,  SmoMeasure,  SmoNamespace, SmoDynamicCtor,
-  SmoSystemStaff,  SmoNote, IsPitchLetter, ScoreRoadMapBuilder,
+  SmoSystemStaff,  SmoNote, IsPitchLetter, ScoreRoadMapBuilder, PopulateAudioData,
   // staff modifier
   SmoStaffHairpin, StaffModifierBase,  SmoStaffTextBracket, staffModifierDynamicCtorInit,
   SmoInstrument, SmoSlur, SmoPedalMarking, SmoTie, SmoTabStave, SmoTabTie, SmoVibrato,

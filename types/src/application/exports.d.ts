@@ -268,7 +268,7 @@ export declare const Smo: {
     SuiTextMenu: typeof SuiTextMenu;
     SuiVoiceMenu: typeof SuiVoiceMenu;
     SuiBeamMenu: typeof SuiBeamMenu;
-    SuiGraceNoteDialog: (parameters: import("../ui/dialogs/dialog").SuiDialogParams) => void;
+    SuiGraceNoteDialog: (parameters: import("../ui/dialogs/dialog").SuiDialogParams) => Promise<void>;
     SuiDurationNoteVue: (parameters: import("../ui/dialogs/dialog").SuiDialogParams) => void;
     SuiComponentAdapter: typeof SuiComponentAdapter;
     SuiDialogAdapterBase: typeof SuiDialogAdapterBase;
@@ -364,6 +364,7 @@ export declare const Smo: {
     SmoNote: typeof SmoNote;
     IsPitchLetter: typeof IsPitchLetter;
     ScoreRoadMapBuilder: typeof ScoreRoadMapBuilder;
+    PopulateAudioData: (score: SmoScore, roadMap: ScoreRoadMapBuilder) => void;
     SmoStaffHairpin: typeof SmoStaffHairpin;
     StaffModifierBase: typeof StaffModifierBase;
     SmoStaffTextBracket: typeof SmoStaffTextBracket;

@@ -7,7 +7,7 @@
 import { SvgHelpers } from './svgHelpers';
 import { SmoMusic } from '../../smo/data/music';
 import { vexGlyph } from '../vex/glyphDimensions';
-import { SmoDynamicText, SmoLyric, SmoArticulation, SmoOrnament } from '../../smo/data/noteModifiers';
+import { SmoDynamicText, SmoLyric, SmoArticulation, SmoOrnament, SmoFingering } from '../../smo/data/noteModifiers';
 import { SmoNote } from '../../smo/data/note';
 import { SmoBeamer } from '../../smo/xform/beamers';
 import { SmoSelector } from '../../smo/xform/selections';
@@ -549,6 +549,26 @@ export class SuiLayoutFormatter {
             noteWidth += vexGlyph.accidentalWidth(pitch.accidental) * 2;
           }
         });
+        // A delayed ornament is drawn between this note and the next
+        if (note.getOrnaments().some((oo) => oo.offset === SmoOrnament.offsets.after)) {
+          noteWidth += headWidth * 2;
+        }
+        // Finger and string numbers to the left or right of the note heads take room; the numbers of a
+        // chord are on different lines, so the widest on each side counts
+        if (note.fingering && note.noteType === 'n') {
+          const positions = SmoFingering.positions;
+          let left = 0;
+          let right = 0;
+          note.fingering.entries.forEach((entry) => {
+            const fingerWidth = entry.finger.length ? 8 : 0;
+            const stringWidth = entry.stringNumber > 0 ? 16 : 0;
+            left = Math.max(left, (entry.fingerPosition === positions.left ? fingerWidth : 0)
+              + (entry.stringPosition === positions.left ? stringWidth : 0));
+            right = Math.max(right, (entry.fingerPosition === positions.right ? fingerWidth : 0)
+              + (entry.stringPosition === positions.right ? stringWidth : 0));
+          });
+          noteWidth += left + right;
+        }
 
         let verse = 0;
         let lyricBase = note.getLyricForVerse(verse, SmoLyric.parsers.lyric);

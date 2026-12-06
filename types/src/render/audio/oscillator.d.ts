@@ -80,7 +80,6 @@ export declare abstract class SuiOscillator {
 }
 export declare class SuiOscillatorSoundfont extends SuiOscillator {
     instrument: string;
-    samples: Soundfont;
     midinumber: number;
     offset: number;
     velocity: number;
@@ -88,6 +87,12 @@ export declare class SuiOscillatorSoundfont extends SuiOscillator {
     detune: number;
     static debug: boolean;
     constructor(params: SuiOscillatorParams);
+    /**
+     * The sampler for this instrument, or undefined if its samples are not loaded.  It is looked
+     * up each time, because an instrument can finish loading, or be released, after this
+     * note was queued.
+     */
+    get samples(): Soundfont | undefined;
     play(): void;
 }
 /**

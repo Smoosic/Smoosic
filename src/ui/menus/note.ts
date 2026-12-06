@@ -7,6 +7,7 @@ import { SuiGraceNoteDialog } from '../dialogs/gracenote';
 import { SuiMicrotoneDialogVue } from '../dialogs/microtones';
 import { SuiPitchDialogVue } from '../dialogs/pitch';
 import { SuiFretTextDialogVue } from '../dialogs/fretTextVue';
+import { SuiFingeringDialogVue } from '../dialogs/fingering';
 import { SuiBendDialogVue } from '../dialogs/bendVue';
 import { SmoArpeggioType } from '../../smo/data/noteModifiers';
 import { SmoPedalMarking } from '../../smo/data/staffModifiers';
@@ -339,13 +340,36 @@ const bendMenuOption: SuiConfiguredMenuOption = {
   }
 }
 /**
+ * Finger and string numbers on the pitches of the selected notes
+ * @category SuiMenu
+ */
+const fingeringMenuOption: SuiConfiguredMenuOption = {
+  handler: async (menu: SuiMenuBase) => {
+    SuiFingeringDialogVue({
+      view: menu.view,
+      completeNotifier: menu.completeNotifier,
+      startPromise: menu.closePromise,
+      eventSource: menu.eventSource,
+      tracker: menu.tracker,
+      ctor: 'SuiFingeringDialog',
+      id: 'fingeringDialog',
+      modifier: null
+    });
+  }, display: (menu: SuiMenuBase) => true,
+  menuChoice: {
+    icon: '',
+    text: 'Fingering',
+    value: 'fingeringDialog'
+  }
+}
+/**
  * @category SuiMenu
  */
 const SuiNoteMenuOptions: SuiConfiguredMenuOption[] = [
   toggleCueMenuOption, arpeggioMenuOption, clefNoteDialogMenuOption, 
   graceNotesMenuOption,
   noteHeadMenuOption, ornamentNoteDialogMenuOption,
-  articulationNoteDialogMenuOption, 
+  articulationNoteDialogMenuOption, fingeringMenuOption,
   microtoneNoteDialogMenuOption, togglePedalRelease, 
   durationDialogMenuOption, pitchMenuOption, fretTextMenuOption, bendMenuOption
 ];

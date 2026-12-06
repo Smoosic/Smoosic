@@ -1,6 +1,48 @@
 <sub>[Github site](https://github.com/smoosic) | [change notes](https://smoosic.github.io//Smoosic/changes.html) | [application](https://smoosic.github.io//Smoosic/release/html/smoosic.html)<sub> 
 
 
+## 12-05-2026
+Grace notes and ornaments play the way they are written (GitHub issue #1).  The score player and MIDI export play the same notes.
+
+* **Grace notes** sound on the beat, taking their time from their own note; they no longer shorten the note before them.
+  * Grace notes take half of the main note's value together, shared by their written values, so a 16th is shorter than an 8th.
+  * When every grace note is slashed they are quick: each a quarter of its written value, and together at most a quarter of the main note.
+  * They play even when the main note is staccato, tenuto or marcato.
+* **Ornament accidentals** (set in Notes > Ornaments since #79) change the upper or lower neighbour the ornament plays.  Without them, the neighbours follow the key signature.
+* **Ornaments:**
+  * The lower mordent (`mordent_inverted`) plays main, lower, main.  The inverted turn plays lower, main, upper, main.  Before, both played like their upper forms.
+  * Delayed ornaments play after the main note: a delayed turn or mordent comes at the end of the note, and a delayed trill starts halfway through.
+* **Chords:** only the top pitch of a chord is ornamented, and the other pitches hold.  Before, a trill on a chord played each pitch's trill one after another.
+* **Compound ornaments** are played out note by note.  These figures are Smoosic's own choice; U is the upper neighbour, M the main note and L the lower neighbour:
+  * prallprall: M U M U M
+  * lineprall: U (leaning), then M U M
+  * upprall: L M, then a trill
+  * upmordent: L M U M
+  * downmordent: U M L M
+  * prallup: a trill ending L M U M
+  * pralldown: a trill ending U M L M
+* **Ornaments on tied notes** are played over the whole tie.
+* **Fixed:** B sharp (and B double sharp, C double flat) played and exported an octave off, and transposed or sorted in chords as if it were an octave off.  Ornament neighbours no longer take the main note's microtone.
+* **API changes.**
+  * `PlayedNote.holdPitches`: pitches that start with a played note and hold to the end of the note.
+  * `PopulateAudioData` is exported from the library.
+  * New functions in `updateAudio.ts`: `realizeNote`, `graceNotesPlayed`, `ornamentPlayed`, `playedOrnament` and `ornamentNeighbour`.  These replace `updateForOrnaments`.
+
+## 12-04-2026
+Ornament accidentals and delayed ornaments (GitHub issue #79, split from #1), and finger and string numbers (#15).
+
+* **Ornament accidentals:** Notes > Ornaments has an accidental above and an accidental below for trills, mordents and turns, drawn small over and under the ornament.  The controls appear when a selected note has one of those ornaments (#79).
+* **Delayed ornaments:** the Delayed switch in the same dialog draws the trill, mordent or turn after the note, halfway to the next one.  This is the ornament's existing `offset: "after"`, which could be saved but not set (#79).
+* **Finger and string numbers:** Notes > Fingering has a row for each pitch of the selected note, lowest first, with a finger number (0 to 5, or T for the thumb), a string number (1 to 8) and a position for each.  OK sets them on all the selected notes, pitch by pitch.  By default finger numbers are stacked above the note, or below it in a lower voice; string numbers are circled, above the note.  Adding or removing a chord pitch keeps each number on its pitch (#15).
+* **Fixed:** VexFlow drew an ornament's accidentals to its left, and a delayed ornament before its note in a measure with a clef or time signature.
+* **Saved form** (described in SmoSchema 2.3.0):
+  * An ornament saves `accidentalAbove` and `accidentalBelow` (`"#"`, `"b"`, `"n"`, `"##"`, `"bb"`) when they are set.
+  * A note saves `fingering`: `{ "ctor": "SmoFingering", "entries": [{ "pitchIndex": 0, "finger": "1", "stringNumber": 5, "stringPosition": "below" }] }`.  Positions are saved by name; an empty finger, string 0 and the default position aren't saved.
+* **API changes.**
+  * `SmoOrnament.accidentalAbove`, `accidentalBelow`, `accidentals`, `hasOptions()`; `SmoOrnamentOptions`.
+  * `SmoFingering` (with `positions`, `normalize`, `entryFor`) and `SmoFingeringEntry`; `SmoNote.fingering`, `setFingering`, `remapFingering`, `removePitchAt`.  `SmoNote.sortPitches` and `toggleAddPitch` keep finger and string numbers on their pitch.
+  * `SmoOperation.setOrnamentOptions` and `setFingering`; view operations `setOrnamentOptions` and `setFingering`.
+
 ## 12-03-2026
 Grace notes can be edited like notes (GitHub issue #73 and #74–#77).
 
