@@ -3,6 +3,7 @@
 import { VxMeasure } from './vxMeasure';
 import { SmoSelection, SmoSelector } from '../../smo/xform/selections';
 import { SvgHelpers } from '../sui/svgHelpers';
+import { lineClass } from '../sui/layoutSnapshot';
 import { SmoLyric } from '../../smo/data/noteModifiers';
 import { SmoStaffHairpin, SmoSlur, StaffModifierBase, SmoTie, SmoStaffTextBracket, SmoPedalMarking,
   SmoTabTie, SmoVibrato } from '../../smo/data/staffModifiers';
@@ -352,18 +353,21 @@ export class VxSystem {
     let slurOffset = 0;
 
     // if it is split between lines, render one artifact for each line, with a common class for
-    // both if it is removed.
-    if (vxStart) {
-      const toRemove = this.context.svg.getElementById('vf-' + modifier.attrs.id);
-      if (toRemove) {
-        toRemove.remove();
-      }
-    }
+    // both if it is removed.  Remove this line's artifact if it is still there.
     const artifactId = modifier.attrs.id + '-' + this.lineIndex;
+    const toRemove = this.context.svg.getElementById('vf-' + artifactId);
+    if (toRemove) {
+      toRemove.remove();
+    }
     const group = this.context.getContext().openGroup('slur', artifactId);
     group.classList.add(modifier.attrs.id);
-    const measureMod = 'mod-' + smoStart.selector.staff + '-' + smoStart.selector.measure;
-    const staffMod = 'mod-' + smoStart.selector.staff;
+    group.classList.add(lineClass(this.lineIndex));
+    // Tag the artifact with a measure of this line.  When it continues from a line above there is
+    // no start note here, so use the end: un-rendering a measure on the other line then leaves
+    // this line's artifact alone.
+    const anchor = vxStart ? smoStart : smoEnd;
+    const measureMod = 'mod-' + anchor.selector.staff + '-' + anchor.selector.measure;
+    const staffMod = 'mod-' + anchor.selector.staff;
     group.classList.add(measureMod);
     group.classList.add(staffMod);
     // Lines on a hidden music stave are hidden with it; tab ties are on the tab stave, and a vibrato
@@ -716,6 +720,7 @@ export class VxSystem {
           const group = this.context.getContext().openGroup(undefined, ending.attrs.id);
           group.classList.add(ending.attrs.id);
           group.classList.add(ending.endingId ?? '');
+          group.classList.add(lineClass(this.lineIndex));
           ending.elements.push(group);
           const vtype = toVexVolta(ending, smoMeasure.measureNumber.measureIndex);
           const vxVolta = new VF.Volta(vtype, ending.number.toString(), smoMeasure.staffX + ending.xOffsetStart, ending.yOffset);
@@ -882,6 +887,7 @@ export class VxSystem {
       const group = this.context.getContext().openGroup();
       group.classList.add('lineBracket-' + this.lineIndex);
       group.classList.add('lineBracket');
+      group.classList.add(lineClass(this.lineIndex));
       staff.bracketMap[this.lineIndex].push(group);
       vxMeasures.forEach((vv) => {
         const systemGroup = this.score.getSystemGroupForStaff(vv.selection);
@@ -930,6 +936,7 @@ export class VxSystem {
           const group: ElementLike = this.context.getContext().openGroup();
           group.classList.add('endBracket-' + this.lineIndex);
           group.classList.add('endBracket');
+          group.classList.add(lineClass(this.lineIndex));
           staff.bracketMap[this.lineIndex].push(group);
           const c2 = new VF.StaveConnector(startMeasure.stave, endMeasure.stave)
             .setType(VF.StaveConnector.type.SINGLE_RIGHT);

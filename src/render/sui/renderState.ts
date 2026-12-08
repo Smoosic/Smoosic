@@ -8,12 +8,10 @@ import { SmoMeasure } from '../../smo/data/measure';
 import { UndoBuffer, UndoEntry } from '../../smo/xform/undo';
 import { SmoRenderConfiguration } from './configuration';
 import { SmoSelection, SmoSelector } from '../../smo/xform/selections';
-import { VxSystem } from '../vex/vxSystem';
 import { SmoScore } from '../../smo/data/score';
 import { SmoTextGroup } from '../../smo/data/scoreText';
 import { displayMode } from '../../smo/data/scoreModifiers';
 import { SuiMapper, SuiRendererBase } from './mapper';
-import { SmoSystemStaff } from '../../smo/data/systemStaff';
 import { SuiScoreRender, ScoreRenderParams } from './scoreRender';
 import { SuiExceptionHandler } from '../../ui/exceptions';
 import { VexFlow, setFontStack } from '../../common/vex';
@@ -53,6 +51,10 @@ export class SuiRenderState implements SuiRendererBase {
   navigation: SuiNavigation;
   undoStatus: number = 0;
   debug: layoutDebug;
+  // The next pass draws every line.  Set when something asks for the whole score (a new score,
+  // setRefresh, rerenderAll).  The pass that follows an edit leaves it false, and draws only the
+  // lines whose layout changed.
+  _fullRedraw: boolean = true;
 
   constructor(config: ScoreRenderParams) {
     this.dirty = true;
@@ -142,10 +144,12 @@ export class SuiRenderState implements SuiRendererBase {
   }
   setRefresh() {
     this.dirty = true;
+    this._fullRedraw = true;
     this.setPassState(SuiRenderState.passStates.initial, 'setRefresh');
   }
   rerenderAll() {
     this.dirty = true;
+    this._fullRedraw = true;
     this.setPassState(SuiRenderState.passStates.initial, 'rerenderAll');
     this._resetViewport = true;
   }
@@ -161,27 +165,38 @@ export class SuiRenderState implements SuiRendererBase {
       (this.passState === SuiRenderState.passStates.replace && this.replaceQ.length === 0 && this.renderer.backgroundRender === false);
   }
   /**
-   * Do a quick re-render of a measure that has changed, defer the whole score.
+   * Draw again, at once, the lines (systems) that the changed measures are on, with the geometry of
+   * the last layout.  The layout of the score is recomputed later, when editing pauses, and only
+   * the lines it changes are drawn again then.
    * @returns 
    */
   replaceMeasures() {
     const promise = new Promise<void>((resolve, reject) => {
       try {
-      const staffMap: Record<number | string, { system: VxSystem, staff: SmoSystemStaff }> = {};
       if (this.score === null || this.measureMapper === null || this.replaceQ.length === 0) {
         resolve();
         return;
       }
-      this.replaceQ.forEach((change) => {
-        this.renderer.replaceSelection(staffMap, change);
-      });
-      Object.keys(staffMap).forEach((key) => {
-        const obj = staffMap[key];
-        this.renderer.renderModifiers(obj.staff, obj.system);
-        obj.system.renderEndings(this.measureMapper!.scroller);
-        obj.system.renderRehearsalMarks();
-        obj.system.updateLyricOffsets();
-      });
+      // When every line is about to be drawn (measures or staves were added or removed, a new
+      // score...), the layout these measures would be drawn with no longer matches the score.
+      if (this._fullRedraw && this.passState === SuiRenderState.passStates.initial) {
+        this.replaceQ = [];
+        resolve();
+        return;
+      }
+      // When laying the score out is quick, do it now instead of when editing pauses: the edited
+      // lines and the lines the edit moved are then drawn once, in this step, with their new layout.
+      // The pass that runs after the pause is left as it is; it draws whatever this one did not get
+      // to, which is usually nothing.  Otherwise draw the edited lines with the layout they have.
+      if (this.renderer.canLayoutAfterEdit()) {
+        this.renderer.layout(false, true, this.replaceQ).catch((ex) => {
+          console.error(ex);
+          SuiExceptionHandler.instance.exceptionHandler(ex);
+        });
+        this.renderer.drawPageLines();
+      } else {
+        this.renderer.replaceMeasureLines(this.replaceQ);
+      }
       this.replaceQ = [];
       resolve();
     } catch (ex) {
@@ -419,6 +434,7 @@ export class SuiRenderState implements SuiRendererBase {
     this.setPassState(SuiRenderState.passStates.initial, 'load score');
     const font = score.engravingFont;
     this.dirty = true;
+    this._fullRedraw = true;
     this._score = score;
     this.renderer.score = score;
     this.notifyFontChange();
@@ -461,9 +477,20 @@ export class SuiRenderState implements SuiRendererBase {
       if (this.renderer.backgroundRender) {
         return;
       }        
-      await this.renderer.layout();
+      // Every line when the whole score was asked for, otherwise the lines whose layout changed.
+      // The request is taken before the wait: one that arrives during the pass is for the next pass.
+      const fullRedraw = this._fullRedraw;
+      this._fullRedraw = false;
+      // Start the pass and mark the score clean, then wait for the lines to be drawn.  The state is
+      // clean while they are drawn, so an edit made meanwhile is queued and drawn, and a refresh
+      // asked for meanwhile runs when this pass ends.  Nothing changes the state after the wait:
+      // by then it may no longer be clean.
+      const pass = this.renderer.layout(fullRedraw);
       this.renderer.drawPageLines();
       this.setPassState(SuiRenderState.passStates.clean, 'rs: complete render');
+      this.dirty = false;
+      await pass;
+      return;
     }
     this.dirty = false;
   }

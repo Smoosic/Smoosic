@@ -14,6 +14,11 @@ import { VxSystem } from '../vex/vxSystem';
 import { SvgHelpers, StrokeInfo } from './svgHelpers';
 import { SuiPiano } from './piano';
 import { SuiLayoutFormatter, RenderedPage } from './formatter';
+import {
+  DrawnLayout, DrawnLine, LineLayout, applyEstimatedBoxes, bindLineToScore, captureLayout, changedLines, emptyDrawnLayout,
+  lineClass, lineMeasures, lineOfMeasure, linesForEdit, linesWithChangedMarkings, markingsForMeasures,
+  measureKey, recordMeasuredBoxes, restoreMeasuredBoxes
+} from './layoutSnapshot';
 import { SmoBeamer } from '../../smo/xform/beamers';
 import { SuiTextBlock } from './textRender';
 import { layoutDebug } from './layoutDebug';
@@ -46,7 +51,14 @@ const VF = VexFlow;
  * @category SuiRender
  */
 export interface MapParameters {
-  vxSystem: VxSystem, measuresToBox: SmoMeasure[], modifiersToBox: StaffModifierBase[], printing: boolean
+  vxSystem: VxSystem, measuresToBox: SmoMeasure[], modifiersToBox: StaffModifierBase[], printing: boolean,
+  /** the staff markings that covered the line when it was drawn, see markingsForMeasures */
+  markings?: string,
+  /**
+   * true if a measure of the line had been replaced by a new object since the last layout.  The
+   * line has to be drawn again once the formatter has run.
+   */
+  replaced?: boolean
 }
 /**
  * This module renders the entire score.  It calculates the layout first based on the
@@ -76,7 +88,8 @@ export class SuiScoreRender {
   score: SmoScore | null = null;
   navigation: SuiNavigation;
   measureMapper: SuiMapper | null = null;
-  measuresToMap: MapParameters[] = [];
+  /** lines that have been drawn by the pass in progress and are waiting to be measured */
+  measuresToMap: Map<number, MapParameters> = new Map();
   viewportChanged: boolean = false;
   renderTime: number = 0;
   backgroundRender: boolean = false;
@@ -85,6 +98,40 @@ export class SuiScoreRender {
   _autoAdjustRenderTime: boolean = true;
   lyricsToOffset: Map<number, VxSystem> = new Map();
   renderingPage: number = -1;  
+  /** the lines (systems) that are on the screen, and the layout each was drawn with */
+  drawnLayout: DrawnLayout = emptyDrawnLayout();
+  /** the layout of each line from the last run of the formatter */
+  currentLayout: Map<number, LineLayout> = new Map();
+  /** lines the next pass has to draw whatever their layout, e.g. because a measure was un-rendered */
+  linesToRedraw: Set<number> = new Set();
+  /**
+   * When true (the default), the pass that follows an edit draws only the lines whose layout
+   * changed.  Set it to false to draw every line on every pass, as older versions did.
+   */
+  incrementalRedraw: boolean = true;
+  /**
+   * How long, in milliseconds, a pass that draws only some of the lines may draw without a pause.
+   * A pass that finishes within this time shows no progress bar.  One that does not shows the
+   * progress bar when the time is up and draws its remaining lines one per animation frame.
+   * A pass that draws every line always does that from its first line; 0 makes every pass do so.
+   */
+  unpacedDrawTime: number = 100;
+  /**
+   * The score is laid out again right after an edit, in the same step as the edit is drawn, when
+   * the last layout took no longer than this many milliseconds.  The lines the edit moved are then
+   * drawn at once.  When the layout takes longer, or this is 0, that waits until editing pauses.
+   */
+  editLayoutTime: number = 50;
+  /** how long, in milliseconds, the last layout of the score took */
+  layoutTime: number = 0;
+  /** true when the pass in progress, or the last one, draws every line */
+  drawingAllLines: boolean = true;
+  /**
+   * true when the page SVGs were re-created (see setViewport) and no layout has run since.  Nothing
+   * is on the screen then, not even the text that belongs to no line, so the next pass draws
+   * every line, and no line is drawn before it.
+   */
+  pagesReset: boolean = false;
   get autoAdjustRenderTime() {
     return this._autoAdjustRenderTime;
   }
@@ -190,6 +237,12 @@ export class SuiScoreRender {
     if (this.renderedPages[pg]) {
       this.renderedPages[pg] = null;
     }
+    // every line of that page is drawn by the next pass
+    this.drawnLayout.lines.forEach((line, lineIndex) => {
+      if (line.layout.pageIndex === pg) {
+        this.linesToRedraw.add(lineIndex);
+      }
+    });
   }
   // ### _setViewport
   // Create (or recrate) the svg viewport, considering the dimensions of the score.
@@ -202,6 +255,10 @@ export class SuiScoreRender {
     const layout = layoutManager.getGlobalLayout();
     this.vexContainers.updateLayout(layout, layoutManager.pageLayouts);
     this.renderedPages = {};
+    // The page SVGs were re-created, so no line is on the screen any more.
+    this.drawnLayout = emptyDrawnLayout();
+    this.linesToRedraw.clear();
+    this.pagesReset = true;
     this.viewportChanged = true;
     if (this.measureMapper) {
       this.measureMapper.scroller.scrollAbsolute(0, 0);
@@ -229,18 +286,47 @@ export class SuiScoreRender {
       resolve();
     });
   }
+  /**
+   * The text groups that are displayed: those of the score, or the part's own when a part is shown.
+   */
+  displayedTextGroups(): SmoTextGroup[] {
+    if (!this.score) {
+      return [];
+    }
+    if (this.score.isPartExposed() && this.score.staves[0].partInfo.preserveTextGroups) {
+      return this.score.staves[0].partInfo.textGroups;
+    }
+    return this.score.textGroups;
+  }
   async renderTextGroups(): Promise<void> {
     return new Promise((resolve) => {
-      let tgs = this.score!.textGroups;
-      if (this.score?.isPartExposed() && this.score.staves[0].partInfo.preserveTextGroups) {
-        tgs = this.score.staves[0].partInfo.textGroups;
-      }
+      const tgs = this.displayedTextGroups();
       // group.classList.add('all-score-text');
       for (var i = 0; i < tgs.length; ++i) {
         const tg = tgs[i];
         this.renderTextGroup(tg);
       }
       resolve();
+    });
+  }
+  /**
+   * Draw again the text that is attached to a measure on one of the given lines.  Used when only
+   * some lines were drawn: other text has not moved.
+   * @param lines
+   */
+  renderTextGroupsForLines(lines: number[]) {
+    this.displayedTextGroups().forEach((tg) => {
+      if (!tg.attachToSelector || !tg.selector) {
+        return;
+      }
+      const measureIndex = tg.selector.measure;
+      const onLine = lines.some((lineIx) => {
+        const layout = this.currentLayout.get(lineIx);
+        return typeof(layout) !== 'undefined' && layout.firstMeasure <= measureIndex && layout.lastMeasure >= measureIndex;
+      });
+      if (onLine) {
+        this.renderTextGroup(tg);
+      }
     });
   }
   async rerenderTextGroups(): Promise<void> {
@@ -285,57 +371,149 @@ export class SuiScoreRender {
       }
     });
   }
-  _renderSystem(lineIx: number, printing: boolean) {
-    if (this.score === null || this.formatter === null) {
+  /**
+   * Remove what was drawn for a line (system): every element tagged with the line's class, on the
+   * page the line was drawn on and on the page it is laid out on now, and the notes mapped for it.
+   * The other lines on those pages are not touched.
+   * @param lineIx
+   */
+  clearLineDrawing(lineIx: number) {
+    const pages: Set<number> = new Set();
+    const drawn = this.drawnLayout.lines.get(lineIx);
+    const current = this.currentLayout.get(lineIx);
+    if (drawn) {
+      pages.add(drawn.layout.pageIndex);
+    }
+    if (current) {
+      pages.add(current.pageIndex);
+    }
+    pages.forEach((pageIndex) => {
+      const page = this.vexContainers.getRendererForPage(pageIndex);
+      if (page) {
+        SvgHelpers.removeElementsByClass(page.svg, lineClass(lineIx));
+        page.clearLine(lineIx);
+      }
+    });
+  }
+  /**
+   * Draw what belongs at the start of a line: the measure number, the part names when they are
+   * shown, and the marker for a forced line break.  They are tagged with the line's class, so they
+   * are removed with the line.  They are placed from the boxes the formatter estimated.
+   * @param lineIx
+   * @param printing
+   */
+  numberLine(lineIx: number, printing: boolean) {
+    if (!this.score || !this.formatter || !this.formatter.systems[lineIx]) {
       return;
+    }
+    const firstColumn = this.formatter.systems[lineIx].systems[0];
+    if (!firstColumn || firstColumn.length < 1) {
+      return;
+    }
+    const layout = this.currentLayout.get(lineIx);
+    const boxOf = (mm: SmoMeasure): SvgBox => layout?.estimatedBoxes[measureKey(mm)] ?? mm.svg.logicalBox;
+    const measureIndex = firstColumn[0].measureNumber.measureIndex;
+    const measure = this.score.staves[0].measures[measureIndex];
+    const context = this.vexContainers.getRendererForPage(firstColumn[0].svg.pageIndex);
+    if (!measure || !context) {
+      return;
+    }
+    const numberClass = 'measure-number ' + lineClass(lineIx);
+    // For scores with more than one part, put a helper part number on there.
+    if (this.score.preferences.showPartNames && !printing && !this.score.isPartExposed()) {
+      this.score.staves.forEach((curStaff) => {
+        const mm = curStaff.measures[measureIndex];
+        if (mm && curStaff.partInfo.partAbbreviation.length > 0) {
+          const numAr: any[] = [];
+          const box = boxOf(mm);
+          const modBox = context.offsetSvgPoint(box);
+          numAr.push({ y: modBox.y + box.height / 2 });
+          numAr.push({ x: modBox.x - (20 +  curStaff.partInfo.partAbbreviation.length) });
+          numAr.push({ 'font-family': SourceSansProFont.fontFamily });
+          numAr.push({ 'font-size': '10pt' });
+          SvgHelpers.placeSvgText(context.svg, numAr, numberClass, curStaff.partInfo.partAbbreviation);
+        }
+      });
+    }
+    if (measureIndex > 0) {
+      const numAr: any[] = [];
+      const modBox = context.offsetSvgPoint(boxOf(measure));
+      numAr.push({ y: modBox.y - 10 });
+      numAr.push({ x: modBox.x });
+      numAr.push({ 'font-family': SourceSansProFont.fontFamily });
+      numAr.push({ 'font-size': '10pt' });
+      SvgHelpers.placeSvgText(context.svg, numAr, numberClass, (measure.measureNumber.displayMeasure + 1).toString());
+
+      // Show line-feed symbol
+      if (measure.format.systemBreak && !printing) {
+        const starAr: any[] = [];
+        const symbol = '\u21b0';
+        starAr.push({ y: modBox.y - 5 });
+        starAr.push({ x: modBox.x + 25 });
+        starAr.push({ 'font-family': SourceSansProFont.fontFamily });
+        starAr.push({ 'font-size': '12pt' });
+        SvgHelpers.placeSvgText(context.svg, starAr, 'measure-format measure-linebreak ' + lineClass(lineIx), symbol);
+      }
+    }
+  }
+  /**
+   * Draw one line (system) of the score: every measure of every staff, the staff markings of every
+   * staff, endings, brackets, and the number and markers that belong to the line.  Whatever was
+   * drawn for the line before is removed first.
+   *
+   * Both the pass over the score and the redraw that follows an edit draw a line through this
+   * method, so the two cannot disagree.  The geometry is the one the formatter last computed.
+   * Nothing is measured here.
+   * @param lineIx
+   * @param printing
+   * @returns what was drawn, for the caller to measure; null when there is nothing to draw
+   */
+  drawLine(lineIx: number, printing: boolean): MapParameters | null {
+    if (this.score === null || this.formatter === null || this.measureMapper === null) {
+      return null;
+    }
+    const lineRender = this.formatter.systems[lineIx];
+    // Undo and paste replace measure objects.  Draw the measures that are in the score now.
+    const replaced = bindLineToScore(this.score, lineRender);
+    const measures = lineMeasures(lineRender);
+    if (measures.length < 1) {
+      return null;
     }
     const measuresToBox: SmoMeasure[] = [];
     const modifiersToBox: StaffModifierBase[] = [];
-    const columns: Record<number, SmoMeasure[]> = this.formatter.systems[lineIx].systems;
-
-    // If this page hasn't changed since rendered
-    const pageIndex = columns[0][0].svg.pageIndex;
-    
-    if (this.renderingPage !== pageIndex && this.renderedPages[pageIndex] && !printing) {
-      if (SuiScoreRender.debugMask) {
-        console.log(`skipping render on page ${pageIndex}`);
-      }
-      return;
+    const columns: Record<number, SmoMeasure[]> = lineRender.systems;
+    const layout = this.currentLayout.get(lineIx);
+    this.clearLineDrawing(lineIx);
+    // Start from what the formatter estimated, whether or not the measures were measured since.
+    if (layout) {
+      applyEstimatedBoxes(layout, measures);
     }
-    const context = this.vexContainers.getRendererForPage(pageIndex);
-    if (this.renderingPage !== pageIndex) {
-      context.clearMap();
-      this.renderingPage = pageIndex;
-    }
+    const context = this.vexContainers.getRendererForPage(measures[0].svg.pageIndex);
     const vxSystem: VxSystem = new VxSystem(context, 0, lineIx, this.score);
-    const colKeys = Object.keys(columns);
+    const colKeys = Object.keys(columns).map((key) => parseInt(key, 10)).sort((a, b) => a - b);
     colKeys.forEach((colKey) => {
       let firstInColumn = true;
-      columns[parseInt(colKey, 10)].forEach((measure: SmoMeasure) => {
-        if (this.measureMapper !== null) {
-          const modId = 'mod-' + measure.measureNumber.staffId + '-' + measure.measureNumber.measureIndex;
-          SvgHelpers.removeElementsByClass(context.svg, modId);
-          vxSystem.renderMeasure(measure, printing, firstInColumn);
-          firstInColumn = false;
-          const pageIndex = measure.svg.pageIndex;
-          const renderMeasures = this.renderedPages[pageIndex];
-          if (!renderMeasures) {
-            this.renderedPages[pageIndex] = {
-              startMeasure: measure.measureNumber.measureIndex,
-              endMeasure: measure.measureNumber.measureIndex
-            }
-          } else {
-            renderMeasures.endMeasure = measure.measureNumber.measureIndex;
+      columns[colKey].forEach((measure: SmoMeasure) => {
+        vxSystem.renderMeasure(measure, printing, firstInColumn);
+        firstInColumn = false;
+        const pageIndex = measure.svg.pageIndex;
+        const renderMeasures = this.renderedPages[pageIndex];
+        if (!renderMeasures) {
+          this.renderedPages[pageIndex] = {
+            startMeasure: measure.measureNumber.measureIndex,
+            endMeasure: measure.measureNumber.measureIndex
           }
-          measuresToBox.push(measure);
-          if (!printing && !measure.format.isDefault) {
-            const at: any[] = [];
-            at.push({ y: measure.svg.logicalBox.y - 5 });
-            at.push({ x: measure.svg.logicalBox.x + 25 });
-            at.push({ 'font-family': SourceSansProFont.fontFamily });
-            at.push({ 'font-size': '12pt' });
-            SvgHelpers.placeSvgText(context.svg, at, 'measure-format', '*');
-          }
+        } else {
+          renderMeasures.endMeasure = measure.measureNumber.measureIndex;
+        }
+        measuresToBox.push(measure);
+        if (!printing && !measure.format.isDefault) {
+          const at: any[] = [];
+          at.push({ y: measure.svg.logicalBox.y - 5 });
+          at.push({ x: measure.svg.logicalBox.x + 25 });
+          at.push({ 'font-family': SourceSansProFont.fontFamily });
+          at.push({ 'font-size': '12pt' });
+          SvgHelpers.placeSvgText(context.svg, at, 'measure-format ' + lineClass(lineIx), '*');
         }
       });
     });
@@ -344,77 +522,111 @@ export class SuiScoreRender {
         modifiersToBox.push(modifier);
       });
     });
-    if (this.measureMapper !== null) {
-      vxSystem.renderEndings(this.measureMapper.scroller);
-      vxSystem.renderRehearsalMarks();
+    vxSystem.renderEndings(this.measureMapper.scroller);
+    vxSystem.renderRehearsalMarks();
+    this.numberLine(lineIx, printing);
+    const markings = layout ? markingsForMeasures(this.score, layout.firstMeasure, layout.lastMeasure) : '';
+    return { vxSystem, measuresToBox, modifiersToBox, printing, markings, replaced };
+  }
+  /**
+   * Remember that a line is on the screen, and what it was drawn with.  Call after the line is measured.
+   * @param lineIx
+   * @param markings the staff markings that covered the line when it was drawn
+   */
+  recordDrawnLine(lineIx: number, markings?: string) {
+    if (!this.score || !this.formatter) {
+      return;
     }
-    this.measuresToMap.push({vxSystem, measuresToBox, modifiersToBox, printing });
-    // this.measureRenderedElements(vxSystem, measuresToBox, modifiersToBox, printing);
-
+    const layout = this.currentLayout.get(lineIx);
+    if (!layout) {
+      return;
+    }
+    const line: DrawnLine = {
+      layout,
+      measuredBoxes: {},
+      markings: markings ?? markingsForMeasures(this.score, layout.firstMeasure, layout.lastMeasure)
+    };
+    recordMeasuredBoxes(line, lineMeasures(this.formatter.systems[lineIx]));
+    this.drawnLayout.lines.set(lineIx, line);
+    this.drawnLayout.pageCount = this.score.layoutManager?.pageLayouts.length ?? 0;
+  }
+  /**
+   * Draw a line as part of a pass over the score.  It is measured when the pass has drawn all its lines.
+   */
+  _renderSystem(lineIx: number, printing: boolean) {
+    const drawn = this.drawLine(lineIx, printing);
+    if (!drawn) {
+      return;
+    }
     const timestamp = new Date().valueOf();
-    if (!this.lyricsToOffset.has(vxSystem.lineIndex)) {
-      this.lyricsToOffset.set(vxSystem.lineIndex, vxSystem);
-    }
-    // vxSystem.updateLyricOffsets();
+    this.measuresToMap.set(lineIx, drawn);
+    this.lyricsToOffset.set(lineIx, drawn.vxSystem);
     this.debug.setTimestamp(layoutDebug.codeRegions.POST_RENDER, new Date().valueOf() - timestamp);
   }
-  _renderNextSystemPromise(systemIx: number, keys: number[], printing: boolean) {
-    return new Promise((resolve: any) => {
-      // const sleepDate = new Date().valueOf();
-      this._renderSystem(keys[systemIx], printing);
-      requestAnimationFrame(() => resolve());
-    });
-  }
-
-  async _renderNextSystem(lineIx: number, keys: number[], printing: boolean) {
-    if (lineIx < keys.length) {
-      const progress = Math.round((100 * lineIx) / keys.length);
-      this.navigation.setProgress(progress);
-      await this._renderNextSystemPromise(lineIx,keys, printing);
-      lineIx++;
-      await this._renderNextSystem(lineIx, keys, printing);
-    } else {
+  /**
+   * End a pass over the score: draw the text, measure the lines the pass drew, and mark the
+   * display as up to date.
+   * @param lines the lines the pass drew
+   * @param pacedAfter how many lines were drawn before the pass began to wait for a frame after
+   *   each line and show the progress bar, or -1 when it never did
+   * @param left how many lines the pass left for the next one
+   */
+  async finishPass(lines: number[], pacedAfter: number, left: number = 0) {
+    // The measure numbers and markers were drawn with each line.  Text that is not part of a
+    // line is drawn again only when every line was; otherwise just the text attached to a
+    // measure on a line that was drawn.
+    if (this.drawingAllLines) {
       await this.rerenderTextGroups();
-      this.numberMeasures();
-      this.measuresToMap.forEach((mm) => {
-        this.measureRenderedElements(mm.vxSystem, mm.measuresToBox, mm.modifiersToBox, mm.printing);
-      });
-      this.lyricsToOffset.forEach((vv) => {
-        vv.updateLyricOffsets();
-      });
-      this.measuresToMap = [];
-      this.lyricsToOffset = new Map();
-      // We pro-rate the background render timer on how long it takes
-      // to actually render the score, so we are not thrashing on a large
-      // score.
-      if (this._autoAdjustRenderTime) {
-        this.renderTime = new Date().valueOf() - this.startRenderTime;
-      }
+    } else {
+      this.renderTextGroupsForLines(lines);
+    }
+    this.measuresToMap.forEach((mm, drawnLine) => {
+      this.measureRenderedElements(mm.vxSystem, mm.measuresToBox, mm.modifiersToBox, mm.printing);
+      this.recordDrawnLine(drawnLine, mm.markings);
+    });
+    this.lyricsToOffset.forEach((vv) => {
+      vv.updateLyricOffsets();
+    });
+    this.measuresToMap = new Map();
+    this.lyricsToOffset = new Map();
+    // We pro-rate the background render timer on how long it takes
+    // to actually render the score, so we are not thrashing on a large
+    // score.
+    const elapsed = new Date().valueOf() - this.startRenderTime;
+    if (this._autoAdjustRenderTime) {
+      this.renderTime = elapsed;
+    }
+    if (pacedAfter >= 0) {
       this.navigation.hideProgressModal();
-      // indicate the display is 'clean' and up-to-date with the score
-      $('body').removeClass('refresh-1');
-      if (this.measureMapper !== null) {
-        this.measureMapper.updateMap();
-        if (this.debug.mask & layoutDebug.values['artifactMap']) {
-          this.score?.staves.forEach((staff) => {
-            staff.measures.forEach((mm) => {
-              mm.voices.forEach((voice: SmoVoice) => {
-                voice.notes.forEach((note) => {
-                  if (note.logicalBox) {
-                    const page = this.vexContainers.getRendererFromPoint(note.logicalBox);
-                    if (page) {
-                      const noteBox = SvgHelpers.smoBox(note.logicalBox);
-                      noteBox.y -= page.box.y;
-                      SvgHelpers.debugBox(page.svg, noteBox, 'measure-place-dbg', 0);
-                    }
+    }
+    // indicate the display is 'clean' and up-to-date with the score
+    $('body').removeClass('refresh-1');
+    if (this.measureMapper !== null) {
+      this.measureMapper.updateMap();
+      if (this.debug.mask & layoutDebug.values['artifactMap']) {
+        this.score?.staves.forEach((staff) => {
+          staff.measures.forEach((mm) => {
+            mm.voices.forEach((voice: SmoVoice) => {
+              voice.notes.forEach((note) => {
+                if (note.logicalBox) {
+                  const page = this.vexContainers.getRendererFromPoint(note.logicalBox);
+                  if (page) {
+                    const noteBox = SvgHelpers.smoBox(note.logicalBox);
+                    noteBox.y -= page.box.y;
+                    SvgHelpers.debugBox(page.svg, noteBox, 'measure-place-dbg', 0);
                   }
-                });
+                }
               });
             });
           });
-        }
+        });
       }
-      this.backgroundRender = false;
+    }
+    this.backgroundRender = false;
+    if (SuiScoreRender.debugMask) {
+      console.log(`layout: drew ${lines.length} lines in ${elapsed} ms` +
+        (pacedAfter < 0 ? ' without a pause' : `, paced after ${pacedAfter}`) +
+        (left > 0 ? `, ${left} left for the next pass` : ''));
     }
   }
   
@@ -443,6 +655,11 @@ export class SuiScoreRender {
     const renderPage = this.renderedPages[measure.svg.pageIndex];
     if (renderPage) {
       this.renderedPages[measure.svg.pageIndex] = null;
+    }
+    // the line this measure is on is drawn by the next pass
+    const lineIx = lineOfMeasure(this.currentLayout, measure.measureNumber.measureIndex);
+    if (lineIx >= 0) {
+      this.linesToRedraw.add(lineIx);
     }
     measure.setYTop(0, 'unrender');
   }
@@ -578,126 +795,239 @@ export class SuiScoreRender {
       }
     }
   }
+  /**
+   * Draw the given lines (systems) again, now, with the geometry of the last layout, and measure
+   * them.  All the lines are drawn before any is measured.
+   * @param lineIndexes
+   * @returns the lines that were drawn
+   */
+  replaceLines(lineIndexes: number[]): number[] {
+    const drawn: MapParameters[] = [];
+    lineIndexes.forEach((lineIx) => {
+      const mm = this.drawLine(lineIx, false);
+      if (mm) {
+        drawn.push(mm);
+        // If a pass in progress drew this line and has not measured it yet, this drawing replaces it.
+        this.measuresToMap.delete(lineIx);
+        this.lyricsToOffset.delete(lineIx);
+        // A line with a replaced measure was drawn with the layout of the measure it replaced.
+        // The next pass draws it again, after the formatter has seen the new measure.  The line
+        // stays marked until then, however often it is drawn in between: only layout() clears
+        // the mark.
+        if (mm.replaced) {
+          this.linesToRedraw.add(lineIx);
+        }
+      }
+    });
+    drawn.forEach((mm) => {
+      this.measureRenderedElements(mm.vxSystem, mm.measuresToBox, mm.modifiersToBox, false);
+      mm.vxSystem.updateLyricOffsets();
+      this.recordDrawnLine(mm.vxSystem.lineIndex, mm.markings);
+    });
+    return drawn.map((mm) => mm.vxSystem.lineIndex);
+  }
+  /**
+   * Draw, at once, the lines that an edit to the given measures changes: the lines the measures are
+   * on, and the other lines the edit reaches (see linesForEdit).  The layout is not recomputed;
+   * that is left to the next pass, which draws again any line whose layout turns out to be different.
+   * @param changes the measures that were edited
+   */
+  replaceMeasureLines(changes: SmoSelection[]) {
+    if (!this.score || !this.formatter || !this.measureMapper) {
+      return;
+    }
+    changes.forEach((change) => {
+      if (change.measure) {
+        SmoBeamer.applyBeams(change.measure);
+      }
+    });
+    // The pages are new and the last layout was made for the old ones.  The next pass draws every line.
+    if (this.pagesReset) {
+      return;
+    }
+    const lines = this.replaceLines(linesForEdit(this.score, changes, this.currentLayout, this.drawnLayout));
+    // A marking whose notes are gone is dropped from the score while its line is drawn.  Draw the
+    // other lines it was on.
+    const more = linesWithChangedMarkings(this.score, this.drawnLayout).filter((lineIx) => lines.indexOf(lineIx) < 0);
+    if (more.length > 0) {
+      this.replaceLines(more);
+    }
+    if (SuiScoreRender.debugMask) {
+      console.log(`replace: drew lines [${lines.concat(more).join(',')}]`);
+    }
+  }
+  /**
+   * Draw again the line that a changed measure is on.  Kept for callers that draw one selection at
+   * a time; the line is drawn once for each `staffMap`.
+   * @param staffMap the lines already drawn, by line index
+   * @param change
+   */
   replaceSelection(staffMap: Record<number | string, { system: VxSystem, staff: SmoSystemStaff }>, change: SmoSelection) {
-    let system: VxSystem | null = null;
     const svg = change?.measure?.svg;
     if (!svg || !this.score) {
       console.warn('replaceSelection called with invalid measure');
       return;
-    }    
-    if (this.renderedPages[change.measure.svg.pageIndex]) {
-      this.renderedPages[change.measure.svg.pageIndex] = null;
     }
     SmoBeamer.applyBeams(change.measure);
-    const lineIndex = change.measure.svg.lineIndex;
-    // Defer modifier update until all selected measures are drawn.
-    if (!staffMap[lineIndex]) {
-      const context = this.vexContainers.getRenderer(change.measure.svg.logicalBox);
-      if (context) {
-        system = new VxSystem(context, change.measure.staffY, lineIndex, this.score!);
-        staffMap[lineIndex] = { system, staff: change.staff };  
-      }
-    } else {
-      system = staffMap[lineIndex].system;
+    // See replaceMeasureLines: nothing is drawn on new pages before the pass that draws every line.
+    if (this.pagesReset) {
+      return;
     }
-    const selections = SmoSelection.measuresInColumn(this.score!, change.measure.measureNumber.measureIndex);
-    const measuresToMeasure: SmoMeasure[] = [];
-    let firstInColumn = true;
-    selections.forEach((selection) => {
-      if (system !== null && this.measureMapper !== null) {
-        this.unrenderMeasure(selection.measure);
-        system.renderMeasure(selection.measure, false, firstInColumn);
-        firstInColumn = false;
-        measuresToMeasure.push(selection.measure);
+    const lineIndex = lineOfMeasure(this.currentLayout, change.measure.measureNumber.measureIndex);
+    if (lineIndex < 0 || staffMap[lineIndex]) {
+      return;
+    }
+    const mm = this.drawLine(lineIndex, false);
+    if (mm) {
+      this.measuresToMap.delete(lineIndex);
+      this.lyricsToOffset.delete(lineIndex);
+      // only layout() clears the mark, see replaceLines
+      if (mm.replaced) {
+        this.linesToRedraw.add(lineIndex);
       }
-    });
-    if (system) {
-      this.measureRenderedElements(system, measuresToMeasure, [], false);
+      this.measureRenderedElements(mm.vxSystem, mm.measuresToBox, mm.modifiersToBox, false);
+      this.recordDrawnLine(lineIndex, mm.markings);
+      staffMap[lineIndex] = { system: mm.vxSystem, staff: change.staff };
     }
   }
 
-  async renderAllMeasures(lines: number[]) {
+  /**
+   * Show or hide the piano to match the score preference.
+   */
+  syncPiano(printing: boolean) {
+    if (!this.score || this.measureMapper === null || printing) {
+      return;
+    }
+    const isShowing = SuiPiano.isShowing;
+    if (this.score.preferences.showPiano && !isShowing) {
+      SuiPiano.showPiano();
+      this.measureMapper.scroller.updateViewport();
+    } else if (isShowing && !this.score.preferences.showPiano) {
+      SuiPiano.hidePiano();
+      this.measureMapper.scroller.updateViewport();
+    }
+  }
+  /**
+   * Draw the given lines (systems), then measure them (see finishPass).
+   *
+   * A pass over every line shows the progress bar and gives the browser an animation frame after
+   * each line, so a large score does not freeze it.  A pass over some of the lines first draws
+   * without a pause for up to `unpacedDrawTime`.  If that is enough, the lines appear in one step
+   * and no progress bar is shown; if not, the rest of the pass is paced like a pass over every line.
+   * @param lines
+   * @param stopWhenSlow when `unpacedDrawTime` is used up, stop instead of pacing.  The lines not
+   *   drawn are left for the next pass.  At least one line is drawn.
+   * @param firstLines how many lines, from the start of `lines`, are drawn even when `stopWhenSlow`
+   *   would stop before them.  These are the lines of the edit the pass is drawing.
+   */
+  async renderAllMeasures(lines: number[], stopWhenSlow: boolean = false, firstLines: number = 0) {
     if (!this.score) {
       return;
     }
     const printing = $('body').hasClass('print-render');
-    $('.measure-format').remove();
-   
-    if (!printing) {
-      const isShowing = SuiPiano.isShowing;
-      if (this.score.preferences.showPiano && !isShowing) {
-        SuiPiano.showPiano();
-        this.measureMapper!.scroller.updateViewport();
-      } else if (isShowing && !this.score.preferences.showPiano) {
-        SuiPiano.hidePiano();
-        this.measureMapper!.scroller.updateViewport();
-      }
-    }
+    this.syncPiano(printing);
     this.backgroundRender = true;
     this.startRenderTime = new Date().valueOf();
     this.renderingPage = -1;
     this.vexContainers.updateContainerOffset(this.measureMapper!.scroller.scrollState);
-    this.navigation.showProgressModal('Rendering score...');
-
-    await this._renderNextSystem(0, lines, printing);
+    const unpacedTime = this.drawingAllLines ? 0 : this.unpacedDrawTime;
+    let pacedAfter = -1;
+    let ix = 0;
+    for (ix = 0; ix < lines.length; ++ix) {
+      if (pacedAfter < 0 && new Date().valueOf() - this.startRenderTime >= unpacedTime) {
+        if (!stopWhenSlow) {
+          pacedAfter = ix;
+          this.navigation.showProgressModal('Rendering score...');
+        } else if (ix >= Math.max(1, firstLines)) {
+          break;
+        }
+      }
+      if (pacedAfter >= 0) {
+        this.navigation.setProgress(Math.round((100 * ix) / lines.length));
+      }
+      this._renderSystem(lines[ix], printing);
+      if (pacedAfter >= 0) {
+        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      }
+    }
+    // Lines this pass did not get to stay on the screen as they were.  The next pass draws them.
+    const drawnLines = lines.slice(0, ix);
+    const left = lines.slice(ix);
+    left.forEach((lineIx) => {
+      this.linesToRedraw.add(lineIx);
+      const drawn = this.drawnLayout.lines.get(lineIx);
+      if (drawn && this.formatter && this.formatter.systems[lineIx]) {
+        restoreMeasuredBoxes(drawn, lineMeasures(this.formatter.systems[lineIx]));
+      }
+    });
+    // A marking whose notes are gone is dropped from the score while its line is drawn.  Draw the
+    // other lines it was on.
+    if (!this.drawingAllLines) {
+      linesWithChangedMarkings(this.score, this.drawnLayout).forEach((lineIx) => {
+        if (lines.indexOf(lineIx) < 0 && this.currentLayout.has(lineIx)) {
+          this._renderSystem(lineIx, printing);
+          drawnLines.push(lineIx);
+        }
+      });
+    }
+    await this.finishPass(drawnLines, pacedAfter, left.length);
+  }
+  /**
+   * Whether the score can be laid out again right after an edit (see `editLayoutTime`): the last
+   * layout was quick, no pass is drawing, and the lines on the screen are known.
+   */
+  canLayoutAfterEdit(): boolean {
+    return this.editLayoutTime > 0 && this.unpacedDrawTime > 0 && this.incrementalRedraw &&
+      this.score !== null && this.measureMapper !== null && !this.backgroundRender &&
+      this.drawnLayout.lines.size > 0 && this.layoutTime <= this.editLayoutTime &&
+      !$('body').hasClass('print-render');
   }
   // Number the measures at the first measure in each system.
   numberMeasures() {
     const printing: boolean = $('body').hasClass('print-render');
-    const staff = this.score!.staves[0];
-    const measures = staff.measures.filter((measure) => measure.measureNumber.systemIndex === 0);
     $('.measure-number').remove();
-
-    measures.forEach((measure) => {
-      const context = this.vexContainers.getRenderer(measure.svg.logicalBox);
-      // For scores with more than one part, put a helper part number on there.
-      if (this.score?.preferences.showPartNames && !printing && !this.score?.isPartExposed()) {
-        this.score?.staves.forEach((curStaff) => {
-          if (curStaff.partInfo.partAbbreviation.length > 0) {
-            const numAr: any[] = [];
-            const mm = curStaff.measures[measure.measureNumber.measureIndex];
-            const modBox = context.offsetSvgPoint(mm.svg.logicalBox);
-            numAr.push({ y: modBox.y + mm.svg.logicalBox.height / 2 });
-            numAr.push({ x: modBox.x - (20 +  curStaff.partInfo.partAbbreviation.length) });
-            numAr.push({ 'font-family': SourceSansProFont.fontFamily });
-            numAr.push({ 'font-size': '10pt' });
-            SvgHelpers.placeSvgText(context.svg, numAr, 'measure-number', 
-              curStaff.partInfo.partAbbreviation);
-          }
-        });
-      }
-      if (measure.measureNumber.measureIndex > 0 && measure.measureNumber.systemIndex === 0 && measure.svg.logicalBox && context) {
-        const numAr: any[] = [];
-        const modBox = context.offsetSvgPoint(measure.svg.logicalBox);
-        numAr.push({ y: modBox.y - 10 });
-        numAr.push({ x: modBox.x });
-        numAr.push({ 'font-family': SourceSansProFont.fontFamily });
-        numAr.push({ 'font-size': '10pt' });
-        SvgHelpers.placeSvgText(context.svg, numAr, 'measure-number', (measure.measureNumber.displayMeasure + 1).toString());
-        
-        // Show line-feed symbol
-        if (measure.format.systemBreak && !printing) {
-          const starAr: any[] = [];
-          const symbol = '\u21b0';
-          starAr.push({ y: modBox.y - 5 });
-          starAr.push({ x: modBox.x + 25 });
-          starAr.push({ 'font-family': SourceSansProFont.fontFamily });
-          starAr.push({ 'font-size': '12pt' });
-          SvgHelpers.placeSvgText(context.svg, starAr, 'measure-format', symbol);
-        }
-      }
+    $('.measure-linebreak').remove();
+    if (!this.formatter) {
+      return;
+    }
+    this.formatter.lines.forEach((lineIx) => {
+      this.numberLine(lineIx, printing);
     });
   }
 
   /**
-   * This calculates the position of all the elements in the score, then renders the score
+   * Lay the score out again, then draw the lines (systems) that need it.
+   *
+   * The formatter always runs over the whole score.  Unless every line has to be drawn, the new
+   * layout of each line is compared with the layout the line on the screen was drawn with, and only
+   * the lines that differ are drawn.  For the pass that runs when editing pauses, that is usually
+   * none: the edited lines were drawn right after the edit.
+   * @param full draw every line.  True for a refresh, a new score, a viewport change and printing.
+   * @param afterEdit the pass runs in the same step as an edit (see `editLayoutTime`), so it must
+   *   stay short.  It draws for no longer than `unpacedDrawTime`, and leaves the lines it did not
+   *   get to for the pass that runs when editing pauses.  A pass that has to draw every line,
+   *   because the number of pages changed, is not cut short.
+   * @param edits the measures that were edited, when the pass also draws the edit.  The lines the
+   *   edit reaches (see linesForEdit) are drawn first, whatever their layout and however long it
+   *   takes, so each of them is drawn once, with its new layout.
    * @returns 
    */
-  async layout() {
+  async layout(full: boolean = false, afterEdit: boolean = false, edits: SmoSelection[] = []) {
     if (!this.score) {
       return;
     }
     const score = this.score;
+    edits.forEach((change) => {
+      if (change.measure) {
+        SmoBeamer.applyBeams(change.measure);
+      }
+    });
+    // The lines the edited measures are on now.  If the new layout moves a measure to another line,
+    // the line it leaves is drawn too.
+    const editLines: Set<number> = new Set();
+    if (edits.length > 0) {
+      linesForEdit(score, edits, this.currentLayout, this.drawnLayout).forEach((lineIx) => editLines.add(lineIx));
+    }
     $('head title').text(this.score.scoreInfo.name);
     const formatter = new SuiLayoutFormatter(
       {
@@ -707,17 +1037,76 @@ export class SuiScoreRender {
         debug: this.debug,
         printing: $('body').hasClass('print-render')
       });
-    Object.keys(this.renderedPages).forEach((key) => {
-      this.vexContainers.clearModifiersForPage(parseInt(key));
+    // The tabs used to find markings with the mouse are rebuilt by updateMap at the end of the pass.
+    this.vexContainers.vfRenderers.forEach((page) => {
+      page.clearModifiers();
     });
     const startPageCount = this.score.layoutManager!.pageLayouts.length;
+    const startTime = new Date().valueOf();
     this.formatter = formatter;
-    formatter.layout();    
+    formatter.layout();
+    this.layoutTime = new Date().valueOf() - startTime;
+    // A different number of pages re-creates the page SVGs, so nothing is on the screen after it.
     if (this.formatter.trimPages(startPageCount)) {
       this.setViewport();
     }
-    this.measuresToMap = [];
+    this.currentLayout = captureLayout(formatter.lines, formatter.systems);
+    const allLines = formatter.lines.filter((lineIx) => this.currentLayout.has(lineIx));
+    const printing = $('body').hasClass('print-render');
+    const diff = changedLines(this.drawnLayout, this.currentLayout);
+    // Lines that no longer exist: remove what they drew.
+    diff.removed.forEach((lineIx) => {
+      this.clearLineDrawing(lineIx);
+      this.drawnLayout.lines.delete(lineIx);
+    });
+    let lines = allLines;
+    let firstLines = 0;
+    this.drawingAllLines = full || printing || !this.incrementalRedraw || this.pagesReset ||
+      this.drawnLayout.lines.size === 0;
+    this.pagesReset = false;
+    if (!this.drawingAllLines) {
+      const toDraw: Set<number> = new Set(diff.changed);
+      this.linesToRedraw.forEach((lineIx) => toDraw.add(lineIx));
+      linesWithChangedMarkings(score, this.drawnLayout).forEach((lineIx) => toDraw.add(lineIx));
+      if (edits.length > 0) {
+        linesForEdit(score, edits, this.currentLayout, this.drawnLayout).forEach((lineIx) => editLines.add(lineIx));
+      }
+      // The lines of the edit come first, so a pass that is cut short has drawn them.
+      const first = allLines.filter((lineIx) => editLines.has(lineIx));
+      firstLines = first.length;
+      lines = first.concat(allLines.filter((lineIx) => toDraw.has(lineIx) && !editLines.has(lineIx)));
+      first.forEach((lineIx) => toDraw.add(lineIx));
+      // The formatter replaced the on-screen boxes of every measure with its estimate.  Put them
+      // back for the lines that stay as they are.
+      allLines.forEach((lineIx) => {
+        const drawn = this.drawnLayout.lines.get(lineIx);
+        if (drawn && !toDraw.has(lineIx)) {
+          restoreMeasuredBoxes(drawn, lineMeasures(formatter.systems[lineIx]));
+        }
+      });
+    }
+    this.linesToRedraw.clear();
+    if (SuiScoreRender.debugMask) {
+      console.log(`layout: drawing ${lines.length} of ${allLines.length} lines` +
+        (this.drawingAllLines ? ' (all)' : ` [${lines.join(',')}]`) + (afterEdit ? ', right after the edit' : '') +
+        (firstLines > 0 ? ` (the edit: [${lines.slice(0, firstLines).join(',')}])` : ''));
+    }
+    this.measuresToMap = new Map();
     this.lyricsToOffset = new Map();
-    await this.renderAllMeasures(formatter.lines);
+    if (lines.length < 1) {
+      // Nothing moved.  The score is up to date once the markings can be found again.
+      this.syncPiano(printing);
+      if (this.measureMapper !== null) {
+        this.vexContainers.updateContainerOffset(this.measureMapper.scroller.scrollState);
+        this.measureMapper.updateMap();
+      }
+      // The wait before the next pass follows the cost of a pass, which was only the layout.
+      if (this._autoAdjustRenderTime) {
+        this.renderTime = new Date().valueOf() - startTime;
+      }
+      $('body').removeClass('refresh-1');
+      return;
+    }
+    await this.renderAllMeasures(lines, afterEdit && !this.drawingAllLines, firstLines);
   } 
 }

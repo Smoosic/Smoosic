@@ -15,6 +15,7 @@ import { SmoOrnament, SmoDynamicText,
 import { SmoSelection } from '../../smo/xform/selections';
 import { SmoMeasure, MeasureTickmaps } from '../../smo/data/measure';
 import { SvgHelpers } from '../sui/svgHelpers';
+import { lineClass } from '../sui/layoutSnapshot';
 import { Clef, IsClef, ElementLike, Pitch } from '../../smo/data/common';
 import { SvgPage } from '../sui/svgPageMap';
 import { SmoTabStave, SmoTabTie } from '../../smo/data/staffModifiers';
@@ -583,11 +584,12 @@ export class VxMeasure implements VxMeasureIf {
     // Connect it to the rendering context and draw!
     this.stave.setContext(this.context.getContext());
     if (this.smoTabStave && this.smoMeasure.svg.tabStaveBox?.width) {
-      const box = this.smoMeasure.svg.tabStaveBox;
+      // Place the stave from a copy.  The measure keeps the box the formatter gave it, in score
+      // coordinates, so it can be drawn again without a new layout.
+      const tab = this.smoMeasure.svg.tabStaveBox;
+      const box = { x: staffX - this.context.box.x, y: tab.y - this.context.box.y,
+        width: this.smoMeasure.staffWidth, height: tab.height };
       let tabWidth = 0;
-      box.y -= this.context.box.y;
-      box.x = staffX - this.context.box.x;
-      box.width = this.smoMeasure.staffWidth;
       this.tabStave = createTabStave(box, this.smoTabStave.spacing, this.smoTabStave.numLines);
       if (this.smoMeasure.svg.forceClef) {
         this.tabStave.addTabGlyph();
@@ -717,6 +719,7 @@ export class VxMeasure implements VxMeasureIf {
       // bound each measure in its own SVG group for easy deletion and mapping to screen coordinate
       group.classList.add(this.smoMeasure.id);
       group.classList.add(mmClass);
+      group.classList.add(lineClass(this.smoMeasure.svg.lineIndex));
       group.id = this.smoMeasure.id;
       // A music stave hidden above a tab stave is drawn faint, so it can still be selected and
       // edited, and isn't printed.  It is still drawn when printing so the tab notes line up with it.
@@ -753,6 +756,7 @@ export class VxMeasure implements VxMeasureIf {
         const tabStaveId = `${this.smoMeasure.id}-tab`;
         const tabGroup = this.context.getContext().openGroup() as SVGSVGElement;
         tabGroup.classList.add(tabStaveId);
+        tabGroup.classList.add(lineClass(this.smoMeasure.svg.lineIndex));
         this.placeTabBottomText(this.tabStave);
         this.tabStave.draw();
         this.tabVoice?.draw(this.context.getContext(), this.tabStave);

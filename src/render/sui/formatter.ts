@@ -428,20 +428,10 @@ export class SuiLayoutFormatter {
           a.rightmostX > b.rightmostX ? a : b
         );
         this.checkPageBreak(scoreLayout, currentLine, bottomMeasure);
-        const renderedPage: RenderedPage | null = this.renderedPages[pageCheck];
-        if (renderedPage) {
-          if (pageCheck !== this.currentPage) {
-            // The last measure in the last system of the previous page
-            this.measuresRenderedThisPage = 0;
-            const previousSystem = currentLine[0].measureNumber.measureIndex - 1;
-            if (renderedPage.endMeasure !== previousSystem) {
-              this.renderedPages[pageCheck] = null;
-            }            
-            const nextPage = this.renderedPages[this.currentPage];
-            if (nextPage && nextPage.startMeasure !== previousSystem + 1) {
-              this.renderedPages[this.currentPage] = null;
-            }
-          }
+        // Which lines have to be drawn again is decided by the renderer, which compares this
+        // layout with the one on the screen (see layoutSnapshot.ts).
+        if (pageCheck !== this.currentPage) {
+          this.measuresRenderedThisPage = 0;
         }
         pageCheck = this.currentPage;
 
@@ -509,13 +499,6 @@ export class SuiLayoutFormatter {
             measure.setY(this.horizontalGaps[i], 'horizontal gap adjustment');
           });
         }
-      }
-    }
-    // If a measure was added to the last page, make sure we re-render the page
-    const renderedPage: RenderedPage | null = this.renderedPages[this.currentPage];
-    if (renderedPage) {
-      if (renderedPage.endMeasure !== currentLine[0].measureNumber.measureIndex) {
-        this.renderedPages[this.currentPage] = null;
       }
     }
     this.debug.setTimestamp(layoutDebug.codeRegions.COMPUTE, new Date().valueOf() - timestamp);

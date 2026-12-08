@@ -263,6 +263,14 @@ export class SvgPage {
     this.modifierTabDivs = {};
   }
   /**
+   * Forget the notes mapped for one line (system) of this page, before that line is drawn again.
+   * The other lines on the page keep their map.
+   * @param lineIndex 
+   */
+  clearLine(lineIndex: number) {
+    this.systemMap.systemMap.delete(lineIndex);
+  }
+  /**
    * Clear mapped objects associated with a measure, including any
    * modifiers that span that measure.
    * @param selection 
