@@ -73,6 +73,7 @@
     "test:paste-special": "ts-node -P tests/tsconfig.json tests/pasteSpecial.ts",
     "test:score-archive": "ts-node -P tests/tsconfig.json tests/scoreArchive.ts",
     "test:paste-into-measure": "ts-node -P tests/tsconfig.json tests/pasteIntoMeasure.ts",
+    "test:measure-format-paste-undo": "ts-node -P tests/tsconfig.json tests/measureFormatPasteUndo.ts",
     "test:schema-default": "ts-node -P tests/tsconfig.json tests/schemaDefaultScore.ts",
     "test:schema-features": "ts-node -P tests/tsconfig.json tests/schemaFeatureScore.ts",
     "test:schema-library": "ts-node -P tests/tsconfig.json tests/schemaLibrary.ts",

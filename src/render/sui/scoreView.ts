@@ -24,7 +24,7 @@ import { SmoOperation } from '../../smo/xform/operations';
 import { SuiAudioPlayer } from '../audio/player';
 import { SuiSampleMedia } from '../audio/samples';
 import { SuiAudioAnimationParams } from '../audio/musicCursor';
-import { SmoTempo } from '../../smo/data/measureModifiers';
+import { SmoTempo, SmoMeasureFormat } from '../../smo/data/measureModifiers';
 import { SmoTimeSignature } from '../../smo/data/measureModifiers';
 import { ref, Ref } from 'vue';
 import { SvgBox, SvgPoint } from '../../smo/data/common';
@@ -885,6 +885,18 @@ export abstract class SuiScoreView implements layoutProvider {
         serialized.keySignature = concertKey;
         const rmeasure = SmoMeasure.deserialize(serialized);
         rmeasure.svg = svg;
+        // The measure brings its format from the stored score.  A part shown has its own formats,
+        // which undo may have put back in the stored score's part.
+        if (this.isPartExposed()) {
+          const storePart = this.storeScore.staves[this.staffMap[staffId]].partInfo;
+          const partFormat = storePart.measureFormatting[i];
+          if (partFormat) {
+            staff.partInfo.measureFormatting[i] = new SmoMeasureFormat(partFormat);
+          } else {
+            delete staff.partInfo.measureFormatting[i];
+          }
+          rmeasure.format = new SmoMeasureFormat(partFormat ?? SmoMeasureFormat.defaults);
+        }
         // We used to force a tranposing score stff into  'c' but now we keep the 
         // measures in the concert key, and the transpose offset to 0, so no need to do anything
         // special here.

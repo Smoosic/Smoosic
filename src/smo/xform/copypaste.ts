@@ -1175,6 +1175,8 @@ export class PasteBuffer {
       ser.keySignature = SmoMusic.vexKeySigWithOffset(measure.keySignature, -1 * measure.transposeIndex);
       ser.timeSignature = measure.timeSignature.serialize();
       ser.tempo = measure.tempo.serialize();
+      // The measure keeps its format (padding and the rest), which a saved measure leaves out
+      ser.format = measure.format.serialize();
       const vobj: any = {
         notes: []
       };

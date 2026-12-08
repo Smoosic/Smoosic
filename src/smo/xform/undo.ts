@@ -6,6 +6,7 @@ import { SmoMusic } from '../data/music';
 import { SmoOperation } from './operations';
 import { SmoScore } from '../data/score';
 import { SmoMeasure, SmoMeasureParamsSer } from '../data/measure';
+import { SmoMeasureFormat } from '../data/measureModifiers';
 import { smoSerialize } from '../../common/serializationHelpers';
 import { SmoTextGroup, SmoTextGroupContainer } from '../data/scoreText';
 import { SmoSelector } from './selections';
@@ -100,14 +101,45 @@ export class UndoBuffer {
   }
   // ### serializeMeasure
   // serialize a measure, preserving the column-mapped bits which aren't serialized on a full score save.
+  // The format (padding and the rest) is also kept: a score saves it once, in its formatting manager.
   static serializeMeasure(measure: SmoMeasure) {
     const json: SmoMeasureParamsSer = measure.serialize();
     const columnMapped : any = measure.serializeColumnMapped();
     Object.keys(columnMapped).forEach((key) => {
       (json as any)[key] = columnMapped[key];
     });
+    (json as any).format = measure.format.serialize();
     UndoBuffer.addMeasureDisplayState(measure, json);
     return json;
+  }
+  /**
+   * A part keeps its own measure formats, which a format change made while the part is shown also
+   * sets.  Keep the part's format for this measure (null if it has none) with the serialized measure.
+   */
+  static addPartFormat(staff: SmoSystemStaff, measureIndex: number, json: any) {
+    const partFormat = staff.partInfo.measureFormatting[measureIndex];
+    json.partFormat = partFormat ? partFormat.serialize() : null;
+  }
+  /**
+   * A measure put back by undo brings its format with it.  Put that format in the score's formatting
+   * manager too, which is what the score saves, so that undoing a format change is saved as well.
+   * If the part's format was kept (see addPartFormat), put that back in the part.
+   */
+  static restoreMeasureFormat(score: SmoScore, staffIndex: number, measureIndex: number, json: any) {
+    if (!json) {
+      return;
+    }
+    if (json.format && score.formattingManager) {
+      score.formattingManager.updateMeasureFormat(new SmoMeasureFormat(json.format), measureIndex);
+    }
+    const staff = score.staves[staffIndex];
+    if (staff && typeof (json.partFormat) !== 'undefined') {
+      if (json.partFormat) {
+        staff.partInfo.measureFormatting[measureIndex] = new SmoMeasureFormat(json.partFormat);
+      } else {
+        delete staff.partInfo.measureFormatting[measureIndex];
+      }
+    }
   }
   /**
    * The active voice is display state, so a score doesn't save it, but undo should put it back.
@@ -229,7 +261,9 @@ export class UndoBuffer {
       const measures: SmoMeasureParamsSer[] = [];
       for (let i = obj.topLeft.staff; i <= obj.bottomRight.staff; ++i) {
         for (let j = obj.topLeft.measure; j <= obj.bottomRight.measure; ++j) {
-          measures.push(UndoBuffer.serializeMeasure(obj.score.staves[i].measures[j]));
+          const json = UndoBuffer.serializeMeasure(obj.score.staves[i].measures[j]);
+          UndoBuffer.addPartFormat(obj.score.staves[i], j, json);
+          measures.push(json);
         }
       }
       undoObj.json = { topLeft: JSON.parse(JSON.stringify(obj.topLeft)),
@@ -243,7 +277,9 @@ export class UndoBuffer {
       const ix = obj.measureIndex;
       const measures: SmoMeasureParamsSer[] = [];
       obj.score.staves.forEach((staff: SmoSystemStaff) => {
-        measures.push(UndoBuffer.serializeMeasure(staff.measures[ix]));
+        const json = UndoBuffer.serializeMeasure(staff.measures[ix]);
+        UndoBuffer.addPartFormat(staff, ix, json);
+        measures.push(json);
       });
       undoObj.json = { measureIndex: ix, measures };
     } else if (type === UndoBuffer.bufferTypes.MEASURE) {
@@ -420,6 +456,7 @@ export class UndoBuffer {
               measure.measureNumber.staffId = staffMap[j];
               selector.measure = k;
               score.replaceMeasure(selector, measure);
+              UndoBuffer.restoreMeasureFormat(score, staffMap[j], k, buf.json.measures[mix - 1]);
             }
           }
         }
@@ -470,6 +507,7 @@ export class UndoBuffer {
             measure.measureNumber.staffId = staffMap[j];
             selector.measure = buf.json.measureIndex;
             score.replaceMeasure(selector, measure);
+            UndoBuffer.restoreMeasureFormat(score, staffMap[j], buf.json.measureIndex, buf.json.measures[j]);
           }
         }
       } else if (buf.type === UndoBuffer.bufferTypes.MEASURE) {
@@ -482,6 +520,7 @@ export class UndoBuffer {
           const measure = SmoMeasure.deserialize(buf.json);
           measure.measureNumber.staffId = buf.selector.staff;
           score.replaceMeasure(buf.selector, measure);
+          UndoBuffer.restoreMeasureFormat(score, buf.selector.staff, buf.selector.measure, buf.json);
         }
       } else if (buf.type === UndoBuffer.bufferTypes.SCORE) {
         // Score expects string, as deserialized score is how saving is done.

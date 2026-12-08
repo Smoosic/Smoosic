@@ -771,6 +771,8 @@ export class SmoMeasure implements SmoMeasureParams, TickMappable {
     clonedMeasure.keySignature = measure.keySignature;
     clonedMeasure.timeSignature = new SmoTimeSignature(measure.timeSignature);
     clonedMeasure.tempo = new SmoTempo(measure.tempo);
+    // The format is saved with the score, not the measure, so it is not in the clone either
+    clonedMeasure.format = new SmoMeasureFormat(measure.format);
     return clonedMeasure;
   }
   hasNonRestNotes(): boolean {
