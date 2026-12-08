@@ -1,6 +1,18 @@
 <sub>[Github site](https://github.com/smoosic) | [change notes](https://smoosic.github.io//Smoosic/changes.html) | [application](https://smoosic.github.io//Smoosic/release/html/smoosic.html)<sub> 
 
 
+## 12-08-2026
+A measure keeps its left padding, and the rest of its format, through paste and undo (GitHub issue #10).
+
+* **Paste.** Pasting into a measure keeps that measure's format. Before, the measure lost its padding.
+* **Undo.** Undoing a change to a measure keeps the measure's format.
+  * Undoing a format change puts the old format back, in the score as it is saved too.
+  * When a part is shown, undoing a format change puts back the part's own format.
+* The score is saved as before: formats are still saved once for the score and once for each part, not with each measure.
+* **API changes.**
+  * New in `UndoBuffer`: `addPartFormat` and `restoreMeasureFormat`.
+  * `UndoBuffer.serializeMeasure` adds the measure's `format`, and `SmoMeasure.cloneForPasteOrUndo` copies it.
+
 ## 12-06-2026
 MIDI import handles several voices in one track (GitHub issue #4).
 

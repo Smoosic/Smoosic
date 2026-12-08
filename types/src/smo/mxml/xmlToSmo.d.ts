@@ -79,6 +79,7 @@ export declare class XmlToSmo {
     static attributes(measureElement: Element, xmlState: XmlState): void;
     static wedge(directionElement: Element, xmlState: XmlState): void;
     static direction(directionElement: Element, xmlState: XmlState): void;
+    private static readTabPosition;
     static note(noteElement: Element, xmlState: XmlState): void;
     static print(printElement: Element, xmlState: XmlState): void;
     /**
