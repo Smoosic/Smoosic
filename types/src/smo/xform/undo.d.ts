@@ -1,3 +1,4 @@
+import { SmoSystemStaff } from '../data/systemStaff';
 import { SmoScore } from '../data/score';
 import { SmoMeasure, SmoMeasureParamsSer } from '../data/measure';
 import { SmoTextGroupContainer } from '../data/scoreText';
@@ -68,6 +69,17 @@ export declare class UndoBuffer {
     };
     static get bufferTypeLabel(): string[];
     static serializeMeasure(measure: SmoMeasure): SmoMeasureParamsSer;
+    /**
+     * A part keeps its own measure formats, which a format change made while the part is shown also
+     * sets.  Keep the part's format for this measure (null if it has none) with the serialized measure.
+     */
+    static addPartFormat(staff: SmoSystemStaff, measureIndex: number, json: any): void;
+    /**
+     * A measure put back by undo brings its format with it.  Put that format in the score's formatting
+     * manager too, which is what the score saves, so that undoing a format change is saved as well.
+     * If the part's format was kept (see addPartFormat), put that back in the part.
+     */
+    static restoreMeasureFormat(score: SmoScore, staffIndex: number, measureIndex: number, json: any): void;
     /**
      * The active voice is display state, so a score doesn't save it, but undo should put it back.
      * Add it to a serialized measure in the undo buffer; SmoMeasure.deserialize reads it.
