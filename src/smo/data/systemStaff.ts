@@ -583,6 +583,34 @@ export class SmoSystemStaff implements SmoObjectParams {
       }
     });
   }
+  /**
+   * Set each transposing instrument's enharmonic key choice from the part keys its measures already
+   * have, as when MusicXML gives the key each part is written in.  The first measure of the instrument
+   * whose part key has two names (C#/Db, F#/Gb) decides: if its key is not the name the concert key gives
+   * by default, the instrument takes the other name.  Each measure gets the instrument's choice.
+   */
+  enharmonicKeysFromPartKeys() {
+    const pairs = SmoMusic.enharmonicKeyPairs;
+    const ar = SmoSystemStaff.getStaffInstrumentArray(this.measureInstrumentMap);
+    ar.forEach((entry, ix) => {
+      const start = entry.measureIndex;
+      const end = ix + 1 < ar.length ? ar[ix + 1].measureIndex - 1 : this.measures.length - 1;
+      let enharmonicKey = false;
+      for (let i = start; i <= end && i < this.measures.length; ++i) {
+        const measure = this.measures[i];
+        const key = measure.keySignature.toLowerCase();
+        if (measure.transposeIndex !== 0 && typeof (pairs[key]) === 'string') {
+          const concertKey = SmoMusic.vexKeySigWithOffset(key, -1 * measure.transposeIndex);
+          enharmonicKey = SmoMusic.vexKeySigWithOffset(concertKey, measure.transposeIndex) !== key;
+          break;
+        }
+      }
+      entry.instrument.enharmonicKey = enharmonicKey;
+      for (let i = start; i <= end && i < this.measures.length; ++i) {
+        this.measures[i].enharmonicKey = enharmonicKey;
+      }
+    });
+  }
   isRest(index: number) {
     return this.measures[index].isRest();
   }

@@ -13,6 +13,7 @@ import { SmoSelection, SmoSelector } from '../src/smo/xform/selections';
 import { SmoSystemStaff } from '../src/smo/data/systemStaff';
 import { PasteBuffer } from '../src/smo/xform/copypaste';
 import { UndoBuffer } from '../src/smo/xform/undo';
+import { XmlToSmo } from '../src/smo/mxml/xmlToSmo';
 import { SmoOperation } from '../src/smo/xform/operations';
 import { noteModifierDynamicCtorInit } from '../src/smo/data/noteModifiers';
 import { measureModifierDynamicCtorInit } from '../src/smo/data/measureModifiers';
@@ -296,6 +297,44 @@ cases.forEach((c) => {
   const loaded = SmoScore.deserialize(JSON.stringify(json));
   check('US3-8: a score saved without the setting loads with it off',
     loaded.staves[0].getStaffInstrument(0).enharmonicKey === false && partKey(loaded) === 'c#', partKey(loaded));
+}
+
+// ---------------------------------------------------------------- US4: MusicXML keeps the key a part is written in
+// (The whole import and export, which needs a DOM, is checked in the Demos logic page.)
+{
+  const got = [-7, -6, -5, -1, 0, 5, 6, 7].map((f) => XmlToSmo.keyForFifths(f)).join(' ');
+  check('US4: MusicXML fifths read as keys, 5 and 6 flats as Db and Gb', got === 'B Gb Db F C B F# C#', got);
+}
+/** A staff whose measures have part keys as an import gives them: written key, transposition 2 */
+const importedStaff = (keys: string[], keyOffset: number = 2) => {
+  const score = transposedScore('c', keyOffset, false, ['c4', 'e4'], keys.length);
+  const staff = score.staves[0];
+  staff.measures.forEach((m, ix) => {
+    m.keySignature = keys[ix];
+  });
+  staff.enharmonicKeysFromPartKeys();
+  return staff;
+};
+{
+  const staff = importedStaff(['db', 'db']);
+  check('US4-1: a Bb part written in Db turns the setting on', staff.getStaffInstrument(0).enharmonicKey === true
+    && staff.measures.every((m) => m.enharmonicKey && m.keySignature === 'db'));
+  const concert = SmoMusic.vexKeySigWithOffset(staff.measures[0].keySignature, -2, staff.measures[0].enharmonicKey);
+  check('US4-1: and its concert key is B', concert === 'b', concert);
+}
+{
+  const staff = importedStaff(['c#', 'c#']);
+  check('US4-2: a Bb part written in C# leaves the setting off', staff.getStaffInstrument(0).enharmonicKey === false
+    && staff.measures.every((m) => !m.enharmonicKey && m.keySignature === 'c#'));
+}
+{
+  const staff = importedStaff(['f', 'gb']);
+  check('US4: the first part key with two names decides (F, then Gb from concert E)', staff.getStaffInstrument(0).enharmonicKey === true);
+}
+{
+  const staff = importedStaff(['db', 'db'], 7);
+  check('US4: a horn in Db, whose concert key also has two names, keeps Db with the setting off',
+    staff.getStaffInstrument(0).enharmonicKey === false);
 }
 
 export const finish = () => {
