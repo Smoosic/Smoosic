@@ -86,20 +86,20 @@
 **Goal**: Import reads Db and Gb, sets the flag from the file, and export round-trips (FR-010, FR-011).
 **Independent test**: The US4 checks pass.
 
-- [ ] T014 [US4] In tests/enharmonicKey.ts, build small MusicXML strings (one part, `<transpose><chromatic>-2</chromatic>`, `<fifths>`) and check:
+- [X] T014 [US4] (Done as: unit checks of `XmlToSmo.keyForFifths` and `SmoSystemStaff.enharmonicKeysFromPartKeys` in tests/enharmonicKey.ts, because the MusicXML code needs a browser DOM; the whole import and export goes in the Demos logic check, T019.) In tests/enharmonicKey.ts, build small MusicXML strings (one part, `<transpose><chromatic>-2</chromatic>`, `<fifths>`) and check:
   - fifths −5 imports in Db with the flag on;
   - fifths 7 imports in C# with the flag off;
   - fifths −6 with no transposition imports in Gb;
   - export of the Db part writes `<fifths>-5</fifths>`, and importing it again gives Db.
-- [ ] T015 [US4] In src/smo/mxml/xmlToSmo.ts:
+- [X] T015 [US4] In src/smo/mxml/xmlToSmo.ts:
   - map fifths −5 → `db` and −6 → `gb`;
   - after a staff is built, set each transposing instrument's flag from the first measure it covers whose key is on a pair (research D7), and set that instrument's measures' flags.
 
 ## Phase 7: Polish and cross-cutting
 
-- [ ] T016 In tests/featureScore.ts, give the feature score an instrument with `enharmonicKey: true`. Point the Smoosic lock at the SmoSchema branch, run `test:schema-features`, `test:schema-library` and `test:schema-default`, and check the feature score uses the new property.
-- [ ] T017 [P] Add a changes.md entry, and regenerate types/ (`npm run types`, then `npm run build`). Keep only the types diffs this feature causes.
-- [ ] T018 Run tsc, all unit suites and `npm run build`.
+- [X] T016 In tests/featureScore.ts, give the feature score an instrument with `enharmonicKey: true`. Point the Smoosic lock at the SmoSchema branch, run `test:schema-features`, `test:schema-library` and `test:schema-default`, and check the feature score uses the new property.
+- [X] T017 [P] Add a changes.md entry, and regenerate types/ (`npm run types`, then `npm run build`). Keep only the types diffs this feature causes.
+- [X] T018 Run tsc, all unit suites and `npm run build`.
 - [ ] T019 In Demos:
   - add an Instrument dialog entry in checks/dialogCatalog.ts that sets the `enharmonic-key` toggle and reads `measureInstrumentMap[0].enharmonicKey`, local only;
   - add a logic check in src/checks/logicChecks.ts: a Bb part in concert B reads in C#, in Db after `changeInstrument` with the flag, and in C# after undo; skipped for the published Smoosic.

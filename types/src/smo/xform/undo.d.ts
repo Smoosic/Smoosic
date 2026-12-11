@@ -86,6 +86,11 @@ export declare class UndoBuffer {
      */
     static addMeasureDisplayState(measure: SmoMeasure, json: any, activeVoiceKey?: string): void;
     /**
+     * The concert key of a measure in an undo buffer, which keeps the part key, as SmoMeasure.deserialize
+     * expects it
+     */
+    static concertKeyOf(json: any): string;
+    /**
      * Add display state to the measures of a serialized staff or score in the undo buffer
      * @param obj a staff or score
      * @param json its serialized form
