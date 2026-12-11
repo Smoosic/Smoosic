@@ -105,7 +105,7 @@
   - add a logic check in src/checks/logicChecks.ts: a Bb part in concert B reads in C#, in Db after `changeInstrument` with the flag, and in C# after undo; skipped for the published Smoosic.
 
   Run `npm run test:demos`, check no picture changed, restore `Demos/build`, and type-check against the published Smoosic.
-- [ ] T020 Commit, push and open PRs: SmoSchema, then Smoosic, then Demos, with the merge order noted. Before the PR, set Smoosic's lock back to the SmoSchema main after it merges, or note the step in the PR.
+- [X] T020 Commit, push and open PRs: SmoSchema, then Smoosic, then Demos, with the merge order noted. Before the PR, set Smoosic's lock back to the SmoSchema main after it merges, or note the step in the PR.
 
 ## Dependencies
 
