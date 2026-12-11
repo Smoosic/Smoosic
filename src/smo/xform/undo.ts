@@ -110,6 +110,11 @@ export class UndoBuffer {
     });
     (json as any).format = measure.format.serialize();
     UndoBuffer.addMeasureDisplayState(measure, json);
+    // The instrument's enharmonic key choice, so the part key keeps its name when the measure is rebuilt.
+    // A staff or score takes it from its instruments instead.
+    if (measure.enharmonicKey) {
+      (json as any).enharmonicKey = true;
+    }
     return json;
   }
   /**
@@ -149,6 +154,13 @@ export class UndoBuffer {
     if (measure.activeVoice) {
       json[activeVoiceKey] = measure.activeVoice;
     }
+  }
+  /**
+   * The concert key of a measure in an undo buffer, which keeps the part key, as SmoMeasure.deserialize
+   * expects it
+   */
+  static concertKeyOf(json: any): string {
+    return SmoMusic.vexKeySigWithOffset(json.keySignature ?? 'c', -1 * (json.transposeIndex ?? 0), json.enharmonicKey ?? false);
   }
   /**
    * Add display state to the measures of a serialized staff or score in the undo buffer
@@ -448,6 +460,8 @@ export class UndoBuffer {
       if (buf.type === UndoBuffer.bufferTypes.RECTANGLE) {
         for (let j = buf.json.topLeft.staff; j <= buf.json.bottomRight.staff; ++j) {
           for (let k = buf.json.topLeft.measure; k <= buf.json.bottomRight.measure; ++k) {
+            // measure expects key signature to be in concert key.
+            buf.json.measures[mix].keySignature = UndoBuffer.concertKeyOf(buf.json.measures[mix]);
             const measure = SmoMeasure.deserialize(buf.json.measures[mix]);
             mix += 1;
             const selector = SmoSelector.default;
@@ -498,8 +512,7 @@ export class UndoBuffer {
       } else if (buf.type === UndoBuffer.bufferTypes.COLUMN) {
         for (let j = 0; j < score.staves.length; ++j) {
           // convert to concert key, which is how measures are serialized.
-          buf.json.measures[j].keySignature = 
-            SmoMusic.vexKeySigWithOffset((buf.json.measures[j].keySignature ?? 'c'), -1 * (buf.json.measures[j].transposeIndex ?? 0))
+          buf.json.measures[j].keySignature = UndoBuffer.concertKeyOf(buf.json.measures[j]);
           const measure = SmoMeasure.deserialize(buf.json.measures[j]);
           const selector = SmoSelector.default;
           if (typeof(staffMap[j]) === 'number') {
@@ -514,9 +527,7 @@ export class UndoBuffer {
         // measure expects key signature to be in concert key.
         if (typeof(staffMap[buf.selector.staff]) === 'number' ) {
           buf.selector.staff = staffMap[buf.selector.staff];
-          const xpose = buf.json.transposeIndex ?? 0;
-          const concertKey = SmoMusic.vexKeySigWithOffset(buf.json.keySignature, -1 * xpose);
-          buf.json.keySignature = concertKey;
+          buf.json.keySignature = UndoBuffer.concertKeyOf(buf.json);
           const measure = SmoMeasure.deserialize(buf.json);
           measure.measureNumber.staffId = buf.selector.staff;
           score.replaceMeasure(buf.selector, measure);

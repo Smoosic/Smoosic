@@ -532,7 +532,7 @@ export class PasteBuffer {
         // the destKey is the originalKey in concert pitch.
         const originalKey = selection.measure.keySignature;
         const keyOffset = -1 * selection.measure.transposeIndex;
-        const destKey = SmoMusic.vexKeySignatureTranspose(originalKey, keyOffset).toLocaleLowerCase();
+        const destKey = SmoMusic.vexKeySignatureTranspose(originalKey, keyOffset, selection.measure.enharmonicKey).toLocaleLowerCase();
         const note = SmoNote.transpose(SmoNote.clone(selection.note),[], keyOffset, selection.measure.keySignature, destKey) as SmoNote;
         const chords: SmoLyric[] = note.getChords();
         chords.forEach((chord) => {
@@ -1172,7 +1172,9 @@ export class PasteBuffer {
       const nvoice: SmoVoice = voices[i];
       const ser: any = measure.serialize();
       ser.transposeIndex = measure.transposeIndex; // default values are undefined, make sure the transpose is valid
-      ser.keySignature = SmoMusic.vexKeySigWithOffset(measure.keySignature, -1 * measure.transposeIndex);
+      ser.keySignature = SmoMusic.vexKeySigWithOffset(measure.keySignature, -1 * measure.transposeIndex, measure.enharmonicKey);
+      // so the measure gets its part key back with the same name
+      ser.enharmonicKey = measure.enharmonicKey;
       ser.timeSignature = measure.timeSignature.serialize();
       ser.tempo = measure.tempo.serialize();
       // The measure keeps its format (padding and the rest), which a saved measure leaves out

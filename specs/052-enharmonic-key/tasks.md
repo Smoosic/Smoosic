@@ -45,7 +45,7 @@
 **Goal**: The instrument setting renames the part key and respells the notes, from the dialog, as one undo step (FR-001, FR-003, FR-005, FR-009).
 **Independent test**: The US2 checks pass.
 
-- [ ] T008 [US2] In tests/enharmonicKey.ts, check US2 scenarios 1 to 7 with `SmoOperation.changeInstrument`:
+- [X] T008 [US2] In tests/enharmonicKey.ts, check US2 scenarios 1 to 7 with `SmoOperation.changeInstrument`:
   - B with 2 → Db, with notes in flats;
   - Ab with −2 → F#;
   - a part key with one name (F) is unchanged;
@@ -53,18 +53,18 @@
   - two instruments on one staff each keep their own choice;
   - turning the setting off goes back to C# and sharps;
   - an untransposed instrument is unchanged.
-- [ ] T009 [US2] In src/smo/data/systemStaff.ts `updateInstrumentOffsets`:
+- [X] T009 [US2] In src/smo/data/systemStaff.ts `updateInstrumentOffsets`:
   - get the concert key with the measure's old flag, and the target key with the new instrument's flag;
   - respell through `transposeToOffset`, and set `measure.enharmonicKey`.
-- [ ] T010 [US2] In src/render/sui/scoreViewOperations.ts `changeInstrument`, record a whole-score undo step (`_undoScore`) instead of measure buffers (research D6).
-- [ ] T011 [US2] In src/ui/components/dialogs/instrumentProperties.vue, add a toggle with domId `getId('enharmonic-key')`, labelled "Enharmonic key (Db for C#, Gb for F#)", bound to `instrument.enharmonicKey`, beside the transposition field.
+- [X] T010 [US2] In src/render/sui/scoreViewOperations.ts `changeInstrument`, record a whole-score undo step (`_undoScore`) instead of measure buffers (research D6).
+- [X] T011 [US2] In src/ui/components/dialogs/instrumentProperties.vue, add a toggle with domId `getId('enharmonic-key')`, labelled "Enharmonic key (Db for C#, Gb for F#)", bound to `instrument.enharmonicKey`, beside the transposition field.
 
 ## Phase 5: User Story 3 - The choice lasts (P1)
 
 **Goal**: The flag and the key names survive every rebuild, and the concert key never changes (FR-007, FR-008).
 **Independent test**: The US3 checks pass.
 
-- [ ] T012 [US3] In tests/enharmonicKey.ts, check US3 scenarios 1 to 8 with the flag on, for a clarinet in concert B and a horn (+7) in concert Gb. After each step, check the part key, the note spellings and the concert key:
+- [X] T012 [US3] In tests/enharmonicKey.ts, check US3 scenarios 1 to 8 with the flag on, for a clarinet in concert B and a horn (+7) in concert Gb. After each step, check the part key, the note spellings and the concert key:
   - save and load (`serialize` and `SmoScore.deserialize`);
   - undo of a note edit (MEASURE, COLUMN and RECTANGLE buffers);
   - paste (`PasteBuffer`);
@@ -74,7 +74,7 @@
   - `setTransposing` then `setNonTransposing`;
   - a part view (`SmoSystemStaff.deserialize` of a serialized staff);
   - an old score with no flag loads with the flag off.
-- [ ] T013 [US3] Pass the flag at every conversion site in the research D4 table:
+- [X] T013 [US3] Pass the flag at every conversion site in the research D4 table:
   - src/smo/data/systemStaff.ts `deserialize`: set `measureObj.enharmonicKey` from the instrument at that measure index before the constructor;
   - src/smo/data/score.ts: `serializeColumnMapped`, `setTransposing`, `setNonTransposing` (also set the measure flag) and `addStaff`;
   - src/smo/xform/undo.ts: `addMeasureDisplayState` carries `enharmonicKey`; the column and measure branches convert with the JSON flag;

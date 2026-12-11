@@ -9,7 +9,10 @@ import { SmoScore } from '../src/smo/data/score';
 import { SmoMusic } from '../src/smo/data/music';
 import { Pitch } from '../src/smo/data/common';
 import { SmoInstrument } from '../src/smo/data/staffModifiers';
-import { SmoSelection } from '../src/smo/xform/selections';
+import { SmoSelection, SmoSelector } from '../src/smo/xform/selections';
+import { SmoSystemStaff } from '../src/smo/data/systemStaff';
+import { PasteBuffer } from '../src/smo/xform/copypaste';
+import { UndoBuffer } from '../src/smo/xform/undo';
 import { SmoOperation } from '../src/smo/xform/operations';
 import { noteModifierDynamicCtorInit } from '../src/smo/data/noteModifiers';
 import { measureModifierDynamicCtorInit } from '../src/smo/data/measureModifiers';
@@ -53,6 +56,7 @@ export const transposedScore = (concertKey: string, keyOffset: number, enharmoni
     score.addKeySignature(i, concertKey);
     const notes = score.staves[0].measures[i].voices[0].notes;
     pitches.forEach((p, ix) => {
+      notes[ix].noteType = 'n';
       notes[ix].pitches = [pitchOf(p)];
     });
   }
@@ -146,6 +150,152 @@ export const concertKey = (score: SmoScore, measure: number = 0, staff: number =
   const score = SmoScore.getDefaultScore(SmoScore.defaults, null);
   score.addKeySignature(0, 'gb');
   check('US1-6: Gb on a staff that is not transposed stays Gb', partKey(score) === 'gb', partKey(score));
+}
+
+// ---------------------------------------------------------------- US2: the instrument picks the other name
+{
+  const score = transposedScore('b', 2, true);
+  check('US2-1: concert B, 2, setting on: the part reads in Db', partKey(score) === 'db', partKey(score));
+  check('US2-1: its notes are spelled in flats', partNotes(score) === 'db5 f5', partNotes(score));
+  check('US2-1: the concert key is still B', concertKey(score) === 'b', concertKey(score));
+  check('US2-1: each measure has the instrument\'s choice', score.staves[0].measures.every((m) => m.enharmonicKey));
+}
+{
+  const score = transposedScore('ab', -2, true, ['ab4', 'c5']);
+  check('US2-2: concert Ab, -2, setting on: the part reads in F#', partKey(score) === 'f#', partKey(score));
+  check('US2-2: its notes are spelled in sharps', partNotes(score) === 'f#4 a#4', partNotes(score));
+}
+{
+  const score = transposedScore('eb', 2, true, ['eb4', 'g4']);
+  check('US2-3: a part key with one name (F) is unchanged', partKey(score) === 'f', partKey(score));
+}
+{
+  // Part keys C# then F#: concert B, then concert E in the second measure
+  const score = transposedScore('b', 2, true);
+  score.addKeySignature(1, 'e');
+  check('US2-4: a key change keeps the other name: Db then Gb', partKey(score, 0) === 'db' && partKey(score, 1) === 'gb',
+    `${partKey(score, 0)} ${partKey(score, 1)}`);
+  check('US2-4: the new concert key is E', concertKey(score, 1) === 'e', concertKey(score, 1));
+}
+{
+  const score = transposedScore('b', 2, true);
+  setInstrument(score, 1, 1, 2, false);
+  check('US2-5: two instruments on one staff keep their own choices', partKey(score, 0) === 'db' && partKey(score, 1) === 'c#',
+    `${partKey(score, 0)} ${partKey(score, 1)}`);
+  check('US2-5: and their own spellings', partNotes(score, 0) === 'db5 f5' && partNotes(score, 1) === 'c#5 e#5',
+    `${partNotes(score, 0)} | ${partNotes(score, 1)}`);
+}
+{
+  const score = transposedScore('b', 2, true);
+  setInstrument(score, 0, 1, 2, false);
+  check('US2-6: turning the setting off goes back to C#', partKey(score) === 'c#', partKey(score));
+  check('US2-6: and to sharps', partNotes(score) === 'c#5 e#5', partNotes(score));
+  setInstrument(score, 0, 1, 2, true);
+  check('US2-6: and on again to Db and flats', partKey(score) === 'db' && partNotes(score) === 'db5 f5',
+    `${partKey(score)} ${partNotes(score)}`);
+}
+{
+  const score = transposedScore('gb', 0, true, ['gb4', 'bb4']);
+  check('US2-7: an instrument with no transposition is unchanged', partKey(score) === 'gb' && partNotes(score) === 'gb4 bb4',
+    `${partKey(score)} ${partNotes(score)}`);
+}
+{
+  // A horn in concert Gb: the concert key and the part key both have two names
+  const score = transposedScore('gb', 7, true, ['gb4', 'bb4']);
+  check('US2: a horn in concert Gb with the setting reads in C#', partKey(score) === 'c#', partKey(score));
+  check('US2: and its concert key is still Gb', concertKey(score) === 'gb', concertKey(score));
+  setInstrument(score, 0, 1, 7, false);
+  check('US2: without the setting it reads in Db, concert Gb', partKey(score) === 'db' && concertKey(score) === 'gb',
+    `${partKey(score)} ${concertKey(score)}`);
+}
+
+// ---------------------------------------------------------------- US3: the choice lasts
+// Each case: a Bb part in concert B (part Db, notes db5 f5) and a horn in concert Gb (part C#, notes c#5 e#5),
+// both with the setting on.
+const cases = [
+  { name: 'Bb in B', make: () => transposedScore('b', 2, true), key: 'db', notes: 'db5 f5', concert: 'b' },
+  { name: 'horn in Gb', make: () => transposedScore('gb', 7, true, ['gb4', 'bb4']), key: 'c#', notes: 'c#5 e#5', concert: 'gb' }
+];
+const same = (label: string, c: typeof cases[number], score: SmoScore, measure: number = 0) => {
+  check(`${label} (${c.name}): part key, notes and concert key are kept`,
+    partKey(score, measure) === c.key && partNotes(score, measure) === c.notes && concertKey(score, measure) === c.concert,
+    `${partKey(score, measure)} | ${partNotes(score, measure)} | ${concertKey(score, measure)}`);
+};
+cases.forEach((c) => {
+  {
+    const score = c.make();
+    const json = JSON.parse(JSON.stringify(score.serialize()));
+    const text = JSON.stringify(json);
+    const loaded = SmoScore.deserialize(text);
+    same('US3-1: save and load', c, loaded);
+    check(`US3-1: the setting is saved on the instrument, not the measures (${c.name})`,
+      Object.values(loaded.staves[0].measureInstrumentMap)[0].enharmonicKey === true && loaded.staves[0].measures[0].enharmonicKey === true
+      && text.indexOf('"enharmonicKey"') >= 0 && JSON.stringify(score.staves[0].measures[0].serialize()).indexOf('enharmonicKey') < 0);
+  }
+  [UndoBuffer.bufferTypes.MEASURE, UndoBuffer.bufferTypes.COLUMN, UndoBuffer.bufferTypes.RECTANGLE].forEach((type) => {
+    const score = c.make();
+    const undo = new UndoBuffer();
+    const sel = SmoSelection.noteSelection(score, 0, 0, 0, 0)!;
+    const obj = type === UndoBuffer.bufferTypes.MEASURE ? sel.measure :
+      type === UndoBuffer.bufferTypes.COLUMN ? { score, measureIndex: 0 } :
+        { score, topLeft: sel.selector, bottomRight: sel.selector };
+    undo.addBuffer('edit', type, sel.selector, obj, UndoBuffer.bufferSubtypes.NONE);
+    SmoOperation.transpose(sel, 1);
+    const undone = undo.undo(score, { 0: 0 }, true);
+    same(`US3-2: undo of a note edit, ${UndoBuffer.bufferTypeLabel[type]} buffer`, c, undone);
+  });
+  {
+    const score = c.make();
+    const buffer = new PasteBuffer();
+    buffer.setSelections(score, [0, 1].map((i) => SmoSelection.noteSelection(score, 0, 0, 0, i)!));
+    buffer.pasteSelections({ staff: 0, measure: 1, voice: 0, tick: 0, pitches: [] });
+    same('US3-3: paste', c, score, 1);
+  }
+  {
+    const score = c.make();
+    score.addMeasure(2);
+    check(`US3-4: an added measure has the same part key (${c.name})`,
+      partKey(score, 2) === c.key && concertKey(score, 2) === c.concert && score.staves[0].measures[2].enharmonicKey,
+      `${partKey(score, 2)} ${concertKey(score, 2)}`);
+  }
+  {
+    const score = c.make();
+    const undo = new UndoBuffer();
+    undo.addBuffer('change instrument', UndoBuffer.bufferTypes.SCORE, SmoSelector.default, score, UndoBuffer.bufferSubtypes.NONE);
+    setInstrument(score, 0, 1, score.staves[0].measures[0].transposeIndex, false);
+    const undone = undo.undo(score, { 0: 0 }, true);
+    same('US2-8: undo of turning the setting off', c, undone);
+    check(`US2-8: and the instrument has the setting again (${c.name})`,
+      undone.staves[0].getStaffInstrument(0).enharmonicKey === true);
+  }
+  {
+    const score = c.make();
+    score.setTransposing();
+    check(`US3-6: concert display shows the concert key (${c.name})`, partKey(score) === c.concert, partKey(score));
+    score.setNonTransposing();
+    same('US3-6: back to transposed display', c, score);
+  }
+  {
+    const score = c.make();
+    const json = score.staves[0].serialize({ skipMaps: false, preserveIds: true, transposeInstruments: true });
+    const staff = SmoSystemStaff.deserialize(json, true);
+    check(`US3-7: a part view's measures have the instrument's choice (${c.name})`,
+      staff.measures.every((m) => m.enharmonicKey === true));
+    staff.measures.forEach((m, ix) => {
+      m.keySignature = score.staves[0].measures[ix].keySignature;
+    });
+    const mm = staff.measures[0];
+    check(`US3-7: and the concert key from the part key (${c.name})`,
+      SmoMusic.vexKeySigWithOffset(mm.keySignature, -1 * mm.transposeIndex, mm.enharmonicKey) === c.concert);
+  }
+});
+{
+  // An old score: the instrument has no enharmonicKey
+  const score = transposedScore('b', 2, false);
+  const json = JSON.parse(JSON.stringify(score.serialize()));
+  const loaded = SmoScore.deserialize(JSON.stringify(json));
+  check('US3-8: a score saved without the setting loads with it off',
+    loaded.staves[0].getStaffInstrument(0).enharmonicKey === false && partKey(loaded) === 'c#', partKey(loaded));
 }
 
 export const finish = () => {

@@ -413,11 +413,14 @@ export class SmoSystemStaff implements SmoObjectParams {
     const instrumentAr = SmoSystemStaff.getStaffInstrumentArray(params.measureInstrumentMap);
     let curInstrumentIndex = 0;
     jsonObj.measures.forEach((measureObj: any) => {
-      const measure = SmoMeasure.deserialize(measureObj);
-      if (instrumentAr.length > (curInstrumentIndex + 1) && measure.measureNumber.measureIndex >=
+      const measureIndex = measureObj.measureNumber?.measureIndex ?? 0;
+      if (instrumentAr.length > (curInstrumentIndex + 1) && measureIndex >=
         instrumentAr[curInstrumentIndex + 1].measureIndex) {
         curInstrumentIndex += 1;
       }
+      // The instrument's enharmonic key choice names the part key the measure is given
+      measureObj.enharmonicKey = instrumentAr[curInstrumentIndex]?.instrument.enharmonicKey ?? false;
+      const measure = SmoMeasure.deserialize(measureObj);
       if (transposeInstruments) {
         measure.transposeIndex = instrumentAr[curInstrumentIndex].instrument.keyOffset;
       }
@@ -567,13 +570,15 @@ export class SmoSystemStaff implements SmoObjectParams {
       let i = entry.instrument.startSelector.measure;
       for (i; i <= entry.instrument.endSelector.measure && i < this.measures.length; ++i) {
         const measure = this.measures[i];
-        const concertKey = SmoMusic.vexKeySigWithOffset(measure.keySignature, -1 * measure.transposeIndex);
-        const targetKey = SmoMusic.vexKeySigWithOffset(concertKey, entry.instrument.keyOffset);
+        // The concert key from the measure's old instrument choice, the part key from the new one
+        const concertKey = SmoMusic.vexKeySigWithOffset(measure.keySignature, -1 * measure.transposeIndex, measure.enharmonicKey);
+        const targetKey = SmoMusic.vexKeySigWithOffset(concertKey, entry.instrument.keyOffset, entry.instrument.enharmonicKey);
         const tabStave: SmoTabStave | undefined = this.getTabStaveForMeasure(SmoSelector.fromMeasure(measure));
         measure.transposeToOffset(entry.instrument.keyOffset, targetKey, entry.instrument.clef);
         measure.transposeIndex = entry.instrument.keyOffset;
         measure.lines = entry.instrument.lines;
         measure.keySignature = targetKey;
+        measure.enharmonicKey = entry.instrument.enharmonicKey ?? false;
         measure.setClef(entry.instrument.clef);
       }
     });
