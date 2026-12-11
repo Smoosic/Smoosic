@@ -100,7 +100,7 @@
 - [X] T016 In tests/featureScore.ts, give the feature score an instrument with `enharmonicKey: true`. Point the Smoosic lock at the SmoSchema branch, run `test:schema-features`, `test:schema-library` and `test:schema-default`, and check the feature score uses the new property.
 - [X] T017 [P] Add a changes.md entry, and regenerate types/ (`npm run types`, then `npm run build`). Keep only the types diffs this feature causes.
 - [X] T018 Run tsc, all unit suites and `npm run build`.
-- [ ] T019 In Demos:
+- [X] T019 In Demos:
   - add an Instrument dialog entry in checks/dialogCatalog.ts that sets the `enharmonic-key` toggle and reads `measureInstrumentMap[0].enharmonicKey`, local only;
   - add a logic check in src/checks/logicChecks.ts: a Bb part in concert B reads in C#, in Db after `changeInstrument` with the flag, and in C# after undo; skipped for the published Smoosic.
 
