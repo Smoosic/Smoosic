@@ -84,6 +84,7 @@
     "test:ornaments-fingering": "ts-node -P tests/tsconfig.json tests/ornamentsFingering.ts",
     "test:ornament-playback": "ts-node -P tests/tsconfig.json tests/ornamentPlayback.ts",
     "test:midi-voices": "ts-node -P tests/tsconfig.json tests/midiVoices.ts",
+    "test:enharmonic-key": "ts-node -P tests/tsconfig.json tests/enharmonicKey.ts",
     "test:sample-loader": "ts-node -P tests/tsconfig.json tests/sampleLoader.ts",
     "test:demos": "npm --prefix ../Demos run check:local",
     "convert:library": "ts-node -P tests/tsconfig.json tools/convertLibrary.ts",

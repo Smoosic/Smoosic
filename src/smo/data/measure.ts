@@ -144,6 +144,7 @@ export const SmoMeasureStringParams: SmoMeasureStringParam[] = ['keySignature'];
  * @param clef
  * @param voices
  * @param activeVoice the active voice in the editor
+ * @param enharmonicKey from the measure's instrument: a part key with two names takes the other name
  * @param tempo
  * @param format measure format, is managed by the score
  * @param modifiers All measure modifiers that5 aren't format, timeSignature or tempo
@@ -160,6 +161,7 @@ export interface SmoMeasureParams {
   clef: Clef,
   voices: SmoVoice[],
   activeVoice: number,
+  enharmonicKey?: boolean,
   tempo: SmoTempo,
   format: SmoMeasureFormat | null,
   modifiers: SmoMeasureModifierBase[],
@@ -270,6 +272,7 @@ export class SmoMeasure implements SmoMeasureParams, TickMappable {
     voices: [],
     format: new SmoMeasureFormat(SmoMeasureFormat.defaults),
     activeVoice: 0,
+    enharmonicKey: false,
     tempo: new SmoTempo(SmoTempo.defaults),
     repeatSymbol: false,
     repeatCount: 0  
@@ -331,6 +334,12 @@ export class SmoMeasure implements SmoMeasureParams, TickMappable {
    * the active voice in the editor, if there are multiple voices
    *  */
   activeVoice: number = 0;
+  /**
+   * The enharmonic key choice of the measure's instrument ({@link SmoInstrument.enharmonicKey}).  It is
+   * display state: the staff sets it from the instrument, and it is not saved with the measure.  The key
+   * is converted between concert and part key with it, so the part key keeps its name.
+   */
+  enharmonicKey: boolean = false;
   tempo: SmoTempo;
   beamGroups: ISmoBeamGroup[] = [];
   lines: number = 5;
@@ -398,6 +407,7 @@ export class SmoMeasure implements SmoMeasureParams, TickMappable {
     this.clef = params.clef;
     this.repeatSymbol = params.repeatSymbol;
     this.measureNumber = JSON.parse(JSON.stringify(params.measureNumber));
+    this.enharmonicKey = params.enharmonicKey ?? false;
     if (params.tempo) {
       this.tempo = new SmoTempo(params.tempo);
     }
@@ -414,7 +424,7 @@ export class SmoMeasure implements SmoMeasureParams, TickMappable {
     this.tupletTrees = params.tupletTrees ? params.tupletTrees : [];
     this.modifiers = params.modifiers ? params.modifiers : defaults.modifiers;
     this.setDefaultBarlines();
-    this.keySignature = SmoMusic.vexKeySigWithOffset(this.keySignature, this.transposeIndex);
+    this.keySignature = SmoMusic.vexKeySigWithOffset(this.keySignature, this.transposeIndex, this.enharmonicKey);
 
     if (!(params.format)) {
       this.format = new SmoMeasureFormat(SmoMeasureFormat.defaults);
@@ -432,7 +442,7 @@ export class SmoMeasure implements SmoMeasureParams, TickMappable {
     return [
       'keySignature', 
       'measureNumber',
-      'activeVoice', 'clef', 'transposeIndex',
+      'activeVoice', 'enharmonicKey', 'clef', 'transposeIndex',
       'format', 'rightMargin', 'lines', 'repeatSymbol', 'repeatCount'
     ];
   }
@@ -452,7 +462,7 @@ export class SmoMeasure implements SmoMeasureParams, TickMappable {
    * Display state: read when present (the undo buffer keeps it) but not saved with the score
    */
   static get displayAttributes() {
-    return ['activeVoice'];
+    return ['activeVoice', 'enharmonicKey'];
   }
   static get serializableAttributes() {
     const rv: any = [];
@@ -761,6 +771,7 @@ export class SmoMeasure implements SmoMeasureParams, TickMappable {
     const rv = SmoMeasure.deserialize(measure.serialize());
     // the active voice isn't saved, so copy it separately
     rv.activeVoice = measure.activeVoice < rv.voices.length ? measure.activeVoice : 0;
+    rv.enharmonicKey = measure.enharmonicKey;
     return rv;
   }
   static cloneForPasteOrUndo(measure: SmoMeasure) {
@@ -915,7 +926,7 @@ export class SmoMeasure implements SmoMeasureParams, TickMappable {
     obj.timeSignature = new SmoTimeSignature(params.timeSignature);
     // The measure expects to get concert KS in constructor and adjust for instrument.  So do the
     // opposite.
-    obj.keySignature = SmoMusic.vexKeySigWithOffset(obj.keySignature, -1 * obj.transposeIndex);
+    obj.keySignature = SmoMusic.vexKeySigWithOffset(obj.keySignature, -1 * obj.transposeIndex, obj.enharmonicKey ?? false);
     obj.lines = params.lines;
     // Don't redisplay tempo for a new measure
     const rv = new SmoMeasure(obj);

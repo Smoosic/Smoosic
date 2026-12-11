@@ -9,11 +9,11 @@ Returns a lower-case key name:
    - return `vexKey` as written (lower case) if it is on a pair, so `gb` stays `gb`;
    - otherwise return the result.
 4. Otherwise:
-   - the default is the sharp name when `keyFifths(vexKey) > 0`, the flat name when `< 0`, and today's name (`db`, `f#`) when 0;
+   - the default is the sharp name when `keyFifths(vexKey) > 0`, the flat name when `< 0`, and today's name (`c#`, `f#`) when 0;
    - if `enharmonic`, return the other name of the pair, else the default.
 
 **Round trip**: for every key `k`, every offset `o` and either flag `e`:
-`vexKeySigWithOffset(vexKeySigWithOffset(k, o, e), -o, e)` names the same key as `k`. The only exception is a sharp or flat spelling that the normalisation in step 1 removes (`a#`, `g#`, `d#`, `cb`), which is today's behaviour.
+`vexKeySigWithOffset(vexKeySigWithOffset(k, o, e), -o, e)` names the same key as `k`. The only exception is a concert key on a pair whose part key has one name after the normalisation in step 1: concert C# +2 gives Eb, which comes back as Db. That is today's behaviour.
 
 | Concert | Offset | `enharmonic: false` | `enharmonic: true` |
 |---|---|---|---|
@@ -23,7 +23,7 @@ Returns a lower-case key name:
 | eb | 3 | gb | f# |
 | f# | 7 | c# | db |
 | gb | 7 | db | c# |
-| c | 1 | db | c# |
+| c | 1 | c# | db |
 | c | 6 | f# | gb |
 | gb | 0 | gb | gb |
 | eb | 2 | f | f |

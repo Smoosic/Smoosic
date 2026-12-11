@@ -21,7 +21,7 @@ In this document:
 
 A user writes a score in concert pitch, and the transposed parts come out in keys a player expects. When a part key falls on an enharmonic pair, the part follows the concert key: a sharp concert key gives a sharp part key, and a flat concert key a flat part key. A Bb clarinet in a score in concert B reads in C#, and an alto saxophone part whose concert key is flat reads in a flat key.
 
-**Why this priority**: This is the default that every score gets, with the setting off. Today the part key for this pair of pitches is always Db, and for the other pair always F#, whatever the concert key. So a sharp score can give a flat part, and a flat score a sharp one.
+**Why this priority**: This is the default that every score gets, with the setting off. Today the part key for one pair is C#, except that it becomes Db when the concert key's name contains the letter b (every flat key, and B by accident). The other pair is always F#. So concert B gives a flat part, and a flat score gives F#.
 
 **Independent Test**: Make a score in concert B with a Bb clarinet staff, and check that the clarinet part reads in C# with its notes spelled in sharps. Make a score in concert Ab with an instrument whose part sounds 2 half steps higher than written, and check that its part reads in Gb.
 
@@ -30,7 +30,7 @@ A user writes a score in concert pitch, and the transposed parts come out in key
 1. **Given** concert key B and an instrument with a transposition of 2 (Bb clarinet), **When** the part is shown, **Then** its key is C# (7 sharps).
 2. **Given** concert key Ab and a transposition of -2, **When** the part is shown, **Then** its key is Gb (6 flats).
 3. **Given** concert key E and a transposition of 2, **When** the part is shown, **Then** its key is F#, as it is today.
-4. **Given** concert key C and a transposition that lands on an enharmonic pair (for example 1 or 6 half steps), **When** the part is shown, **Then** its key is Db or F#, as it is today.
+4. **Given** concert key C and a transposition that lands on an enharmonic pair (for example 1 or 6 half steps), **When** the part is shown, **Then** its key is C# or F#, as it is today.
 5. **Given** a part key from an enharmonic pair, **When** the part is shown, **Then** its notes are spelled for that key: sharps in C# and F#, flats in Db and Gb.
 6. **Given** concert key Gb on a staff that isn't transposed, **When** the key is chosen in the key signature dialog, **Then** the staff shows Gb. Today it shows F#.
 
@@ -107,7 +107,7 @@ A user imports a MusicXML file whose clarinet part is written in Db over a conce
 ### Functional Requirements
 
 - **FR-001**: An instrument MUST have an enharmonic key setting, off by default.
-- **FR-002**: With the setting off, a part key on an enharmonic pair MUST use the sharp name when the concert key is a sharp key, and the flat name when it is a flat key. With a concert key of C, the part key MUST be Db or F#, as today.
+- **FR-002**: With the setting off, a part key on an enharmonic pair MUST use the sharp name when the concert key is a sharp key, and the flat name when it is a flat key. With a concert key of C, the part key MUST be C# or F#, as today.
 - **FR-003**: With the setting on, a part key on an enharmonic pair MUST use the other name from FR-002.
 - **FR-004**: The setting MUST NOT change part keys that are not on an enharmonic pair, or the key of a staff that isn't transposed. A staff that isn't transposed MUST show its key as written (Gb stays Gb).
 - **FR-005**: The setting MUST apply to every measure the instrument covers, and different instruments on one staff MUST be able to choose differently.

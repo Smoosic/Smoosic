@@ -6,7 +6,8 @@
 - **Findings:**
   - The function adds the offset to the key's pitch and takes `smoIntToPitch`'s name for the result: pitch class 1 is `db`, and pitch class 6 is `f#`. Then `toValidKeySignature` maps a#→bb, g#→ab, d#→eb and cb→b.
   - The special case `c#` with a flat source key → `db` never fires, because the name is already `db`.
-  - So today pitch class 1 is always Db and pitch class 6 is always F#, whatever the concert key. Concert B on a Bb clarinet (+2) gives Db, and concert Eb with +3 gives F#.
+  - Corrected while implementing: `smoIntToPitch` names pitch class 1 `c#`. The special case changes it to `db` when the source key's name contains the letter `b`. That is every flat key, and also B, by accident. Pitch class 6 is always `f#`.
+  - So today concert B on a Bb clarinet (+2) gives Db, concert Eb with +3 gives F#, and concert C gives C# and F#.
   - Offset 0 also goes through the pitch number, so `gb` becomes `f#`. The renderer draws every key with `vexKeySignatureTranspose(key, 0)`, so a measure in Gb is drawn as F#. Choosing Gb Major in the key dialog shows F#.
 - **Alternatives considered:**
   - A separate function for parts. Rejected: there are about 12 call sites in both directions, and they must all agree (D2).

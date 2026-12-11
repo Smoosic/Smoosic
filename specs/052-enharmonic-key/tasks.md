@@ -7,11 +7,11 @@
 
 ## Phase 1: Setup
 
-- [ ] T001 In ../SmoSchema, on a new branch `enharmonic-key`:
+- [X] T001 In ../SmoSchema, on a new branch `enharmonic-key`:
   - add `SmoInstrument.properties.enharmonicKey` (`{ "description": "use the other name of a transposed part key in C#/Db or F#/Gb", "type": "boolean", "default": false }`) to smoosic-schema.json;
   - set version 2.4.0 in package.json;
   - run `npm test`.
-- [ ] T002 Create tests/enharmonicKey.ts, with:
+- [X] T002 Create tests/enharmonicKey.ts, with:
   - the dynamic constructor inits and a `check` helper;
   - a `clarinetScore(concertKey, enharmonic)` builder: a default score whose staff has an instrument with `keyOffset` 2, mapped through `updateInstrumentOffsets`, with the concert key set by `addKeySignature`;
   - a `partKey(score, measure)` reader.
@@ -20,11 +20,11 @@
 
 ## Phase 2: Foundational
 
-- [ ] T003 In src/smo/data/music.ts, rewrite `vexKeySigWithOffset(vexKey, offset, enharmonic = false)` to the contract in contracts/key-naming.md: the pair map, offset 0 keeps the key as written, the direction default, and the flag swap. Give `vexKeySignatureTranspose` the same optional `enharmonic` argument.
-- [ ] T004 In src/smo/data/staffModifiers.ts:
+- [X] T003 In src/smo/data/music.ts, rewrite `vexKeySigWithOffset(vexKey, offset, enharmonic = false)` to the contract in contracts/key-naming.md: the pair map, offset 0 keeps the key as written, the direction default, and the flag swap. Give `vexKeySignatureTranspose` the same optional `enharmonic` argument.
+- [X] T004 In src/smo/data/staffModifiers.ts:
   - add `enharmonicKey` to `SmoInstrumentParams`, `SmoInstrumentBooleanParams`, `defaults` (false) and the constructor (`params.enharmonicKey ?? false`);
   - make `eq()` compare `SmoInstrumentBooleanParams` (research D9).
-- [ ] T005 In src/smo/data/measure.ts, add the `enharmonicKey` display attribute (research D3):
+- [X] T005 In src/smo/data/measure.ts, add the `enharmonicKey` display attribute (research D3):
   - a field (default false) in `defaults`, `defaultAttributes` and `displayAttributes`, read from params in the constructor;
   - the constructor names the key with `vexKeySigWithOffset(key, transposeIndex, this.enharmonicKey)`;
   - `getDefaultMeasure` passes `obj.enharmonicKey` when it converts to concert;
@@ -35,10 +35,10 @@
 **Goal**: The default naming follows the concert key, and an untransposed staff keeps Gb (FR-002, FR-004, FR-006).
 **Independent test**: The US1 checks in tests/enharmonicKey.ts pass.
 
-- [ ] T006 [US1] In tests/enharmonicKey.ts, check:
+- [X] T006 [US1] In tests/enharmonicKey.ts, check:
   - the contract table, and the round trip for every key in the key dialog, offsets −12 to 24, and both flags;
   - US1 scenarios 1 to 6: clarinet in concert B reads in C# with notes in sharps; Ab with −2 reads in Gb; E with 2 reads in F#; C with 1 and 6 reads in Db and F#; Gb on an untransposed staff stays Gb, including when drawn by `vexKeySignatureTranspose(key, 0)`.
-- [ ] T007 [US1] Make the US1 checks pass. With T003 in place, fix whatever the checks find in src/smo/data/score.ts `addKeySignature` and src/smo/data/systemStaff.ts `updateInstrumentOffsets`, passing the measure's and the instrument's flag (research D4 table).
+- [X] T007 [US1] Make the US1 checks pass. With T003 in place, fix whatever the checks find in src/smo/data/score.ts `addKeySignature` and src/smo/data/systemStaff.ts `updateInstrumentOffsets`, passing the measure's and the instrument's flag (research D4 table).
 
 ## Phase 4: User Story 2 - The user picks the other spelling for an instrument (P1)
 
