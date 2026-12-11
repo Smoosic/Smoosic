@@ -102,6 +102,10 @@ export interface SmoInstrumentParams {
      */
     keyOffset: number;
     usePercussionNoteheads: boolean;
+    /**
+     * use the other name of a transposed part key in C#/Db or F#/Gb (Db rather than C#, or the opposite)
+     */
+    enharmonicKey?: boolean;
     percussionMap: Record<number, number>;
     /**
      * for future
@@ -139,7 +143,7 @@ export type SmoInstrumentNumParamType = 'keyOffset' | 'midichannel' | 'midiport'
 export declare const SmoInstrumentNumParams: SmoInstrumentNumParamType[];
 export type SmoInstrumentStringParamType = 'instrumentName' | 'abbreviation' | 'family' | 'instrument' | 'clef';
 export declare const SmoInstrumentStringParams: SmoInstrumentStringParamType[];
-export type SmoInstrumentBooleanParamType = 'usePercussionNoteheads';
+export type SmoInstrumentBooleanParamType = 'usePercussionNoteheads' | 'enharmonicKey';
 export declare const SmoInstrumentBooleanParams: SmoInstrumentBooleanParamType[];
 /**
  * Define an instrument.  An instrument is associated with a part, but a part can have instrument changes
@@ -163,6 +167,11 @@ export declare class SmoInstrument extends StaffModifierBase {
     clef: Clef;
     midiInstrument: number;
     usePercussionNoteheads: boolean;
+    /**
+     * A transposed part key with two names (C#/Db or F#/Gb) takes the other name: Db rather than C#,
+     * or the opposite.  See {@link SmoMusic.vexKeySigWithOffset}.
+     */
+    enharmonicKey: boolean;
     percussionMap: Record<number, number>;
     lines: number;
     midichannel: number;
