@@ -1,6 +1,12 @@
 <sub>[Github site](https://github.com/smoosic) | [change notes](https://smoosic.github.io//Smoosic/changes.html) | [application](https://smoosic.github.io//Smoosic/release/html/smoosic.html)<sub> 
 
 
+## 12-13-2026
+Transposing a note a half step at a time no longer jumps an octave in flat keys.
+
+* **Fixed.** In flat keys like Eb, B natural is spelled Cb. Moving on from a Cb with '=' or '-' jumped an octave: Bb4 went up to Cb5 and then C6, and Cb5 went down to Bb5. B# in sharp keys dropped an octave the same way. Adding an interval to a Cb or B# note had the same problem.
+  * The step is now counted from the pitch as it sounds (Cb5 sounds as B4), not as it is written.
+
 ## 12-11-2026
 A transposed part's key in C#/Db or F#/Gb can take either name (GitHub issue #87).
 

@@ -1265,28 +1265,12 @@ export class SmoMusic {
    */
   static getKeyOffset(pitch: Pitch, offset: number): Pitch {
     const canon = vexCanonicalNotes();
-    // Convert to vex keys, where f# is a string like 'f#'.
-    let vexKey = SmoMusic.pitchToVexKey(pitch);
-    vexKey = SmoMusic.vexToCannonical(vexKey);
-    const rootIndex = canon.indexOf(vexKey);
-    let octave = pitch.octave;
-    if (Math.abs(offset) >= 12) {
-      const octaveOffset = Math.sign(offset) * Math.floor(Math.abs(offset) / 12);
-      octave += octaveOffset;
-      offset = offset - (12 * octaveOffset);
-      if (offset < 0) {
-        offset = 12 + offset;
-      }
-    }
-    if (rootIndex + offset >= canon.length) {
-      octave += 1;
-    }
-    if (rootIndex + offset < 0) {
-      octave -= 1;
-    }
+    // Count from the pitch as it sounds, not as it's written: Cb5 sounds as B4, and B#4 as C5
+    const value = SmoMusic.soundingValue(pitch) + offset;
+    const index = ((value % 12) + 12) % 12;
+    const octave = Math.floor(value / 12);
     const rv = JSON.parse(JSON.stringify(pitch));
-    const index = (rootIndex + canon.length + offset) % canon.length;
-    vexKey = canon[index];
+    let vexKey = canon[index];
     if (vexKey.length > 1) {
       rv.accidental = vexKey.substring(1);
       vexKey = vexKey[0];
