@@ -10,6 +10,7 @@ import { SmoNote } from '../src/smo/data/note';
 import { SmoMusic } from '../src/smo/data/music';
 import { Pitch, PitchLetter } from '../src/smo/data/common';
 import { SmoOperation } from '../src/smo/xform/operations';
+import { SmoSelection } from '../src/smo/xform/selections';
 import { SmoGraceNote, SmoLyric, noteModifierDynamicCtorInit } from '../src/smo/data/noteModifiers';
 import { measureModifierDynamicCtorInit } from '../src/smo/data/measureModifiers';
 import { staffModifierDynamicCtorInit } from '../src/smo/data/staffModifiers';
@@ -341,6 +342,44 @@ const FLAT_FIFTHS: Record<string, number> = {
   setPitches(down, 0, [p('c', '#', 4), p('a', '#', 3), p('e', 'b', 4), p('g', 'n', 3)]);
   SmoOperation.transposeScore(down, 2);
   check('transposeScore C -> D: c# is d#, a# is b#', snapshot(down)[0] === 'd:d#4,b#3,f4,a3', snapshot(down)[0]);
+
+  // A half step at a time, as the '=' and '-' keys do.  Flat keys spell B natural as Cb (Cb5 sounds as
+  // B4), and going on from it used to jump an octave: Bb4, Cb5, C6 up, and Cb5, Bb5 down.
+  const sounding = (pitch: Pitch) => SmoMusic.soundingValue(pitch);
+  KEYS.forEach((key) => {
+    const steps = buildScore(key);
+    setPitches(steps, 0, [p('b', 'b', 4)]);
+    const xpose = (offset: number) => {
+      const before = sounding(steps.staves[0].measures[0].voices[0].notes[0].pitches[0]);
+      SmoOperation.transpose(SmoSelection.noteSelection(steps, 0, 0, 0, 0)!, offset);
+      const after = steps.staves[0].measures[0].voices[0].notes[0].pitches[0];
+      return { ok: sounding(after) - before === offset, name: name(after) };
+    };
+    const up: string[] = [];
+    let upOk = true;
+    for (let i = 0; i < 14; ++i) {
+      const step = xpose(1);
+      upOk = upOk && step.ok;
+      up.push(step.name);
+    }
+    const down: string[] = [];
+    let downOk = true;
+    for (let i = 0; i < 28; ++i) {
+      const step = xpose(-1);
+      downOk = downOk && step.ok;
+      down.push(step.name);
+    }
+    check(`in ${key}, Bb4 up a half step at a time moves a half step each time`, upOk, up.join(' '));
+    check(`in ${key}, then down a half step at a time moves a half step each time`, downOk, down.join(' '));
+  });
+  check('getKeyOffset: Cb5 up 1 is C5, down 1 is Bb4', name(SmoMusic.getKeyOffset(p('c', 'b', 5), 1)) === 'c5' &&
+    sounding(SmoMusic.getKeyOffset(p('c', 'b', 5), -1)) === sounding(p('b', 'b', 4)));
+  check('getKeyOffset: B#4 down 1 sounds as B4, up 12 as C6',
+    sounding(SmoMusic.getKeyOffset(p('b', '#', 4), -1)) === sounding(p('b', 'n', 4)) &&
+    sounding(SmoMusic.getKeyOffset(p('b', '#', 4), 12)) === sounding(p('c', 'n', 6)));
+  check('getKeyOffset: D4 down 14 is C3, up 25 is D#6',
+    name(SmoMusic.getKeyOffset(p('d', 'n', 4), -14)) === 'c3' &&
+    sounding(SmoMusic.getKeyOffset(p('d', 'n', 4), 25)) === sounding(p('d', '#', 6)));
 }
 
 if (failures > 0) {
