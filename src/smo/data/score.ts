@@ -367,7 +367,8 @@ export class SmoScore {
       const currentInstrument = this.staves[0].getStaffInstrument(ix);
       // If this is a non-transposing score, adjust the key signature
       if (!this.preferences.transposingScore) {
-        current.keySignature = SmoMusic.vexKeySigWithOffset(current.keySignature, -1 * currentInstrument.keyOffset);
+        current.keySignature = SmoMusic.vexKeySigWithOffset(current.keySignature, -1 * currentInstrument.keyOffset,
+          currentInstrument.enharmonicKey);
       }
       if (ix === 0) {
         keySignature[0] = current.keySignature;
@@ -1325,8 +1326,9 @@ export class SmoScore {
   addKeySignature(measureIndex: number, key: string) {
     this.staves.forEach((staff) => {
       // Consider transpose for key of instrument
-      const netOffset = staff.measures[measureIndex].transposeIndex;
-      const newKey = SmoMusic.vexKeySigWithOffset(key, netOffset);
+      const measure = staff.measures[measureIndex];
+      const netOffset = measure.transposeIndex;
+      const newKey = SmoMusic.vexKeySigWithOffset(key, netOffset, measure.enharmonicKey);
       staff.addKeySignature(measureIndex, newKey);
     });
   }
@@ -1339,7 +1341,7 @@ export class SmoScore {
     this.staves.forEach((staff) => {
       staff.measures.forEach((mm) => {
         if (mm.transposeIndex !== 0) {
-          const concert = SmoMusic.vexKeySigWithOffset(mm.keySignature, -1 * mm.transposeIndex);
+          const concert = SmoMusic.vexKeySigWithOffset(mm.keySignature, -1 * mm.transposeIndex, mm.enharmonicKey);
           mm.transposeToOffset(0, concert);
           mm.transposeIndex = 0;
           mm.keySignature = concert;
@@ -1356,10 +1358,12 @@ export class SmoScore {
       staff.measures.forEach((mm) => {
         const inst = staff.getStaffInstrument(mm.measureNumber.measureIndex);
         if (inst.keyOffset !== 0) {
-          const concert = SmoMusic.vexKeySigWithOffset(mm.keySignature, inst.keyOffset);
+          // (the part key, from the concert key)
+          const concert = SmoMusic.vexKeySigWithOffset(mm.keySignature, inst.keyOffset, inst.enharmonicKey);
           mm.transposeToOffset(inst.keyOffset, concert);
           mm.transposeIndex = inst.keyOffset;
           mm.keySignature = concert;
+          mm.enharmonicKey = inst.enharmonicKey;
         }
       });
     });
@@ -1425,7 +1429,7 @@ export class SmoScore {
       // Consider key change if the proto measure is non-concert pitch
       newMeasure.keySignature =
         SmoMusic.vexKeySigWithOffset(measure.keySignature,
-          newMeasure.transposeIndex - measure.transposeIndex);
+          newMeasure.transposeIndex - measure.transposeIndex, measure.enharmonicKey);
       newMeasure.voices = [{ notes: SmoMeasure.getDefaultNotes(newMeasure) }];
       measure.modifiers.forEach((modifier) => {
         const nmod: SmoMeasureModifierBase = SmoMeasureModifierBase.deserialize(modifier);

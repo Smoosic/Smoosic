@@ -913,8 +913,8 @@ export class SmoMusic {
     let octave = 0;
     let accidental = '';
     let noteKey: PitchLetter | null = null;
-    const letterInt = intValue >= 0 ? intValue % 12 :
-      12 - (Math.abs(intValue) % 12);
+    // 0 to 11, also for negative values (a multiple of 12 below 0 is 0, not 12)
+    const letterInt = ((intValue % 12) + 12) % 12;
     noteKey = (Object.keys(SmoMusic.noteValues).find((key) =>
       SmoMusic.noteValues[key].int_val === letterInt && key.length === 1
     )) as PitchLetter | null;
@@ -939,19 +939,42 @@ export class SmoMusic {
   }
 
   /**
+   * The keys with two names that a transposition can give, each mapped to its other name.
+   */
+  static get enharmonicKeyPairs(): Record<string, string> {
+    return { 'c#': 'db', 'db': 'c#', 'f#': 'gb', 'gb': 'f#' };
+  }
+  /**
    * Consider instrument transpose when setting key -
    * e.g. Eb for Bb instruments is F. Note:  return value is not
    * a valid VEX key signature.  Use vexKeySignatureTranspose for that.
+   *
+   * A result with two names (C#/Db or F#/Gb) follows the key it was moved from: the sharp name from a
+   * sharp key, the flat name from a flat key, and C# or F# from C.  With `enharmonic`, it is the other
+   * name.  An offset of 0 keeps the key as written.  Converting back, from a part key to its concert key,
+   * takes the same `enharmonic`, so the round trip gives the same key.
+   * @param vexKey the key to move
+   * @param offset half steps
+   * @param enharmonic use the other name of a key with two names
    */
-  static vexKeySigWithOffset(vexKey: string, offset: number): string {
+  static vexKeySigWithOffset(vexKey: string, offset: number, enharmonic: boolean = false): string {
     const pk: PitchKey = SmoMusic.vexToSmoKey(vexKey);
     const pi: number = SmoMusic.smoPitchToInt(SmoMusic.pitchKeyToPitch(pk)) + offset;
-    let newKey: string = SmoMusic.toValidKeySignature(SmoMusic.pitchToVexKey(SmoMusic.smoIntToPitch(pi)));
-    // handle equivalent ks
-    if (newKey === 'c#' && vexKey.indexOf('b') >= 0) {
-      newKey = 'db';
+    const newKey: string = SmoMusic.toValidKeySignature(SmoMusic.pitchToVexKey(SmoMusic.smoIntToPitch(pi)));
+    const pairs = SmoMusic.enharmonicKeyPairs;
+    const other = pairs[newKey];
+    if (typeof (other) === 'undefined') {
+      return newKey;
     }
-    return newKey;
+    const written = SmoMusic.toValidKeySignature(vexKey.toLowerCase());
+    if (offset === 0) {
+      return typeof (pairs[written]) === 'string' ? written : newKey;
+    }
+    const sharpName = newKey.indexOf('#') >= 0 ? newKey : other;
+    const flatName = sharpName === newKey ? other : newKey;
+    const fifths = SmoMusic.keyFifths(written);
+    const defaultName = fifths > 0 ? sharpName : (fifths < 0 ? flatName : newKey);
+    return enharmonic ? pairs[defaultName] : defaultName;
   }
   static _enharmonics: Record<string, string[]> | null = null;
   /**
@@ -1180,12 +1203,12 @@ export class SmoMusic {
    * @param transposeIndex number of 1/2 steps
    * @returns {string} - vex key
    */
-  static vexKeySignatureTranspose(key: string, transposeIndex: number): string {
+  static vexKeySignatureTranspose(key: string, transposeIndex: number, enharmonic: boolean = false): string {
     let rv = key;
     if (key.length < 1) {
       return key;
     }
-    rv = this.vexKeySigWithOffset(key, transposeIndex);
+    rv = this.vexKeySigWithOffset(key, transposeIndex, enharmonic);
     if (rv.length === 1) {
       return rv[0].toUpperCase();
     }

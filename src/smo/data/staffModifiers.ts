@@ -141,6 +141,10 @@ export interface SmoInstrumentParams {
    */
   keyOffset: number,
   usePercussionNoteheads: boolean,
+  /**
+   * use the other name of a transposed part key in C#/Db or F#/Gb (Db rather than C#, or the opposite)
+   */
+  enharmonicKey?: boolean,
   percussionMap: Record<number, number>,
   /**
    * for future
@@ -182,8 +186,8 @@ export type SmoInstrumentNumParamType = 'keyOffset' | 'midichannel' | 'midiport'
 export const SmoInstrumentNumParams: SmoInstrumentNumParamType[] = ['keyOffset', 'midichannel', 'midiport', 'midiInstrument', 'lines'];
 export type SmoInstrumentStringParamType = 'instrumentName' | 'abbreviation' | 'family' | 'instrument' | 'clef';
 export const SmoInstrumentStringParams: SmoInstrumentStringParamType[] = ['instrumentName', 'abbreviation', 'family', 'instrument', 'clef'];
-export type SmoInstrumentBooleanParamType = 'usePercussionNoteheads';
-export const SmoInstrumentBooleanParams: SmoInstrumentBooleanParamType[] = ['usePercussionNoteheads'];
+export type SmoInstrumentBooleanParamType = 'usePercussionNoteheads' | 'enharmonicKey';
+export const SmoInstrumentBooleanParams: SmoInstrumentBooleanParamType[] = ['usePercussionNoteheads', 'enharmonicKey'];
 /**
  * Define an instrument.  An instrument is associated with a part, but a part can have instrument changes
  * and thus contain multiple instruments at different points in the score.
@@ -284,6 +288,11 @@ export class SmoInstrument extends StaffModifierBase {
   clef: Clef = 'treble';
   midiInstrument: number = 1;
   usePercussionNoteheads: boolean = false;
+  /**
+   * A transposed part key with two names (C#/Db or F#/Gb) takes the other name: Db rather than C#,
+   * or the opposite.  See {@link SmoMusic.vexKeySigWithOffset}.
+   */
+  enharmonicKey: boolean = false;
   percussionMap: Record<number, number> = {};
   lines: number = 5;
   midichannel: number;
@@ -306,6 +315,7 @@ export class SmoInstrument extends StaffModifierBase {
       abbreviation: '',
       family: 'keyboard',
       usePercussionNoteheads: false,
+      enharmonicKey: false,
       percussionMap: JSON.parse(JSON.stringify(SmoInstrument.defaultDrumMidiMap)),
       instrument: 'piano',
       midichannel: 0,
@@ -354,6 +364,7 @@ export class SmoInstrument extends StaffModifierBase {
     this.midichannel = params.midichannel;
     this.midiInstrument = this.midiInstrumentDefault;
     this.usePercussionNoteheads = params.usePercussionNoteheads ?? false;
+    this.enharmonicKey = params.enharmonicKey ?? false;
     this.startSelector = params.startSelector;
     this.endSelector = params.endSelector;
   }
@@ -382,6 +393,11 @@ export class SmoInstrument extends StaffModifierBase {
     });
     SmoInstrumentStringParams.forEach((param) => {
       if (other[param] !== this[param]) {
+        rv = false;
+      }
+    });
+    SmoInstrumentBooleanParams.forEach((param) => {
+      if ((other[param] ?? false) !== (this[param] ?? false)) {
         rv = false;
       }
     });

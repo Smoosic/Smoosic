@@ -1,6 +1,26 @@
 <sub>[Github site](https://github.com/smoosic) | [change notes](https://smoosic.github.io//Smoosic/changes.html) | [application](https://smoosic.github.io//Smoosic/release/html/smoosic.html)<sub> 
 
 
+## 12-11-2026
+A transposed part's key in C#/Db or F#/Gb can take either name (GitHub issue #87).
+
+* **Default.** A transposed part key with two names now follows its concert key: a sharp concert key gives the sharp name, a flat one the flat name. For example, a Bb clarinet in concert B reads in C#. A concert key of C still gives C# and F#.
+  * Before, the part key was C#, except that it became Db when the concert key's name contained a b (every flat key, and B). The other pair was always F#.
+* **Enharmonic key.** The Instrument dialog has a new "Enharmonic key" setting. It gives a transposed part key the other name: Db rather than C#, Gb rather than F#, or the opposite. The notes are spelled to match.
+  * It applies to every measure the instrument plays, and keys with one name don't change.
+  * The setting is kept through saving, undo, paste, added measures, key changes, instrument changes, concert-pitch display and part views.
+  * The concert key never changes, for example for a horn in concert Gb.
+* **Fixed:**
+  * Gb on a staff that isn't transposed is no longer shown as F#.
+  * MusicXML import reads 5 and 6 flats as Db and Gb; it read them as C# and F#. A transposed part keeps the key it is written in.
+  * Undoing a change across several measures no longer moves a transposed part's key by its transposition.
+  * Undoing an instrument change puts back the instrument too.
+* **Schema.** `SmoInstrument.enharmonicKey` (SmoSchema 2.4.0), saved only when on. Older scores load with it off.
+* **API changes.**
+  * `SmoMusic.vexKeySigWithOffset` and `vexKeySignatureTranspose` take an optional `enharmonic` argument, and there's a new `SmoMusic.enharmonicKeyPairs`.
+  * New: `SmoInstrument.enharmonicKey`, `SmoMeasure.enharmonicKey` (display state, not saved), `SmoSystemStaff.enharmonicKeysFromPartKeys`, `XmlToSmo.keyForFifths` and `UndoBuffer.concertKeyOf`.
+  * `SmoInstrument.eq` compares the boolean settings too.
+
 ## 12-08-2026
 A measure keeps its left padding, and the rest of its format, through paste and undo (GitHub issue #10).
 

@@ -189,6 +189,13 @@ export declare class SmoSystemStaff implements SmoObjectParams {
     getInstrumentList(): SmoInstrument[];
     consolidateInstruments(): void;
     updateInstrumentOffsets(): void;
+    /**
+     * Set each transposing instrument's enharmonic key choice from the part keys its measures already
+     * have, as when MusicXML gives the key each part is written in.  The first measure of the instrument
+     * whose part key has two names (C#/Db, F#/Gb) decides: if its key is not the name the concert key gives
+     * by default, the instrument takes the other name.  Each measure gets the instrument's choice.
+     */
+    enharmonicKeysFromPartKeys(): void;
     isRest(index: number): boolean;
     /**
      * for the purposes of breaking up multimeasure rests, isRepeat is true if

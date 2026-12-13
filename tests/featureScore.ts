@@ -201,6 +201,8 @@ export const buildFeatureScore = (): SmoScore => {
   trumpet.instrumentName = 'Trumpet';
   trumpet.family = 'brass';
   trumpet.keyOffset = 2;
+  // a transposed part key in C#/Db or F#/Gb takes the other name
+  trumpet.enharmonicKey = true;
   SmoOperation.changeInstrument(new SmoInstrument(trumpet), score, [measureSel(0, 6), measureSel(0, 7)]);
   score.staves[2].measures[7].repeatSymbol = true;
   score.staves[2].measures[7].repeatCount = 1;

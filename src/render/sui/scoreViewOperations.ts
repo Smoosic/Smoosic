@@ -612,7 +612,8 @@ export class SuiScoreViewOperations extends SuiScoreView {
     if (typeof (selections) === 'undefined') {
       selections = this.tracker.selections;
     }
-    this._undoSelections('change instrument', selections);
+    // The whole score, so undo puts back the instrument as well as the measures it changed
+    this._undoScore('change instrument');
     const altSelections = this._getEquivalentSelections(selections);
     SmoOperation.changeInstrument(instrument, this.score, selections);
     SmoOperation.changeInstrument(instrument, this.storeScore, altSelections);

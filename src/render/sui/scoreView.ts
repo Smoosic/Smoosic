@@ -881,7 +881,8 @@ export abstract class SuiScoreView implements layoutProvider {
         const serialized = UndoBuffer.serializeMeasure(this.storeScore.staves[this.staffMap[staffId]].measures[i]);
         serialized.measureNumber.staffId = staffId;
         const xpose = serialized.transposeIndex ?? 0;
-        const concertKey = SmoMusic.vexKeySigWithOffset(serialized.keySignature ?? 'c', -1 * xpose);
+        const concertKey = SmoMusic.vexKeySigWithOffset(serialized.keySignature ?? 'c', -1 * xpose,
+          (serialized as any).enharmonicKey ?? false);
         serialized.keySignature = concertKey;
         const rmeasure = SmoMeasure.deserialize(serialized);
         rmeasure.svg = svg;

@@ -124,6 +124,11 @@ const usePercussionSymbols = ref(instrument.usePercussionNoteheads ?? false);
 watch(usePercussionSymbols, (newVal) => {
   instrument.usePercussionNoteheads = newVal;
 });
+// A transposed part key in C#/Db or F#/Gb takes the other name
+const enharmonicKey = ref(instrument.enharmonicKey ?? false);
+watch(enharmonicKey, (newVal) => {
+  instrument.enharmonicKey = newVal;
+});
 
 const updateInstrumentCb = async (value: string) => {
   instrument.instrument = value;
@@ -169,6 +174,12 @@ const getId = (str: string) => {
             :changeCb="updateNumberCb('lines')" label="Staff Lines" :inline="true" />
           <numberInputApp :domId="getId('keyOffset')" :initialValue="instrument.keyOffset" :precision="0"
             :changeCb="updateNumberCb('keyOffset')" label="Transpose 1/2 Steps" :inline="true"/>
+        </div>
+      </div>
+      <div class="row mb-2">
+        <div class="col col-12">
+          <toggle :domId="getId('enharmonic-key')" :label="'Enharmonic key (Db for C#, Gb for F#)'" :initialValue="enharmonicKey"
+            :changeCb="(value: boolean) => { enharmonicKey = value }" />
         </div>
       </div>
       <div class="row mb-2 align-items-center">

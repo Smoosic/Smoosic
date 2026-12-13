@@ -62,6 +62,13 @@ export declare class XmlToSmo {
      */
     static part(partElement: Element, xmlState: XmlState): void;
     /**
+     * The key for a MusicXML key signature in fifths: sharps above 0, flats below.  5 and 6 flats are Db
+     * and Gb.  7 flats is B, since Smoosic has no Cb.
+     * @param fifths
+     * @returns the key, with an upper case letter (for example Db)
+     */
+    static keyForFifths(fifths: number): string;
+    /**
      * /score-partwise/measure/direction/sound:tempo
      * @param element
      * @returns

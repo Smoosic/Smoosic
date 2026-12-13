@@ -48,6 +48,8 @@ checks.check('the score has two page layouts', doc.layoutManager.pageLayouts.len
 checks.check('a two-staff part is saved', doc.staves[1].partInfo.stavesAfter === 1 && doc.staves[2].partInfo.stavesBefore === 1);
 checks.check('measure numbers are saved', doc.staves[0].measures.every((mm: any, ix: number) => mm.measureNumber.measureIndex === ix));
 checks.check('renumbered measures are saved', doc.columnAttributeMap.renumberingMap['5'] === 10);
+checks.check("an instrument's enharmonic key choice is saved",
+  Object.values(doc.staves[0].measureInstrumentMap).some((inst: any) => inst.enharmonicKey === true));
 
 // enumerations are names, coordinates whole numbers, display state left out
 const enumKeys = ['flagState', 'beamState', 'parser', 'verticalJustify', 'barline', 'repeatBracket', 'symbol',
@@ -67,7 +69,7 @@ walkDocument(doc, (path, key, value) => {
   if (integerKeys.includes(key) && typeof (value) === 'number' && !Number.isInteger(value)) {
     fractions.push(`${path}=${value}`);
   }
-  if (['fillStyle', 'activeVoice', 'logicalBox'].includes(key)) {
+  if (['fillStyle', 'activeVoice', 'logicalBox'].includes(key) || (key === 'enharmonicKey' && /measures/.test(path))) {
     displayState.push(path);
   }
 });

@@ -15,7 +15,7 @@ import { SmoMusic } from '../data/music';
 import { SmoGraceNote, SmoOrnament, SmoArticulation, SmoTabNote } from '../data/noteModifiers';
 import { SmoSystemStaff } from '../data/systemStaff';
 import { SmoNote, SmoNoteParams } from '../data/note';
-import { Pitch, PitchKey, Clef } from '../data/common';
+import { Pitch, Clef } from '../data/common';
 import { SmoOperation } from '../xform/operations';
 import { SmoInstrument, SmoSlur, SmoTie, TieLine } from '../data/staffModifiers';
 import { SmoPartInfo } from '../data/partInfo';
@@ -385,9 +385,24 @@ export class XmlToSmo {
       stavesForPart[1].partInfo.stavesBefore = 1;
       console.log('part has stave before ' + stavesForPart[1].staffId);
     }
+    // The file gives the key each part is written in.  Keep its name (C#/Db, F#/Gb).
+    stavesForPart.forEach((staff) => staff.enharmonicKeysFromPartKeys());
     xmlState.smoStaves = xmlState.smoStaves.concat(stavesForPart);
     xmlState.completeSlurs();
     xmlState.assignRehearsalMarks();
+  }
+  /**
+   * The key for a MusicXML key signature in fifths: sharps above 0, flats below.  5 and 6 flats are Db
+   * and Gb.  7 flats is B, since Smoosic has no Cb.
+   * @param fifths
+   * @returns the key, with an upper case letter (for example Db)
+   */
+  static keyForFifths(fifths: number): string {
+    const keys: Record<number, string> = {
+      0: 'C', 1: 'G', 2: 'D', 3: 'A', 4: 'E', 5: 'B', 6: 'F#', 7: 'C#',
+      '-1': 'F', '-2': 'Bb', '-3': 'Eb', '-4': 'Ab', '-5': 'Db', '-6': 'Gb', '-7': 'B'
+    };
+    return keys[Math.round(fifths)] ?? 'C';
   }
   /**
    * /score-partwise/measure/direction/sound:tempo
@@ -463,7 +478,6 @@ export class XmlToSmo {
   // ### attributes
   // /score-partwise/part/measure/attributes
   static attributes(measureElement: Element, xmlState: XmlState) {
-    let smoKey: PitchKey = {} as PitchKey;
     const attributesNodes = XmlHelpers.getChildrenFromPath(measureElement, ['attributes']);
     if (!attributesNodes.length) {
       return;
@@ -476,15 +490,7 @@ export class XmlToSmo {
     // MusicXML expresses keys in 'fifths' from C.
     if (keyNode.length) {
       const fifths = XmlHelpers.getNumberFromElement(keyNode[0], 'fifths', 0);
-      if (fifths < 0) {
-        smoKey = SmoMusic.circleOfFifths[SmoMusic.circleOfFifths.length + fifths];
-      } else {
-        smoKey = SmoMusic.circleOfFifths[fifths];
-      }
-      xmlState.keySignature = smoKey.letter.toUpperCase();
-      if (smoKey.accidental !== 'n') {
-        xmlState.keySignature += smoKey.accidental;
-      }
+      xmlState.keySignature = XmlToSmo.keyForFifths(fifths);
     }
     const transposeNode = XmlHelpers.getChildrenFromPath(attributesNode, ['transpose']);
     if (transposeNode.length) {

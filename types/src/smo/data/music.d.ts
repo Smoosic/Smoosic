@@ -328,11 +328,23 @@ export declare class SmoMusic {
     static smoIntToPitch(intValue: number): Pitch;
     static pitchKeyToPitch(pk: PitchKey): Pitch;
     /**
+     * The keys with two names that a transposition can give, each mapped to its other name.
+     */
+    static get enharmonicKeyPairs(): Record<string, string>;
+    /**
      * Consider instrument transpose when setting key -
      * e.g. Eb for Bb instruments is F. Note:  return value is not
      * a valid VEX key signature.  Use vexKeySignatureTranspose for that.
+     *
+     * A result with two names (C#/Db or F#/Gb) follows the key it was moved from: the sharp name from a
+     * sharp key, the flat name from a flat key, and C# or F# from C.  With `enharmonic`, it is the other
+     * name.  An offset of 0 keeps the key as written.  Converting back, from a part key to its concert key,
+     * takes the same `enharmonic`, so the round trip gives the same key.
+     * @param vexKey the key to move
+     * @param offset half steps
+     * @param enharmonic use the other name of a key with two names
      */
-    static vexKeySigWithOffset(vexKey: string, offset: number): string;
+    static vexKeySigWithOffset(vexKey: string, offset: number, enharmonic?: boolean): string;
     static _enharmonics: Record<string, string[]> | null;
     /**
      * return a map of enharmonics for choosing or cycling.  notes are in vexKey form.
@@ -397,7 +409,7 @@ export declare class SmoMusic {
      * @param transposeIndex number of 1/2 steps
      * @returns {string} - vex key
      */
-    static vexKeySignatureTranspose(key: string, transposeIndex: number): string;
+    static vexKeySignatureTranspose(key: string, transposeIndex: number, enharmonic?: boolean): string;
     static get frequencyMap(): Record<string, number>;
     static get letterPitchIndex(): Record<PitchLetter, number>;
     /**

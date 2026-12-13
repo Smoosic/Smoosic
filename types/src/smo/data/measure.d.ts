@@ -113,6 +113,7 @@ export declare const SmoMeasureStringParams: SmoMeasureStringParam[];
  * @param clef
  * @param voices
  * @param activeVoice the active voice in the editor
+ * @param enharmonicKey from the measure's instrument: a part key with two names takes the other name
  * @param tempo
  * @param format measure format, is managed by the score
  * @param modifiers All measure modifiers that5 aren't format, timeSignature or tempo
@@ -128,6 +129,7 @@ export interface SmoMeasureParams {
     clef: Clef;
     voices: SmoVoice[];
     activeVoice: number;
+    enharmonicKey?: boolean;
     tempo: SmoTempo;
     format: SmoMeasureFormat | null;
     modifiers: SmoMeasureModifierBase[];
@@ -233,6 +235,12 @@ export declare class SmoMeasure implements SmoMeasureParams, TickMappable {
      * the active voice in the editor, if there are multiple voices
      *  */
     activeVoice: number;
+    /**
+     * The enharmonic key choice of the measure's instrument ({@link SmoInstrument.enharmonicKey}).  It is
+     * display state: the staff sets it from the instrument, and it is not saved with the measure.  The key
+     * is converted between concert and part key with it, so the part key keeps its name.
+     */
+    enharmonicKey: boolean;
     tempo: SmoTempo;
     beamGroups: ISmoBeamGroup[];
     lines: number;
