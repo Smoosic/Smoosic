@@ -268,10 +268,13 @@ export declare class SmoSystemStaff implements SmoObjectParams {
     addTempo(tempo: SmoTempoParams, index: number): void;
     removeRehearsalMark(index: number): void;
     /**
-     * Sync the staff modifier indices between the full score and the score view, which may
-     * have fewer staves
-     * @param measureIndex
-     * @param ostaff
+     * Make the staff modifiers (slurs, hairpins and so on) that start in a measure the same as they are in
+     * the full score.  This staff is the one on display, and the score view may have fewer staves.
+     *
+     * This staff gets its own copies, with the same ids.  The two scores are edited separately, so a
+     * modifier that was in both would be moved twice when a measure is added or deleted before it.
+     * @param measureIndex the modifiers that start in this measure
+     * @param ostaff the same staff in the full score
      */
     syncStaffModifiers(measureIndex: number, ostaff: SmoSystemStaff): void;
     deleteMeasure(index: number): void;

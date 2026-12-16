@@ -1,6 +1,11 @@
 <sub>[Github site](https://github.com/smoosic) | [change notes](https://smoosic.github.io//Smoosic/changes.html) | [application](https://smoosic.github.io//Smoosic/release/html/smoosic.html)<sub> 
 
 
+## 12-16-2026
+Adding or deleting a measure moves slurs and endings to the right place.
+
+* **Slurs, ties, hairpins and text brackets.** The displayed score has its own copy of each one. Before, a paste or an undo put the stored one in the displayed score, again each time. After that, adding a measure before a slur moved the stored slur several measures, and deleting one could lose it.
+
 ## 12-18-2026
 Smoosic draws music with VexFlow 5 (GitHub issues #91 and #58).
 

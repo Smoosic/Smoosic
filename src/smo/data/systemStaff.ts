@@ -1022,42 +1022,32 @@ export class SmoSystemStaff implements SmoObjectParams {
   }
 
   /**
-   * Sync the staff modifier indices between the full score and the score view, which may
-   * have fewer staves
-   * @param measureIndex 
-   * @param ostaff 
+   * Make the staff modifiers (slurs, hairpins and so on) that start in a measure the same as they are in
+   * the full score.  This staff is the one on display, and the score view may have fewer staves.
+   *
+   * This staff gets its own copies, with the same ids.  The two scores are edited separately, so a
+   * modifier that was in both would be moved twice when a measure is added or deleted before it.
+   * @param measureIndex the modifiers that start in this measure
+   * @param ostaff the same staff in the full score
    */
   syncStaffModifiers(measureIndex: number, ostaff: SmoSystemStaff) {
-    const mods: StaffModifierBase[] = [];
-    // remove any modifiers in the stored score that aren't in the view score
-    this.renderableModifiers.forEach((modifier) => {
-      if (modifier.startSelector.measure !== measureIndex) {
-        mods.push(modifier);
-      } else {
-        const omod = ostaff.renderableModifiers.find((mm) => mm.attrs.id === modifier.attrs.id);
-        if (omod) {
-          mods.push(omod);
-        }
+    const startsHere = (mod: StaffModifierBase) => mod.startSelector.measure === measureIndex;
+    const displayed = this.renderableModifiers.filter(startsHere);
+    const mods = this.renderableModifiers.filter((mod) => !startsHere(mod));
+    ostaff.renderableModifiers.filter(startsHere).forEach((modifier) => {
+      const copy = StaffModifierBase.cloneWithId(modifier);
+      copy.startSelector.staff = this.staffId;
+      copy.endSelector.staff = this.staffId;
+      copy.associatedStaff = this.staffId;
+      // What is on the screen stays there until it is drawn again
+      const current = displayed.find((mod) => mod.attrs.id === modifier.attrs.id);
+      if (current) {
+        copy.logicalBox = current.logicalBox;
+        copy.element = current.element;
       }
-    });
-    const measureSelectors = ostaff.renderableModifiers.filter((mm) => mm.startSelector.measure === measureIndex);
-    // Add any new modifiers from a copy operation
-    measureSelectors.forEach((modifier) => {
-      const dup = mods.find((mm) =>
-        mm.startSelector.measure === modifier.startSelector.measure &&
-        mm.endSelector.measure === modifier.endSelector.measure &&
-        mm.ctor === modifier.ctor);
-      if (dup ?? null === null) {
-        const ser = StaffModifierBase.cloneWithId(modifier);
-        const des = StaffModifierBase.deserialize(ser);
-        des.attrs = JSON.parse(JSON.stringify(ser.attrs));
-        des.startSelector.staff = this.staffId;
-        des.endSelector.staff = this.staffId;
-        mods.push(des);
-      }
+      mods.push(copy);
     });
     this._setRenderableModifiers(mods);
-
   }
   // ### deleteMeasure
   // delete the measure, and any staff modifiers that start/end there.

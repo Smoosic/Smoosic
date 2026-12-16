@@ -1,0 +1,127 @@
+/**
+ * Headless checks for what moves when a measure is added or deleted before it:
+ * - the displayed score has its own copy of each slur, hairpin and so on, so that adding a measure to
+ *   both scores moves each one once.
+ *
+ * Run with: npm run test:measure-add-delete
+ */
+import { SmoScore } from '../src/smo/data/score';
+import { SmoSystemStaff } from '../src/smo/data/systemStaff';
+import { SmoInstrument, SmoSlur, SmoTie, SmoStaffHairpin, SmoStaffTextBracket, StaffModifierBase,
+  staffModifierDynamicCtorInit } from '../src/smo/data/staffModifiers';
+import { measureModifierDynamicCtorInit } from '../src/smo/data/measureModifiers';
+import { scoreModifierDynamicCtorInit } from '../src/smo/data/scoreModifiers';
+import { noteModifierDynamicCtorInit } from '../src/smo/data/noteModifiers';
+import { SmoSelector } from '../src/smo/xform/selections';
+
+noteModifierDynamicCtorInit();
+measureModifierDynamicCtorInit();
+staffModifierDynamicCtorInit();
+scoreModifierDynamicCtorInit();
+
+let failures = 0;
+const check = (name: string, condition: boolean, detail?: string) => {
+  if (condition) {
+    console.log(`PASS ${name}`);
+  } else {
+    failures += 1;
+    console.log(`FAIL ${name}${detail ? ' -- ' + detail : ''}`);
+  }
+};
+
+const selector = (staff: number, measure: number, tick: number): SmoSelector => {
+  const rv = SmoSelector.default;
+  rv.staff = staff;
+  rv.measure = measure;
+  rv.tick = tick;
+  return rv;
+};
+const buildScore = (staves: number, measures: number): SmoScore => {
+  const score = SmoScore.getDefaultScore(SmoScore.defaults, null);
+  for (let i = 1; i < staves; ++i) {
+    const params = SmoSystemStaff.defaults;
+    params.staffId = i;
+    params.measureInstrumentMap[0] = new SmoInstrument(SmoInstrument.defaults);
+    score.addStaff(params);
+  }
+  while (score.staves[0].measures.length < measures) {
+    score.addMeasure(score.staves[0].measures.length);
+  }
+  return score;
+};
+/** The way the view makes the displayed score from the stored score */
+const displayCopy = (score: SmoScore): SmoScore => SmoScore.deserialize(JSON.stringify(
+  score.serialize({ skipStaves: false, useDictionary: false, preserveStaffIds: true })));
+
+// ---- slurs and so on in the displayed score ----
+const makers: Record<string, (start: SmoSelector, end: SmoSelector) => StaffModifierBase> = {
+  SmoSlur: (startSelector, endSelector) => new SmoSlur({ ...SmoSlur.defaults, startSelector, endSelector }),
+  SmoTie: (startSelector, endSelector) => new SmoTie({ ...SmoTie.defaults, startSelector, endSelector }),
+  SmoStaffHairpin: (startSelector, endSelector) => new SmoStaffHairpin({ ...SmoStaffHairpin.defaults, startSelector, endSelector }),
+  SmoStaffTextBracket: (startSelector, endSelector) => new SmoStaffTextBracket({ ...SmoStaffTextBracket.defaults, startSelector, endSelector })
+};
+Object.keys(makers).forEach((ctor) => {
+  const store = buildScore(2, 8);
+  const stored = makers[ctor](selector(1, 4, 0), selector(1, 4, 2));
+  store.staves[1].addStaffModifier(stored);
+  const shown = displayCopy(store);
+  const staff = shown.staves[1];
+  staff.renderableModifiers[0].logicalBox = { x: 1, y: 2, width: 3, height: 4 };
+  for (let i = 0; i < 4; ++i) {
+    staff.syncStaffModifiers(4, store.staves[1]);
+  }
+  const mods = staff.renderableModifiers;
+  check(`M1 ${ctor}: syncing again and again does not add another one`, mods.length === 1, `${mods.length}`);
+  check(`M2 ${ctor}: the displayed one is a copy, and shares nothing with the stored one`,
+    mods.every((mod) => mod !== stored && mod.attrs !== stored.attrs && mod.startSelector !== stored.startSelector &&
+      mod.endSelector !== stored.endSelector));
+  check(`M3 ${ctor}: the copy has the id of the stored one, and its staff`,
+    mods[0].attrs.id === stored.attrs.id && mods[0].associatedStaff === 1, `${mods[0].attrs.id} ${mods[0].associatedStaff}`);
+  check(`M4 ${ctor}: the copy keeps where it is drawn`, mods[0].logicalBox?.width === 3);
+  check(`M5 ${ctor}: the stored one is not changed`, store.staves[1].renderableModifiers.length === 1 &&
+    store.staves[1].renderableModifiers[0] === stored && stored.startSelector.measure === 4 && stored.startSelector.staff === 1);
+});
+{
+  const store = buildScore(1, 8);
+  store.staves[0].addStaffModifier(makers.SmoSlur(selector(0, 4, 0), selector(0, 5, 2)));
+  const shown = displayCopy(store);
+  for (let i = 0; i < 4; ++i) {
+    shown.staves[0].syncStaffModifiers(4, store.staves[0]);
+  }
+  const ends = (score: SmoScore) => score.staves[0].modifiers.map((mod) => `${mod.startSelector.measure}-${mod.endSelector.measure}`).join();
+  [shown, store].forEach((score) => score.addMeasure(0));
+  check('M6 a slur moves one measure when a measure is added before it', ends(store) === '5-6' && ends(shown) === '5-6', `${ends(store)} ${ends(shown)}`);
+  [shown, store].forEach((score) => score.deleteMeasure(2));
+  check('M7 and back when one is deleted', ends(store) === '4-5' && ends(shown) === '4-5', `${ends(store)} ${ends(shown)}`);
+}
+{
+  // a part on display: its staff is 0, and the same staff in the stored score is 2
+  const store = buildScore(3, 6);
+  const slur = makers.SmoSlur(selector(2, 3, 0), selector(2, 3, 2));
+  store.staves[2].addStaffModifier(slur);
+  const part = buildScore(1, 6);
+  part.staves[0].syncStaffModifiers(3, store.staves[2]);
+  const mod = part.staves[0].modifiers[0];
+  check('M8 in a part, the copy is on the staff of the part', mod?.startSelector.staff === 0 && mod?.endSelector.staff === 0 && mod?.associatedStaff === 0,
+    JSON.stringify([mod?.startSelector, mod?.associatedStaff]));
+  check('M8 and the stored slur is still on its own staff', slur.startSelector.staff === 2 && slur.associatedStaff === 2);
+}
+{
+  const store = buildScore(1, 8);
+  const keep = makers.SmoSlur(selector(0, 1, 0), selector(0, 1, 2));
+  const gone = makers.SmoSlur(selector(0, 4, 0), selector(0, 4, 2));
+  store.staves[0].addStaffModifier(keep);
+  store.staves[0].addStaffModifier(gone);
+  const shown = displayCopy(store);
+  store.staves[0].removeStaffModifier(gone);
+  const added = makers.SmoTie(selector(0, 4, 3), selector(0, 5, 0));
+  store.staves[0].addStaffModifier(added);
+  const untouched = shown.staves[0].modifiers[0];
+  shown.staves[0].syncStaffModifiers(4, store.staves[0]);
+  const ids = shown.staves[0].modifiers.map((mod) => mod.attrs.id);
+  check('M9 one that was removed goes, and a new one comes', ids.length === 2 && ids.indexOf(gone.attrs.id) < 0 && ids.indexOf(added.attrs.id) >= 0, ids.join());
+  check('M9 one that starts in another measure is left alone', shown.staves[0].modifiers[0] === untouched);
+}
+
+console.log(failures === 0 ? 'All checks passed' : `${failures} checks failed`);
+process.exit(failures === 0 ? 0 : 1);
