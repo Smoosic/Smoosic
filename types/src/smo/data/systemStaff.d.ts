@@ -278,6 +278,12 @@ export declare class SmoSystemStaff implements SmoObjectParams {
      */
     syncStaffModifiers(measureIndex: number, ostaff: SmoSystemStaff): void;
     /**
+     * Change the measure numbers of a slur, hairpin, text bracket or other staff modifier.  It gets new
+     * selectors, because one selector can be used for both ends, or in the displayed and the full score.
+     * @param renumber gives the new number for a measure number
+     */
+    private static renumberModifier;
+    /**
      * Change the measure numbers of the endings (voltas) in this staff.  Call it when a measure is added or
      * deleted: an ending is kept in the measure it starts in, but it has the numbers of its measures too.
      * @param renumber gives the new number for a measure number

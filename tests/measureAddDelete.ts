@@ -2,7 +2,8 @@
  * Headless checks for what moves when a measure is added or deleted before it:
  * - the displayed score has its own copy of each slur, hairpin and so on, so that adding a measure to
  *   both scores moves each one once;
- * - an ending (volta) stays over the same measures.
+ * - an ending (volta) stays over the same measures;
+ * - text brackets stay on their notes.
  *
  * Run with: npm run test:measure-add-delete
  */
@@ -182,6 +183,35 @@ expectEndings('E12 several changes', (score) => {
   score.addMeasure(0);
   const ending = score.staves[0].measures[4].getNthEndings()[0];
   check('E15 an ending without selectors moves too', ending?.startBar === 4 && ending?.endBar === 5 && ending?.startSelector === null);
+}
+
+// ---- text brackets ----
+/** 'a-b' for the measures each staff modifier starts and ends in */
+const spans = (mods: StaffModifierBase[]): string => mods.map((mod) => `${mod.startSelector.measure}-${mod.endSelector.measure}`).join();
+const expectSpan = (name: string, ctor: string, from: number, to: number, change: (score: SmoScore) => void, expected: string) => {
+  const score = buildScore(1, 8);
+  const mod = makers[ctor](selector(0, from, 0), selector(0, to, 1));
+  score.staves[0].addStaffModifier(mod);
+  change(score);
+  const found = spans(score.staves[0].renderableModifiers);
+  check(name, found === expected, `${found}, expected ${expected}`);
+};
+expectSpan('B1 a text bracket moves when a measure is added before it', 'SmoStaffTextBracket', 4, 5, (score) => score.addMeasure(1), '5-6');
+expectSpan('B2 and when one is added just before it', 'SmoStaffTextBracket', 4, 5, (score) => score.addMeasure(4), '5-6');
+expectSpan('B3 it stays when a measure is added after it', 'SmoStaffTextBracket', 4, 5, (score) => score.addMeasure(6), '4-5');
+expectSpan('B4 it moves when a measure is deleted before it', 'SmoStaffTextBracket', 4, 5, (score) => score.deleteMeasure(0), '3-4');
+expectSpan('B5 it goes when the measure it starts in is deleted', 'SmoStaffTextBracket', 4, 5, (score) => score.deleteMeasure(4), '');
+expectSpan('B6 and when the measure it ends in is deleted', 'SmoStaffTextBracket', 4, 5, (score) => score.deleteMeasure(5), '');
+expectSpan('B7 it stays when a measure is deleted after it', 'SmoStaffTextBracket', 4, 5, (score) => score.deleteMeasure(7), '4-5');
+{
+  // the view gives both scores copies of one bracket, and a copy has the selectors of the original
+  const store = buildScore(1, 8);
+  const shown = displayCopy(store);
+  const bracket = makers.SmoStaffTextBracket(selector(0, 4, 0), selector(0, 4, 2)) as SmoStaffTextBracket;
+  [shown, store].forEach((score) => score.staves[0].addTextBracket(bracket));
+  [shown, store].forEach((score) => score.addMeasure(0));
+  check('B8 a bracket that was added to both scores moves once in each', spans(store.staves[0].textBrackets) === '5-5' && spans(shown.staves[0].textBrackets) === '5-5',
+    `${spans(store.staves[0].textBrackets)} ${spans(shown.staves[0].textBrackets)}`);
 }
 
 console.log(failures === 0 ? 'All checks passed' : `${failures} checks failed`);

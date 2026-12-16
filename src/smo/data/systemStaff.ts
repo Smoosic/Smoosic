@@ -1050,6 +1050,15 @@ export class SmoSystemStaff implements SmoObjectParams {
     this._setRenderableModifiers(mods);
   }
   /**
+   * Change the measure numbers of a slur, hairpin, text bracket or other staff modifier.  It gets new
+   * selectors, because one selector can be used for both ends, or in the displayed and the full score.
+   * @param renumber gives the new number for a measure number
+   */
+  private static renumberModifier(mod: StaffModifierBase, renumber: (measureIndex: number) => number) {
+    mod.startSelector = { ...mod.startSelector, measure: renumber(mod.startSelector.measure) };
+    mod.endSelector = { ...mod.endSelector, measure: renumber(mod.endSelector.measure) };
+  }
+  /**
    * Change the measure numbers of the endings (voltas) in this staff.  Call it when a measure is added or
    * deleted: an ending is kept in the measure it starts in, but it has the numbers of its measures too.
    * @param renumber gives the new number for a measure number
@@ -1082,18 +1091,10 @@ export class SmoSystemStaff implements SmoObjectParams {
     this.tabStaves.forEach((ts) => {
       ts.endSelector.measure = this.measures.length - 1;
     });
-    const sm: StaffModifierBase[] = [];
-    this.modifiers.forEach((mod) => {
-      // Bug: if we are deleting a measure before the selector, change the measure number.
-      if (mod.startSelector.measure !== index && mod.endSelector.measure !== index) {
-        if (index < mod.startSelector.measure) {
-          mod.startSelector.measure -= 1;
-        }
-        if (index < mod.endSelector.measure) {
-          mod.endSelector.measure -= 1;
-        }
-        sm.push(mod);
-      }
+    const renumber = (measureIndex: number) => measureIndex >= index && measureIndex > 0 ? measureIndex - 1 : measureIndex;
+    this.removeModifiersInMeasure(index);
+    this.renderableModifiers.forEach((mod) => {
+      SmoSystemStaff.renumberModifier(mod, renumber);
     });
     const instMap: Record<number, SmoInstrument> = {};
     SmoSystemStaff.getStaffInstrumentArray(this.measureInstrumentMap).forEach((mm) => {
@@ -1106,10 +1107,9 @@ export class SmoSystemStaff implements SmoObjectParams {
       instMap[mm.instrument.startSelector.measure] = new SmoInstrument(mm.instrument);
     });
     this.measures = nm;
-    this.modifiers = sm;
     // An ending that ends in the deleted measure now ends in the one before.  An ending that starts
     // in it is gone with it.
-    this.renumberEndings((measureIndex) => measureIndex >= index && measureIndex > 0 ? measureIndex - 1 : measureIndex);
+    this.renumberEndings(renumber);
     this.numberMeasures();
   }
 
@@ -1171,21 +1171,16 @@ export class SmoSystemStaff implements SmoObjectParams {
     if (index === 0 && this.measures.length) {
       measure.setMeasureNumber(this.measures[0].measureNumber);
     }
+    const renumber = (measureIndex: number) => measureIndex >= index ? measureIndex + 1 : measureIndex;
     // A measure added inside an ending makes the ending longer
-    this.renumberEndings((measureIndex) => measureIndex >= index ? measureIndex + 1 : measureIndex);
+    this.renumberEndings(renumber);
     if (index >= this.measures.length) {
       this.measures.push(measure);
     } else {
       this.measures.splice(index, 0, measure);
     }
-    const modifiers = this.modifiers.filter((mod) => mod.startSelector.measure >= index);
-    modifiers.forEach((mod) => {
-      if (mod.startSelector.measure < this.measures.length) {
-        mod.startSelector.measure += 1;
-      }
-      if (mod.endSelector.measure < this.measures.length) {
-        mod.endSelector.measure += 1;
-      }
+    this.renderableModifiers.filter((mod) => mod.startSelector.measure >= index).forEach((mod) => {
+      SmoSystemStaff.renumberModifier(mod, renumber);
     });
     // If there is a tab stave, it should extend the length of the stave.
     this.tabStaves.forEach((ts) => {
