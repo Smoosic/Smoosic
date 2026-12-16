@@ -277,6 +277,8 @@ export declare class SmoSystemStaff implements SmoObjectParams {
      * @param ostaff the same staff in the full score
      */
     syncStaffModifiers(measureIndex: number, ostaff: SmoSystemStaff): void;
+    /** Every place a staff modifier has: its ends, and the places inside a pedal marking where the pedal is released */
+    private static placesOf;
     /**
      * Change the measure numbers of a slur, hairpin, text bracket or other staff modifier.  It gets new
      * selectors, because one selector can be used for both ends, or in the displayed and the full score.

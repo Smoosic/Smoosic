@@ -11,7 +11,7 @@ import { SmoMusic } from './music';
 import { SmoMeasure, SmoMeasureParamsSer } from './measure';
 import { SmoMeasureFormat, SmoRehearsalMark, SmoRehearsalMarkParams, SmoTempoParams, SmoVolta, SmoBarline } from './measureModifiers';
 import { SmoInstrumentParams, StaffModifierBase, SmoInstrument, SmoInstrumentMeasure, SmoInstrumentStringParams, SmoInstrumentNumParams, 
-  SmoTie, SmoStaffTextBracket, SmoStaffTextBracketParamsSer, 
+  SmoTie, SmoPedalMarking, SmoStaffTextBracket, SmoStaffTextBracketParamsSer, 
   StaffModifierBaseSer, SmoTabStave, SmoStaffHairpin, TieLine,
   SmoInstrumentBooleanParams } from './staffModifiers';
 import { SmoPartInfo, SmoPartInfoParamsSer } from './partInfo';
@@ -1036,8 +1036,7 @@ export class SmoSystemStaff implements SmoObjectParams {
     const mods = this.renderableModifiers.filter((mod) => !startsHere(mod));
     ostaff.renderableModifiers.filter(startsHere).forEach((modifier) => {
       const copy = StaffModifierBase.cloneWithId(modifier);
-      copy.startSelector.staff = this.staffId;
-      copy.endSelector.staff = this.staffId;
+      SmoSystemStaff.placesOf(copy).forEach((selector) => { selector.staff = this.staffId; });
       copy.associatedStaff = this.staffId;
       // What is on the screen stays there until it is drawn again
       const current = displayed.find((mod) => mod.attrs.id === modifier.attrs.id);
@@ -1049,14 +1048,24 @@ export class SmoSystemStaff implements SmoObjectParams {
     });
     this._setRenderableModifiers(mods);
   }
+  /** Every place a staff modifier has: its ends, and the places inside a pedal marking where the pedal is released */
+  private static placesOf(mod: StaffModifierBase): SmoSelector[] {
+    const releases = mod.ctor === 'SmoPedalMarking' ? (mod as SmoPedalMarking).releases : [];
+    return [mod.startSelector, mod.endSelector].concat(releases);
+  }
   /**
    * Change the measure numbers of a slur, hairpin, text bracket or other staff modifier.  It gets new
    * selectors, because one selector can be used for both ends, or in the displayed and the full score.
    * @param renumber gives the new number for a measure number
    */
   private static renumberModifier(mod: StaffModifierBase, renumber: (measureIndex: number) => number) {
-    mod.startSelector = { ...mod.startSelector, measure: renumber(mod.startSelector.measure) };
-    mod.endSelector = { ...mod.endSelector, measure: renumber(mod.endSelector.measure) };
+    const moved = (selector: SmoSelector) => ({ ...selector, measure: renumber(selector.measure) });
+    mod.startSelector = moved(mod.startSelector);
+    mod.endSelector = moved(mod.endSelector);
+    if (mod.ctor === 'SmoPedalMarking') {
+      const pedal = mod as SmoPedalMarking;
+      pedal.releases = pedal.releases.map(moved);
+    }
   }
   /**
    * Change the measures the instruments of this staff start in.  Call it when a measure has been added or
@@ -1120,6 +1129,10 @@ export class SmoSystemStaff implements SmoObjectParams {
     const renumber = (measureIndex: number) => measureIndex >= index && measureIndex > 0 ? measureIndex - 1 : measureIndex;
     this.removeModifiersInMeasure(index);
     this.renderableModifiers.forEach((mod) => {
+      if (mod.ctor === 'SmoPedalMarking') {
+        const pedal = mod as SmoPedalMarking;
+        pedal.releases = pedal.releases.filter((selector) => selector.measure !== index);
+      }
       SmoSystemStaff.renumberModifier(mod, renumber);
     });
     this.measures = nm;

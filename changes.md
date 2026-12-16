@@ -9,6 +9,7 @@ Adding or deleting a measure moves slurs and endings to the right place.
   * A measure added inside an ending makes it longer. Deleting its last measure makes it shorter. An ending still goes when the measure it starts in is deleted.
 * **Text brackets** move with their notes when a measure is added or deleted before them. A bracket goes when the measure it starts or ends in is deleted, as slurs do.
 * **A measure added inside** a slur, tie, hairpin or text bracket makes it longer, so both ends stay on their notes. Before, it ended in the new measure, or a measure too early.
+  * The places inside a pedal marking where the pedal is released move with their notes too.
 * **Instrument changes** stay at the same measure of the music when a measure is added or deleted before them.
   * A new measure has the instrument of the measure it copies its clef and key from.
   * If the measure an instrument starts in is deleted, the instrument starts in the next one. It goes with its last measure.

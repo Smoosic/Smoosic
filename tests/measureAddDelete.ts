@@ -15,7 +15,7 @@
  */
 import { SmoScore } from '../src/smo/data/score';
 import { SmoSystemStaff } from '../src/smo/data/systemStaff';
-import { SmoInstrument, SmoSlur, SmoTie, SmoStaffHairpin, SmoStaffTextBracket, StaffModifierBase,
+import { SmoInstrument, SmoSlur, SmoTie, SmoStaffHairpin, SmoStaffTextBracket, SmoPedalMarking, StaffModifierBase,
   staffModifierDynamicCtorInit } from '../src/smo/data/staffModifiers';
 import { SmoMeasureFormat, SmoVolta, measureModifierDynamicCtorInit } from '../src/smo/data/measureModifiers';
 import { scoreModifierDynamicCtorInit } from '../src/smo/data/scoreModifiers';
@@ -239,6 +239,34 @@ expectSpan('B7 it stays when a measure is deleted after it', 'SmoStaffTextBracke
   score.addMeasure(0);
   check('S7 one that starts and ends with the same selector moves once', spans(score.staves[0].modifiers) === '5-5', spans(score.staves[0].modifiers));
   check('S7 and the selector it was made with is left alone', same.measure === 4, `${same.measure}`);
+}
+
+// ---- the places in a pedal marking where the pedal is released and pressed again ----
+{
+  const releases = (score: SmoScore): string => (score.staves[0].modifiers[0] as SmoPedalMarking).releases.map((rr) => rr.measure).join();
+  const withPedal = (): SmoScore => {
+    const score = buildScore(1, 8);
+    score.staves[0].addStaffModifier(new SmoPedalMarking({ ...SmoPedalMarking.defaults,
+      startSelector: selector(0, 1, 0), endSelector: selector(0, 6, 1), releases: [selector(0, 2, 2), selector(0, 4, 0)] }));
+    return score;
+  };
+  const expectReleases = (name: string, change: (score: SmoScore) => void, expected: string) => {
+    const score = withPedal();
+    change(score);
+    check(name, releases(score) === expected, `${releases(score)}, expected ${expected}`);
+  };
+  expectReleases('P1 they move when a measure is added before the marking', (score) => score.addMeasure(0), '3,5');
+  expectReleases('P2 the ones after a measure that is added inside it move', (score) => score.addMeasure(3), '2,5');
+  expectReleases('P3 they move when a measure is deleted before the marking', (score) => score.deleteMeasure(0), '1,3');
+  expectReleases('P4 one goes with its measure', (score) => score.deleteMeasure(4), '2');
+  expectReleases('P5 they stay when a measure is added after the marking', (score) => score.addMeasure(7), '2,4');
+  const store = withPedal();
+  const part = buildScore(1, 8);
+  store.staves[0].modifiers[0].startSelector.staff = 2;
+  part.staves[0].syncStaffModifiers(1, store.staves[0]);
+  const shown = part.staves[0].modifiers[0] as SmoPedalMarking;
+  check('P6 the displayed score has them on its own staff, and its own copies', releases(part) === '2,4' && shown.releases.every((rr) => rr.staff === 0) &&
+    shown.releases !== (store.staves[0].modifiers[0] as SmoPedalMarking).releases);
 }
 
 // ---- instrument changes ----
