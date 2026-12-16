@@ -1226,7 +1226,7 @@ export class SmoScore {
       if (nmeasure.voices.length <= nmeasure.getActiveVoice()) {
         nmeasure.setActiveVoice(0);
       }
-      staff.addMeasure(measureIndex, nmeasure);
+      staff.addMeasure(measureIndex, nmeasure, prototypeIndex);
     }
     // Update offsets for score modifiers that have a selector
     this.textGroups.forEach((tg: SmoTextGroup) => {

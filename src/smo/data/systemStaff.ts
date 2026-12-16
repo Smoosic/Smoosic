@@ -1059,6 +1059,32 @@ export class SmoSystemStaff implements SmoObjectParams {
     mod.endSelector = { ...mod.endSelector, measure: renumber(mod.endSelector.measure) };
   }
   /**
+   * Change the measures the instruments of this staff start in.  Call it when a measure has been added or
+   * deleted.  Each instrument goes on to the measure before the next one starts, the last one to the end.
+   *
+   * The instruments get new selectors, which are worked out from the measures they start in: the displayed
+   * and the full score can have the same instrument.
+   * @param newStart gives the new number for the measure an instrument starts in
+   */
+  private renumberInstruments(newStart: (start: number) => number) {
+    const instruments: Record<number, SmoInstrument> = {};
+    // In the order of the measures.  If two instruments come to start in the same one, the later stays.
+    SmoSystemStaff.getStaffInstrumentArray(this.measureInstrumentMap).forEach((entry) => {
+      const start = newStart(entry.measureIndex);
+      if (start < this.measures.length) {
+        instruments[start] = this.measureInstrumentMap[entry.measureIndex];
+      }
+    });
+    const starts = Object.keys(instruments).map((key) => parseInt(key, 10));
+    starts.forEach((start, ix) => {
+      const end = ix + 1 < starts.length ? starts[ix + 1] - 1 : this.measures.length - 1;
+      const instrument = instruments[start];
+      instrument.startSelector = { ...instrument.startSelector, measure: start };
+      instrument.endSelector = { ...instrument.endSelector, measure: end };
+    });
+    this.measureInstrumentMap = instruments;
+  }
+  /**
    * Change the measure numbers of the endings (voltas) in this staff.  Call it when a measure is added or
    * deleted: an ending is kept in the measure it starts in, but it has the numbers of its measures too.
    * @param renumber gives the new number for a measure number
@@ -1096,20 +1122,13 @@ export class SmoSystemStaff implements SmoObjectParams {
     this.renderableModifiers.forEach((mod) => {
       SmoSystemStaff.renumberModifier(mod, renumber);
     });
-    const instMap: Record<number, SmoInstrument> = {};
-    SmoSystemStaff.getStaffInstrumentArray(this.measureInstrumentMap).forEach((mm) => {
-      if (mm.instrument.startSelector.measure > index || mm.instrument.startSelector.measure > this.measures.length - 1) {
-        mm.instrument.startSelector.measure -= 1;
-      }
-      if (mm.instrument.endSelector.measure > index || mm.instrument.endSelector.measure > this.measures.length - 1) {
-        mm.instrument.endSelector.measure -= 1;
-      }
-      instMap[mm.instrument.startSelector.measure] = new SmoInstrument(mm.instrument);
-    });
     this.measures = nm;
     // An ending that ends in the deleted measure now ends in the one before.  An ending that starts
     // in it is gone with it.
     this.renumberEndings(renumber);
+    // An instrument that starts in the deleted measure starts in the next one now.  If that has an
+    // instrument of its own, the instrument is gone.
+    this.renumberInstruments((start) => start > index ? start - 1 : start);
     this.numberMeasures();
   }
 
@@ -1164,10 +1183,15 @@ export class SmoSystemStaff implements SmoObjectParams {
     this.addMeasure(index, measure);
   }
 
-  // ## addMeasure
-  // ## Description:
-  // Add the measure at the specified index, splicing the array as required.
-  addMeasure(index: number, measure: SmoMeasure) {
+  /**
+   * Add the measure at the specified index, splicing the array as required.
+   * @param index
+   * @param measure
+   * @param prototypeIndex the measure that `measure` has its settings from.  It has the instrument of that
+   * measure.  By default, it is the measure that is at index now (or the last one, if there is none),
+   * as in {@link SmoScore.addMeasure}.
+   */
+  addMeasure(index: number, measure: SmoMeasure, prototypeIndex?: number) {
     if (index === 0 && this.measures.length) {
       measure.setMeasureNumber(this.measures[0].measureNumber);
     }
@@ -1183,6 +1207,8 @@ export class SmoSystemStaff implements SmoObjectParams {
     this.renderableModifiers.forEach((mod) => {
       SmoSystemStaff.renumberModifier(mod, renumber);
     });
+    const likePrevious = typeof (prototypeIndex) === 'number' && prototypeIndex < index;
+    this.renumberInstruments((start) => start > index || (start === index && likePrevious) ? start + 1 : start);
     // If there is a tab stave, it should extend the length of the stave.
     this.tabStaves.forEach((ts) => {
         ts.endSelector.measure = this.measures.length - 1;

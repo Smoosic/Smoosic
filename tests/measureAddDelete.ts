@@ -4,7 +4,8 @@
  *   both scores moves each one once;
  * - an ending (volta) stays over the same measures;
  * - text brackets stay on their notes;
- * - a measure added inside a slur, hairpin and so on makes it longer.
+ * - a measure added inside a slur, hairpin and so on makes it longer;
+ * - an instrument keeps its measures.
  *
  * Run with: npm run test:measure-add-delete
  */
@@ -15,7 +16,7 @@ import { SmoInstrument, SmoSlur, SmoTie, SmoStaffHairpin, SmoStaffTextBracket, S
 import { SmoVolta, measureModifierDynamicCtorInit } from '../src/smo/data/measureModifiers';
 import { scoreModifierDynamicCtorInit } from '../src/smo/data/scoreModifiers';
 import { noteModifierDynamicCtorInit } from '../src/smo/data/noteModifiers';
-import { SmoSelector } from '../src/smo/xform/selections';
+import { SmoSelection, SmoSelector } from '../src/smo/xform/selections';
 import { SmoOperation } from '../src/smo/xform/operations';
 
 noteModifierDynamicCtorInit();
@@ -234,6 +235,74 @@ expectSpan('B7 it stays when a measure is deleted after it', 'SmoStaffTextBracke
   score.addMeasure(0);
   check('S7 one that starts and ends with the same selector moves once', spans(score.staves[0].modifiers) === '5-5', spans(score.staves[0].modifiers));
   check('S7 and the selector it was made with is left alone', same.measure === 4, `${same.measure}`);
+}
+
+// ---- instrument changes ----
+/** 8 measures: an instrument in C, and from the measures given a clarinet in Bb */
+const withClarinet = (from: number, to: number): SmoScore => {
+  const score = buildScore(1, 8);
+  changeTo(score, from, to, clarinet());
+  return score;
+};
+const clarinet = (): SmoInstrument => new SmoInstrument({ ...SmoInstrument.defaults, instrumentName: 'Clarinet', instrument: 'clarinet', keyOffset: 2 });
+const changeTo = (score: SmoScore, from: number, to: number, instrument: SmoInstrument) => {
+  const selections: SmoSelection[] = [];
+  for (let i = from; i <= to; ++i) {
+    selections.push(SmoSelection.measureSelection(score, 0, i)!);
+  }
+  SmoOperation.changeInstrument(instrument, score, selections);
+};
+/** 'C0-3 B4-7' for the instruments of the staff, after checking that each measure is transposed like its instrument */
+const instruments = (score: SmoScore): string => {
+  const staff = score.staves[0];
+  const rv = SmoSystemStaff.getStaffInstrumentArray(staff.measureInstrumentMap).map((entry) => {
+    const start = entry.instrument.startSelector.measure;
+    return `${entry.instrument.keyOffset === 2 ? 'B' : 'C'}${start}-${entry.instrument.endSelector.measure}${start === entry.measureIndex ? '' : ` (kept at ${entry.measureIndex})`}`;
+  }).join(' ');
+  const wrong = staff.measures.map((measure, index) => index).filter((index) =>
+    staff.measures[index].transposeIndex !== staff.getStaffInstrument(index)?.keyOffset);
+  return rv + (wrong.length ? ` (measures ${wrong.join()} are transposed for another instrument)` : '');
+};
+const expectInstruments = (name: string, from: number, to: number, change: (score: SmoScore) => void, expected: string) => {
+  const score = withClarinet(from, to);
+  change(score);
+  const found = instruments(score);
+  const again = instruments(displayCopy(score));
+  check(name, found === expected && again === expected, `${found}, after a save and load ${again}, expected ${expected}`);
+};
+expectInstruments('I1 the instruments are where they were put', 4, 7, () => { }, 'C0-3 B4-7');
+expectInstruments('I2 a measure added before the change', 4, 7, (score) => score.addMeasure(1), 'C0-4 B5-8');
+expectInstruments('I3 a measure added at the start has the first instrument', 4, 7, (score) => score.addMeasure(0), 'C0-4 B5-8');
+expectInstruments('I4 a measure added at the change copies the measure after it, so it has that instrument', 4, 7, (score) => score.addMeasure(4), 'C0-3 B4-8');
+expectInstruments('I5 unless it is made to copy the measure before it', 4, 7, (score) => score.addMeasure(4, 3), 'C0-4 B5-8');
+expectInstruments('I6 a measure added after the change', 4, 7, (score) => score.addMeasure(6), 'C0-3 B4-8');
+expectInstruments('I7 a measure added at the end', 4, 7, (score) => score.addMeasure(8), 'C0-3 B4-8');
+expectInstruments('I8 a measure deleted before the change', 4, 7, (score) => score.deleteMeasure(0), 'C0-2 B3-6');
+expectInstruments('I9 the measure before the change deleted', 4, 7, (score) => score.deleteMeasure(3), 'C0-2 B3-6');
+expectInstruments('I10 the measure of the change deleted: the next one starts the instrument', 4, 7, (score) => score.deleteMeasure(4), 'C0-3 B4-6');
+expectInstruments('I11 an instrument goes with its only measure', 7, 7, (score) => score.deleteMeasure(7), 'C0-6');
+expectInstruments('I12 also at the start of the score', 1, 7, (score) => score.deleteMeasure(0), 'B0-6');
+expectInstruments('I13 a second change moves too', 2, 7, (score) => {
+  changeTo(score, 5, 7, new SmoInstrument(SmoInstrument.defaults));
+  score.addMeasure(0);
+}, 'C0-2 B3-5 C6-8');
+expectInstruments('I13 an instrument goes with its only measure, between two others', 3, 7, (score) => {
+  changeTo(score, 4, 7, new SmoInstrument({ ...SmoInstrument.defaults, instrumentName: 'Organ', instrument: 'organ' }));
+  score.deleteMeasure(3);
+}, 'C0-2 C3-6');
+expectInstruments('I14 several changes', 4, 7, (score) => {
+  score.addMeasure(0);
+  score.addMeasure(2);
+  score.deleteMeasure(1);
+}, 'C0-4 B5-8');
+{
+  // the view gives both scores the same instrument
+  const store = buildScore(1, 8);
+  const shown = displayCopy(store);
+  const instrument = clarinet();
+  [shown, store].forEach((score) => changeTo(score, 4, 7, instrument));
+  [shown, store].forEach((score) => score.addMeasure(0));
+  check('I15 an instrument that is in both scores moves once', instruments(store) === 'C0-4 B5-8' && instruments(shown) === 'C0-4 B5-8', `${instruments(store)}, ${instruments(shown)}`);
 }
 
 console.log(failures === 0 ? 'All checks passed' : `${failures} checks failed`);

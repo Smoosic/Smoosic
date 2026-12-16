@@ -284,6 +284,15 @@ export declare class SmoSystemStaff implements SmoObjectParams {
      */
     private static renumberModifier;
     /**
+     * Change the measures the instruments of this staff start in.  Call it when a measure has been added or
+     * deleted.  Each instrument goes on to the measure before the next one starts, the last one to the end.
+     *
+     * The instruments get new selectors, which are worked out from the measures they start in: the displayed
+     * and the full score can have the same instrument.
+     * @param newStart gives the new number for the measure an instrument starts in
+     */
+    private renumberInstruments;
+    /**
      * Change the measure numbers of the endings (voltas) in this staff.  Call it when a measure is added or
      * deleted: an ending is kept in the measure it starts in, but it has the numbers of its measures too.
      * @param renumber gives the new number for a measure number
@@ -294,5 +303,13 @@ export declare class SmoSystemStaff implements SmoObjectParams {
     _updateKeySignatures(): void;
     numberMeasures(): void;
     addDefaultMeasure(index: number, params: SmoMeasure): void;
-    addMeasure(index: number, measure: SmoMeasure): void;
+    /**
+     * Add the measure at the specified index, splicing the array as required.
+     * @param index
+     * @param measure
+     * @param prototypeIndex the measure that `measure` has its settings from.  It has the instrument of that
+     * measure.  By default, it is the measure that is at index now (or the last one, if there is none),
+     * as in {@link SmoScore.addMeasure}.
+     */
+    addMeasure(index: number, measure: SmoMeasure, prototypeIndex?: number): void;
 }
