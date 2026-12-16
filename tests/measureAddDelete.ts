@@ -8,7 +8,8 @@
  * - an instrument keeps its measures;
  * - a measure keeps its format;
  * - an ending is removed from every staff;
- * - changing the instrument of some measures leaves the others theirs.
+ * - changing the instrument of some measures leaves the others theirs;
+ * - a renumbered measure keeps its number.
  *
  * Run with: npm run test:measure-add-delete
  */
@@ -415,6 +416,49 @@ expectInstruments('C5 a measure added before a change in the middle', 2, 4, (sco
   check('C7 a copy of an instrument has selectors of its own', instrument.startSelector.measure === 2 && instrument.endSelector.measure === 4,
     `${instrument.startSelector.measure}-${instrument.endSelector.measure}`);
 }
+
+// ---- renumbered measures ----
+/** the numbers shown over the measures: in each staff, and after a save and load */
+const numbers = (score: SmoScore): string => {
+  const read = (from: SmoScore, staff: number) => from.staves[staff].measures.map((measure) => measure.measureNumber.displayMeasure + 1).join(' ');
+  const now = read(score, 0);
+  const others = [read(score, 1), read(displayCopy(score), 0), read(displayCopy(score), 1)];
+  return others.every((text) => text === now) ? now : `${now} but ${others.join(' and ')} in the second staff, and after a save and load`;
+};
+/** 7 measures with the numbers given to some of them, loaded from a saved score or not */
+const expectNumbers = (name: string, renumber: [number, number][], change: (score: SmoScore) => void, expected: string) => {
+  [false, true].forEach((loaded) => {
+    let score = buildScore(2, 7);
+    renumber.forEach(([index, value]) => score.updateRenumberingMap(index, value - 1));
+    if (loaded) {
+      score = displayCopy(score);
+    }
+    change(score);
+    check(`${name}${loaded ? ' (in a score that was loaded)' : ''}`, numbers(score) === expected, `${numbers(score)}, expected ${expected}`);
+  });
+};
+const second: [number, number][] = [[4, 1]];
+expectNumbers('N1 the numbers start again at the fifth measure', second, () => { }, '1 2 3 4 1 2 3');
+expectNumbers('N2 a measure added before it', second, (score) => score.addMeasure(0), '1 2 3 4 5 1 2 3');
+expectNumbers('N3 a measure added just before it goes on from the ones before', second, (score) => score.addMeasure(4), '1 2 3 4 5 1 2 3');
+expectNumbers('N4 a measure added after it', second, (score) => score.addMeasure(5), '1 2 3 4 1 2 3 4');
+expectNumbers('N5 a measure added at the end', second, (score) => score.addMeasure(7), '1 2 3 4 1 2 3 4');
+expectNumbers('N6 the first measure deleted', second, (score) => score.deleteMeasure(0), '1 2 3 1 2 3');
+expectNumbers('N7 a measure deleted before it', second, (score) => score.deleteMeasure(2), '1 2 3 1 2 3');
+expectNumbers('N8 the renumbered measure deleted: the next one has its number', second, (score) => score.deleteMeasure(4), '1 2 3 4 1 2');
+expectNumbers('N9 unless that has a number of its own', [[4, 1], [5, 20]], (score) => score.deleteMeasure(4), '1 2 3 4 20 21');
+expectNumbers('N10 a number goes with the last measure', [[6, 50]], (score) => score.deleteMeasure(6), '1 2 3 4 5 6');
+expectNumbers('N11 and does not come back', [[6, 50]], (score) => {
+  score.deleteMeasure(6);
+  score.addMeasure(6);
+}, '1 2 3 4 5 6 7');
+expectNumbers('N12 the score still starts with its number when a measure is added at the start', [[0, 0], [4, 1]], (score) => score.addMeasure(0), '0 1 2 3 4 1 2 3');
+expectNumbers('N13 and when the first one is deleted', [[0, 100]], (score) => score.deleteMeasure(0), '100 101 102 103 104 105');
+expectNumbers('N14 a score without renumbered measures', [], (score) => {
+  score.addMeasure(0);
+  score.addMeasure(3);
+  score.deleteMeasure(1);
+}, '1 2 3 4 5 6 7 8');
 
 console.log(failures === 0 ? 'All checks passed' : `${failures} checks failed`);
 process.exit(failures === 0 ? 0 : 1);

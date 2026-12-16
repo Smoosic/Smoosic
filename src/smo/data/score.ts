@@ -921,24 +921,34 @@ export class SmoScore {
     return score;
   }
   /**
-   * We have deleted a measure, update the renumber index to
-   * shuffle back.
-   * @param indexToDelete 
+   * Keep the numbers of renumbered measures with them, and number the measures again.  Call it when a
+   * measure has been added to the staves or deleted from them.
+   *
+   * The number of the first measure is the one the score starts with, so it stays at the start.  If a
+   * renumbered measure is deleted, the next one has its number, unless that has a number of its own.
+   * @param measureIndex the measure that was added or deleted
+   * @param toAdd true if it was added
    */
-  updateRenumberForAddDelete(indexToDelete: number, toAdd: boolean) {
-    if (!toAdd && indexToDelete === 0) {
-      return;
-    }
-    const maxIndex = this.staves[0].measures.length - 1;
-    const increment = toAdd ? 1 : -1;
-    for (var i = indexToDelete; i < maxIndex; ++i) {
-      if (typeof (this.renumberingMap[i]) === 'number') {
-        this.renumberingMap[i] = this.renumberingMap[i] + increment;
+  updateRenumberForAddDelete(measureIndex: number, toAdd: boolean) {
+    const renumberingMap: Record<number, number> = {};
+    // In the order of the measures, so if two numbers come to the same measure, the later stays
+    Object.keys(this.renumberingMap).forEach((key) => {
+      const ix = parseInt(key, 10);
+      let newIx = ix;
+      if (toAdd && ix > 0 && ix >= measureIndex) {
+        newIx = ix + 1;
+      } else if (!toAdd && ix > measureIndex) {
+        newIx = ix - 1;
       }
-    }
-    if (typeof (this.renumberingMap[maxIndex]) === 'number' && !toAdd) {
-      delete this.renumberingMap[maxIndex];
-    }
+      if (newIx < this.staves[0].measures.length) {
+        renumberingMap[newIx] = this.renumberingMap[ix];
+      }
+    });
+    this.renumberingMap = renumberingMap;
+    this.staves.forEach((staff) => {
+      staff.renumberingMap = renumberingMap;
+    });
+    this.numberStaves();
   }
 
   updateRenumberingMap(measureIndex: number, localIndex: number) {
@@ -1131,13 +1141,13 @@ export class SmoScore {
    * The defaults per staff may be different depending on the clef, key of the staff.
   */
   addDefaultMeasureWithNotes(measureIndex: number, parameters: SmoMeasureParams) {
-    this.updateRenumberForAddDelete(measureIndex, true);
     this.staves.forEach((staff) => {
       const defaultMeasure =
         SmoMeasure.getDefaultMeasureWithNotes(parameters);
       staff.addMeasure(measureIndex, defaultMeasure);
     });
     this.formattingManager?.updateForAddDelete(measureIndex, true);
+    this.updateRenumberForAddDelete(measureIndex, true);
   }
   getLocalMeasureIndex(measureIndex: number) {
     let maxKey = -1;
@@ -1246,7 +1256,6 @@ export class SmoScore {
       }
     });
     this.updateRenumberForAddDelete(measureIndex, true);
-    this.numberStaves();
   }
 
   /**
