@@ -1049,6 +1049,24 @@ export class SmoSystemStaff implements SmoObjectParams {
     });
     this._setRenderableModifiers(mods);
   }
+  /**
+   * Change the measure numbers of the endings (voltas) in this staff.  Call it when a measure is added or
+   * deleted: an ending is kept in the measure it starts in, but it has the numbers of its measures too.
+   * @param renumber gives the new number for a measure number
+   */
+  private renumberEndings(renumber: (measureIndex: number) => number) {
+    this.measures.forEach((measure) => {
+      measure.getNthEndings().forEach((ending) => {
+        ending.startBar = renumber(ending.startBar);
+        ending.endBar = renumber(ending.endBar);
+        [ending.startSelector, ending.endSelector].forEach((selector) => {
+          if (selector) {
+            selector.measure = renumber(selector.measure);
+          }
+        });
+      });
+    });
+  }
   // ### deleteMeasure
   // delete the measure, and any staff modifiers that start/end there.
   deleteMeasure(index: number) {
@@ -1089,6 +1107,9 @@ export class SmoSystemStaff implements SmoObjectParams {
     });
     this.measures = nm;
     this.modifiers = sm;
+    // An ending that ends in the deleted measure now ends in the one before.  An ending that starts
+    // in it is gone with it.
+    this.renumberEndings((measureIndex) => measureIndex >= index && measureIndex > 0 ? measureIndex - 1 : measureIndex);
     this.numberMeasures();
   }
 
@@ -1150,6 +1171,8 @@ export class SmoSystemStaff implements SmoObjectParams {
     if (index === 0 && this.measures.length) {
       measure.setMeasureNumber(this.measures[0].measureNumber);
     }
+    // A measure added inside an ending makes the ending longer
+    this.renumberEndings((measureIndex) => measureIndex >= index ? measureIndex + 1 : measureIndex);
     if (index >= this.measures.length) {
       this.measures.push(measure);
     } else {

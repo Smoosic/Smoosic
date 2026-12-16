@@ -5,6 +5,8 @@
 Adding or deleting a measure moves slurs and endings to the right place.
 
 * **Slurs, ties, hairpins and text brackets.** The displayed score has its own copy of each one. Before, a paste or an undo put the stored one in the displayed score, again each time. After that, adding a measure before a slur moved the stored slur several measures, and deleting one could lose it.
+* **Endings** stay over the same measures when a measure is added or deleted before them.
+  * A measure added inside an ending makes it longer. Deleting its last measure makes it shorter. An ending still goes when the measure it starts in is deleted.
 
 ## 12-18-2026
 Smoosic draws music with VexFlow 5 (GitHub issues #91 and #58).

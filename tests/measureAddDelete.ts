@@ -1,7 +1,8 @@
 /**
  * Headless checks for what moves when a measure is added or deleted before it:
  * - the displayed score has its own copy of each slur, hairpin and so on, so that adding a measure to
- *   both scores moves each one once.
+ *   both scores moves each one once;
+ * - an ending (volta) stays over the same measures.
  *
  * Run with: npm run test:measure-add-delete
  */
@@ -9,10 +10,11 @@ import { SmoScore } from '../src/smo/data/score';
 import { SmoSystemStaff } from '../src/smo/data/systemStaff';
 import { SmoInstrument, SmoSlur, SmoTie, SmoStaffHairpin, SmoStaffTextBracket, StaffModifierBase,
   staffModifierDynamicCtorInit } from '../src/smo/data/staffModifiers';
-import { measureModifierDynamicCtorInit } from '../src/smo/data/measureModifiers';
+import { SmoVolta, measureModifierDynamicCtorInit } from '../src/smo/data/measureModifiers';
 import { scoreModifierDynamicCtorInit } from '../src/smo/data/scoreModifiers';
 import { noteModifierDynamicCtorInit } from '../src/smo/data/noteModifiers';
 import { SmoSelector } from '../src/smo/xform/selections';
+import { SmoOperation } from '../src/smo/xform/operations';
 
 noteModifierDynamicCtorInit();
 measureModifierDynamicCtorInit();
@@ -121,6 +123,65 @@ Object.keys(makers).forEach((ctor) => {
   const ids = shown.staves[0].modifiers.map((mod) => mod.attrs.id);
   check('M9 one that was removed goes, and a new one comes', ids.length === 2 && ids.indexOf(gone.attrs.id) < 0 && ids.indexOf(added.attrs.id) >= 0, ids.join());
   check('M9 one that starts in another measure is left alone', shown.staves[0].modifiers[0] === untouched);
+}
+
+// ---- endings ----
+/** 'a-b' for the measures each ending says it is over, after checking that it agrees with where it is */
+const endings = (score: SmoScore, staff: number = 0): string => {
+  const rv: string[] = [];
+  score.staves[staff].measures.forEach((measure, index) => {
+    measure.getNthEndings().forEach((ending) => {
+      const agrees = ending.startBar === index && ending.startSelector?.measure === ending.startBar && ending.endSelector?.measure === ending.endBar;
+      rv.push(`${ending.startBar}-${ending.endBar}${agrees ? '' : ` (in ${index}, selectors ${ending.startSelector?.measure}-${ending.endSelector?.measure})`}`);
+    });
+  });
+  return rv.join();
+};
+const withEndings = (): SmoScore => {
+  const score = buildScore(2, 10);
+  [[4, 5, 1], [6, 6, 2]].forEach(([startBar, endBar, number]) => {
+    SmoOperation.addEnding(score, new SmoVolta({ ...SmoVolta.defaults, startBar, endBar, number }));
+  });
+  return score;
+};
+const expectEndings = (name: string, change: (score: SmoScore) => void, expected: string) => {
+  const score = withEndings();
+  change(score);
+  const found = [endings(score, 0), endings(score, 1)];
+  check(name, found.every((text) => text === expected), `${found.join(' and ')}, expected ${expected}`);
+};
+expectEndings('E1 the endings are where they were put', () => { }, '4-5,6-6');
+expectEndings('E2 a measure added before them', (score) => score.addMeasure(1), '5-6,7-7');
+expectEndings('E3 a measure added just before the first one is not in it', (score) => score.addMeasure(4), '5-6,7-7');
+expectEndings('E4 a measure added inside an ending makes it longer', (score) => score.addMeasure(5), '4-6,7-7');
+expectEndings('E5 a measure added between two endings', (score) => score.addMeasure(6), '4-5,7-7');
+expectEndings('E6 a measure added after them', (score) => score.addMeasure(7), '4-5,6-6');
+expectEndings('E7 a measure added at the end', (score) => score.addMeasure(10), '4-5,6-6');
+expectEndings('E8 a measure deleted before them', (score) => score.deleteMeasure(0), '3-4,5-5');
+expectEndings('E9 the last measure of an ending deleted makes it shorter', (score) => score.deleteMeasure(5), '4-4,5-5');
+expectEndings('E10 an ending goes with the measure it starts in', (score) => score.deleteMeasure(4), '5-5');
+expectEndings('E11 a measure deleted after them', (score) => score.deleteMeasure(8), '4-5,6-6');
+expectEndings('E12 several changes', (score) => {
+  score.addMeasure(0);
+  score.addMeasure(0);
+  score.deleteMeasure(1);
+  score.addMeasure(6);
+}, '5-7,8-8');
+{
+  const score = withEndings();
+  score.addMeasure(2);
+  const again = displayCopy(score);
+  check('E13 they are the same after a save and load', endings(again) === '5-6,7-7', endings(again));
+  SmoOperation.removeEnding(score, score.staves[0].measures[5].getNthEndings()[0]);
+  check('E14 an ending that has moved can still be removed', endings(score) === '7-7', endings(score));
+}
+{
+  // an ending from a file that has no selectors
+  const score = buildScore(1, 6);
+  score.staves[0].measures[3].addNthEnding(new SmoVolta({ ...SmoVolta.defaults, startBar: 3, endBar: 4 }));
+  score.addMeasure(0);
+  const ending = score.staves[0].measures[4].getNthEndings()[0];
+  check('E15 an ending without selectors moves too', ending?.startBar === 4 && ending?.endBar === 5 && ending?.startSelector === null);
 }
 
 console.log(failures === 0 ? 'All checks passed' : `${failures} checks failed`);

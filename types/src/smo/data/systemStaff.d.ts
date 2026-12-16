@@ -277,6 +277,12 @@ export declare class SmoSystemStaff implements SmoObjectParams {
      * @param ostaff the same staff in the full score
      */
     syncStaffModifiers(measureIndex: number, ostaff: SmoSystemStaff): void;
+    /**
+     * Change the measure numbers of the endings (voltas) in this staff.  Call it when a measure is added or
+     * deleted: an ending is kept in the measure it starts in, but it has the numbers of its measures too.
+     * @param renumber gives the new number for a measure number
+     */
+    private renumberEndings;
     deleteMeasure(index: number): void;
     addKeySignature(measureIndex: number, key: string): void;
     _updateKeySignatures(): void;
