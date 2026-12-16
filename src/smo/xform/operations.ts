@@ -1743,7 +1743,6 @@ export class SmoOperation {
           split2.endSelector.measure = ar.instrument.endSelector.measure;
           instMap[split2.startSelector.measure] = split2;
         }
-        instMap[ar.instrument.startSelector.measure] = new SmoInstrument(ar.instrument);
       } else if (ar.instrument.endSelector.measure > measureEnd) {
         // overlap on right only
         const split1 = new SmoInstrument(ar.instrument);

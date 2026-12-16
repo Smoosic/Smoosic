@@ -7,7 +7,8 @@
  * - a measure added inside a slur, hairpin and so on makes it longer;
  * - an instrument keeps its measures;
  * - a measure keeps its format;
- * - an ending is removed from every staff.
+ * - an ending is removed from every staff;
+ * - changing the instrument of some measures leaves the others theirs.
  *
  * Run with: npm run test:measure-add-delete
  */
@@ -392,6 +393,27 @@ expectFormats('F7 also the first one', (score) => score.deleteMeasure(0), '3:14,
   check('R4 removing an ending leaves one without selectors alone', count() === '1,1', count());
   SmoOperation.removeEnding(score, score.staves[0].measures[8].getNthEndings()[0]);
   check('R5 which can be removed too', count() === '0,0', count());
+}
+
+// ---- changing the instrument of some measures ----
+expectInstruments('C1 a change in the middle: the first instrument goes on after it', 2, 4, () => { }, 'C0-1 B2-4 C5-7');
+expectInstruments('C2 a change at the start', 0, 2, () => { }, 'B0-2 C3-7');
+expectInstruments('C3 a change of every measure', 0, 7, () => { }, 'B0-7');
+expectInstruments('C4 a second change in the middle of the first', 2, 6, (score) => {
+  changeTo(score, 3, 4, new SmoInstrument({ ...SmoInstrument.defaults, instrumentName: 'Organ', instrument: 'organ' }));
+}, 'C0-1 B2-2 C3-4 B5-6 C7-7');
+expectInstruments('C5 a measure added before a change in the middle', 2, 4, (score) => score.addMeasure(0), 'C0-2 B3-5 C6-8');
+{
+  const store = buildScore(1, 8);
+  const shown = displayCopy(store);
+  const instrument = clarinet();
+  [shown, store].forEach((score) => changeTo(score, 2, 4, instrument));
+  check('C6 the same in both scores', instruments(store) === 'C0-1 B2-4 C5-7' && instruments(shown) === 'C0-1 B2-4 C5-7', `${instruments(store)}, ${instruments(shown)}`);
+  const copy = new SmoInstrument(instrument);
+  copy.startSelector.measure = 6;
+  copy.endSelector.measure = 6;
+  check('C7 a copy of an instrument has selectors of its own', instrument.startSelector.measure === 2 && instrument.endSelector.measure === 4,
+    `${instrument.startSelector.measure}-${instrument.endSelector.measure}`);
 }
 
 console.log(failures === 0 ? 'All checks passed' : `${failures} checks failed`);

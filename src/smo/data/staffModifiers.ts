@@ -365,8 +365,9 @@ export class SmoInstrument extends StaffModifierBase {
     this.midiInstrument = this.midiInstrumentDefault;
     this.usePercussionNoteheads = params.usePercussionNoteheads ?? false;
     this.enharmonicKey = params.enharmonicKey ?? false;
-    this.startSelector = params.startSelector;
-    this.endSelector = params.endSelector;
+    // Its own selectors: the parameters are often another instrument, which keeps its place
+    this.startSelector = { ...params.startSelector };
+    this.endSelector = { ...params.endSelector };
   }
   serialize(): SmoInstrumentParamsSer {
     const params: Partial<SmoInstrumentParamsSer> = {};
