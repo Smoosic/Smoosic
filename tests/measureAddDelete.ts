@@ -3,7 +3,8 @@
  * - the displayed score has its own copy of each slur, hairpin and so on, so that adding a measure to
  *   both scores moves each one once;
  * - an ending (volta) stays over the same measures;
- * - text brackets stay on their notes.
+ * - text brackets stay on their notes;
+ * - a measure added inside a slur, hairpin and so on makes it longer.
  *
  * Run with: npm run test:measure-add-delete
  */
@@ -212,6 +213,27 @@ expectSpan('B7 it stays when a measure is deleted after it', 'SmoStaffTextBracke
   [shown, store].forEach((score) => score.addMeasure(0));
   check('B8 a bracket that was added to both scores moves once in each', spans(store.staves[0].textBrackets) === '5-5' && spans(shown.staves[0].textBrackets) === '5-5',
     `${spans(store.staves[0].textBrackets)} ${spans(shown.staves[0].textBrackets)}`);
+}
+
+// ---- measures added inside a slur, hairpin... ----
+['SmoSlur', 'SmoStaffHairpin', 'SmoTie', 'SmoStaffTextBracket'].forEach((ctor) => {
+  expectSpan(`S1 ${ctor}: a measure added inside it makes it longer`, ctor, 2, 5, (score) => score.addMeasure(3), '2-6');
+  expectSpan(`S2 ${ctor}: also one just before the measure it ends in`, ctor, 2, 5, (score) => score.addMeasure(5), '2-6');
+  expectSpan(`S3 ${ctor}: one just before the measure it starts in moves it`, ctor, 2, 5, (score) => score.addMeasure(2), '3-6');
+  expectSpan(`S4 ${ctor}: one after it changes nothing`, ctor, 2, 5, (score) => score.addMeasure(6), '2-5');
+  expectSpan(`S5 ${ctor}: a measure deleted inside it makes it shorter`, ctor, 2, 5, (score) => score.deleteMeasure(4), '2-4');
+  expectSpan(`S6 ${ctor}: adding a measure and deleting it again changes nothing`, ctor, 2, 3, (score) => {
+    score.addMeasure(3);
+    score.deleteMeasure(3);
+  }, '2-3');
+});
+{
+  const score = buildScore(1, 8);
+  const same = selector(0, 4, 0);
+  score.staves[0].addStaffModifier(makers.SmoStaffHairpin(same, same));
+  score.addMeasure(0);
+  check('S7 one that starts and ends with the same selector moves once', spans(score.staves[0].modifiers) === '5-5', spans(score.staves[0].modifiers));
+  check('S7 and the selector it was made with is left alone', same.measure === 4, `${same.measure}`);
 }
 
 console.log(failures === 0 ? 'All checks passed' : `${failures} checks failed`);

@@ -451,8 +451,8 @@ export const rebarMeasures = (score: SmoScore, firstMeasure: number, lastMeasure
     }
   });
 
-  // 4. Staff modifiers (slurs, ties, hairpins...).  addMeasure has already moved the ones that start after
-  // the range.  The others are moved here: ends in the range go with their notes, ends after it move later.
+  // 4. Staff modifiers (slurs, ties, hairpins...).  addMeasure has already moved the ends that are after the
+  // range.  The ends in the range are moved here, with their notes.
   score.staves.forEach((staff, staffIndex) => {
     const placements: Record<string, Placement> = {};
     layouts[staffIndex].forEach((layout) => {
@@ -461,18 +461,9 @@ export const rebarMeasures = (score: SmoScore, firstMeasure: number, lastMeasure
       });
     });
     const remap = (mod: StaffModifierBase) => {
-      if (mod.startSelector.measure > lastMeasure) {
-        return; // moved by addMeasure
-      }
       const tie = mod.ctor === 'SmoTie';
-      const start = remapSelector(mod.startSelector, firstMeasure, lastMeasure, placements, tie ? 'last' : 'first');
-      let end = remapSelector(mod.endSelector, firstMeasure, lastMeasure, placements, tie ? 'first' : 'last');
-      if (end === mod.endSelector && end.measure > lastMeasure) {
-        end = JSON.parse(JSON.stringify(end));
-        end.measure += added;
-      }
-      mod.startSelector = start;
-      mod.endSelector = end;
+      mod.startSelector = remapSelector(mod.startSelector, firstMeasure, lastMeasure, placements, tie ? 'last' : 'first');
+      mod.endSelector = remapSelector(mod.endSelector, firstMeasure, lastMeasure, placements, tie ? 'first' : 'last');
     };
     staff.modifiers.forEach(remap);
     staff.textBrackets.forEach(remap);

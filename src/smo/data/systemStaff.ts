@@ -1172,14 +1172,15 @@ export class SmoSystemStaff implements SmoObjectParams {
       measure.setMeasureNumber(this.measures[0].measureNumber);
     }
     const renumber = (measureIndex: number) => measureIndex >= index ? measureIndex + 1 : measureIndex;
-    // A measure added inside an ending makes the ending longer
+    // A measure added inside a slur, an ending and so on makes it longer: each end stays where it was
+    // in the music.
     this.renumberEndings(renumber);
     if (index >= this.measures.length) {
       this.measures.push(measure);
     } else {
       this.measures.splice(index, 0, measure);
     }
-    this.renderableModifiers.filter((mod) => mod.startSelector.measure >= index).forEach((mod) => {
+    this.renderableModifiers.forEach((mod) => {
       SmoSystemStaff.renumberModifier(mod, renumber);
     });
     // If there is a tab stave, it should extend the length of the stave.
