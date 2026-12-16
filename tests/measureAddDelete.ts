@@ -6,7 +6,8 @@
  * - text brackets stay on their notes;
  * - a measure added inside a slur, hairpin and so on makes it longer;
  * - an instrument keeps its measures;
- * - a measure keeps its format.
+ * - a measure keeps its format;
+ * - an ending is removed from every staff.
  *
  * Run with: npm run test:measure-add-delete
  */
@@ -359,6 +360,38 @@ expectFormats('F7 also the first one', (score) => score.deleteMeasure(0), '3:14,
   SmoOperation.setMeasureFormat(score, SmoSelection.measureSelection(score, 0, 0)!, padding(10));
   score.deleteMeasure(0);
   check('F9 the only measure is not deleted, and keeps its format', score.staves[0].measures.length === 1 && formats(score) === '0:10', formats(score));
+}
+
+// ---- removing an ending ----
+{
+  const score = withEndings();
+  const [first] = score.staves[0].measures[4].getNthEndings();
+  SmoOperation.removeEnding(score, first);
+  check('R1 an ending is removed from every staff, and the other ending stays', endings(score, 0) === '6-6' && endings(score, 1) === '6-6',
+    `${endings(score, 0)} and ${endings(score, 1)}`);
+}
+{
+  const score = withEndings();
+  const [first] = score.staves[1].measures[4].getNthEndings();
+  SmoOperation.removeEnding(score, first);
+  check('R2 also when it is picked in another staff than the first', endings(score, 0) === '6-6' && endings(score, 1) === '6-6',
+    `${endings(score, 0)} and ${endings(score, 1)}`);
+}
+{
+  const score = withEndings();
+  score.addMeasure(0);
+  SmoOperation.removeEnding(score, score.staves[0].measures[7].getNthEndings()[0]);
+  check('R3 and after it has moved', endings(score, 0) === '5-6' && endings(score, 1) === '5-6', `${endings(score, 0)} and ${endings(score, 1)}`);
+}
+{
+  // an ending from a file that has no selectors
+  const score = withEndings();
+  score.staves.forEach((staff) => staff.measures[8].addNthEnding(new SmoVolta({ ...SmoVolta.defaults, startBar: 8, endBar: 9, number: 3 })));
+  const count = () => score.staves.map((staff) => staff.measures[8].getNthEndings().length).join();
+  SmoOperation.removeEnding(score, score.staves[0].measures[4].getNthEndings()[0]);
+  check('R4 removing an ending leaves one without selectors alone', count() === '1,1', count());
+  SmoOperation.removeEnding(score, score.staves[0].measures[8].getNthEndings()[0]);
+  check('R5 which can be removed too', count() === '0,0', count());
 }
 
 console.log(failures === 0 ? 'All checks passed' : `${failures} checks failed`);

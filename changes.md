@@ -15,6 +15,7 @@ Adding or deleting a measure moves slurs and endings to the right place.
 * **Measure formats** (padding, stretch, line and page breaks) stay with their measure when a measure is added or deleted before it, in the score and in each part. Before, the score looked right until it was saved and loaded, and then the formats were on other measures.
   * A new measure has no format of its own. Before, it had the format of the next measure until the score was loaded again.
 * **API change.** New: `measureMapForAddDelete` in `common`, and `SmoFormattingManager.updateForAddDelete`. `SmoSystemStaff.addMeasure` takes the index of the measure the new one was made from.
+* **Removing an ending** removes it from every staff. Before, it was removed only from the staff it was picked in, and came back when another staff was shown as a part.
 
 ## 12-18-2026
 Smoosic draws music with VexFlow 5 (GitHub issues #91 and #58).
