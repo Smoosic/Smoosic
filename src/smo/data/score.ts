@@ -1137,6 +1137,7 @@ export class SmoScore {
         SmoMeasure.getDefaultMeasureWithNotes(parameters);
       staff.addMeasure(measureIndex, defaultMeasure);
     });
+    this.formattingManager?.updateForAddDelete(measureIndex, true);
   }
   getLocalMeasureIndex(measureIndex: number) {
     let maxKey = -1;
@@ -1157,9 +1158,13 @@ export class SmoScore {
    * delete the measure at the supplied index in all the staves
   */
   deleteMeasure(measureIndex: number) {
+    if (this.staves[0].measures.length < 2) {
+      return; // the last measure is not deleted, so nothing moves
+    }
     this.staves.forEach((staff) => {
       staff.deleteMeasure(measureIndex);
     });
+    this.formattingManager?.updateForAddDelete(measureIndex, false);
     // adjust offset if text was attached to any missing measures after the deleted one.
     this.textGroups.forEach((tg: SmoTextGroup) => {
       if (tg.attachToSelector && (tg.selector as SmoSelector).measure >= measureIndex && (tg.selector as SmoSelector).measure > 0) {
@@ -1226,8 +1231,11 @@ export class SmoScore {
       if (nmeasure.voices.length <= nmeasure.getActiveVoice()) {
         nmeasure.setActiveVoice(0);
       }
+      // It doesn't copy the format: a page break, for instance, belongs to the measure it was set on
+      nmeasure.format = new SmoMeasureFormat(SmoMeasureFormat.defaults);
       staff.addMeasure(measureIndex, nmeasure, prototypeIndex);
     }
+    this.formattingManager?.updateForAddDelete(measureIndex, true);
     // Update offsets for score modifiers that have a selector
     this.textGroups.forEach((tg: SmoTextGroup) => {
       if (typeof (tg.selector) === 'undefined') {

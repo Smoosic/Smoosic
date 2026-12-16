@@ -24,6 +24,14 @@ export interface SmoXmlSerializable {
     serializeXml: (namespace: string, parentElement: Element, tag: string) => Element;
     ctor: string;
 }
+/**
+ * A map that is kept by measure number, after a measure was added or deleted: what it has for a measure
+ * stays with that measure.  There is nothing in it for a new measure, or for the deleted one.
+ * @param map
+ * @param measureIndex the measure that was added or deleted
+ * @param added true if it was added
+ */
+export declare function measureMapForAddDelete<T>(map: Record<number, T>, measureIndex: number, added: boolean): Record<number, T>;
 export declare function createXmlAttributes(element: Element, obj: any): void;
 export declare function createXmlAttribute(element: Element, name: string, value: any): void;
 export declare const getId: () => string;

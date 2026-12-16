@@ -220,6 +220,12 @@ export declare class SmoFormattingManager extends SmoScoreModifierBase {
      */
     updateMeasureFormat(format: SmoMeasureFormat, measureIndex: number): void;
     /**
+     * Keep each format with its measure when a measure is added or deleted
+     * @param measureIndex the measure that was added or deleted
+     * @param added true if it was added
+     */
+    updateForAddDelete(measureIndex: number, added: boolean): void;
+    /**
      * Update the measure format based on the format of a given measure
      * @param measure
      */

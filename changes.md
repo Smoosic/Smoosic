@@ -12,6 +12,9 @@ Adding or deleting a measure moves slurs and endings to the right place.
 * **Instrument changes** stay at the same measure of the music when a measure is added or deleted before them.
   * A new measure has the instrument of the measure it copies its clef and key from.
   * If the measure an instrument starts in is deleted, the instrument starts in the next one. It goes with its last measure.
+* **Measure formats** (padding, stretch, line and page breaks) stay with their measure when a measure is added or deleted before it, in the score and in each part. Before, the score looked right until it was saved and loaded, and then the formats were on other measures.
+  * A new measure has no format of its own. Before, it had the format of the next measure until the score was loaded again.
+* **API change.** New: `measureMapForAddDelete` in `common`, and `SmoFormattingManager.updateForAddDelete`. `SmoSystemStaff.addMeasure` takes the index of the measure the new one was made from.
 
 ## 12-18-2026
 Smoosic draws music with VexFlow 5 (GitHub issues #91 and #58).

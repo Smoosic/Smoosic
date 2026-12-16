@@ -6,7 +6,7 @@
  * @module /smo/data/systemStaff
  * **/
 import { SmoObjectParams, SmoAttrs, MeasureNumber, getId, 
-   Pitch, ElementLike } from './common';
+   Pitch, ElementLike, measureMapForAddDelete } from './common';
 import { SmoMusic } from './music';
 import { SmoMeasure, SmoMeasureParamsSer } from './measure';
 import { SmoMeasureFormat, SmoRehearsalMark, SmoRehearsalMarkParams, SmoTempoParams, SmoVolta, SmoBarline } from './measureModifiers';
@@ -1129,6 +1129,7 @@ export class SmoSystemStaff implements SmoObjectParams {
     // An instrument that starts in the deleted measure starts in the next one now.  If that has an
     // instrument of its own, the instrument is gone.
     this.renumberInstruments((start) => start > index ? start - 1 : start);
+    this.partInfo.measureFormatting = measureMapForAddDelete(this.partInfo.measureFormatting, index, false);
     this.numberMeasures();
   }
 
@@ -1209,6 +1210,7 @@ export class SmoSystemStaff implements SmoObjectParams {
     });
     const likePrevious = typeof (prototypeIndex) === 'number' && prototypeIndex < index;
     this.renumberInstruments((start) => start > index || (start === index && likePrevious) ? start + 1 : start);
+    this.partInfo.measureFormatting = measureMapForAddDelete(this.partInfo.measureFormatting, index, true);
     // If there is a tab stave, it should extend the length of the stave.
     this.tabStaves.forEach((ts) => {
         ts.endSelector.measure = this.measures.length - 1;

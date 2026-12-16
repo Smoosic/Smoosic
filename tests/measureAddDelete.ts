@@ -5,7 +5,8 @@
  * - an ending (volta) stays over the same measures;
  * - text brackets stay on their notes;
  * - a measure added inside a slur, hairpin and so on makes it longer;
- * - an instrument keeps its measures.
+ * - an instrument keeps its measures;
+ * - a measure keeps its format.
  *
  * Run with: npm run test:measure-add-delete
  */
@@ -13,7 +14,7 @@ import { SmoScore } from '../src/smo/data/score';
 import { SmoSystemStaff } from '../src/smo/data/systemStaff';
 import { SmoInstrument, SmoSlur, SmoTie, SmoStaffHairpin, SmoStaffTextBracket, StaffModifierBase,
   staffModifierDynamicCtorInit } from '../src/smo/data/staffModifiers';
-import { SmoVolta, measureModifierDynamicCtorInit } from '../src/smo/data/measureModifiers';
+import { SmoMeasureFormat, SmoVolta, measureModifierDynamicCtorInit } from '../src/smo/data/measureModifiers';
 import { scoreModifierDynamicCtorInit } from '../src/smo/data/scoreModifiers';
 import { noteModifierDynamicCtorInit } from '../src/smo/data/noteModifiers';
 import { SmoSelection, SmoSelector } from '../src/smo/xform/selections';
@@ -303,6 +304,61 @@ expectInstruments('I14 several changes', 4, 7, (score) => {
   [shown, store].forEach((score) => changeTo(score, 4, 7, instrument));
   [shown, store].forEach((score) => score.addMeasure(0));
   check('I15 an instrument that is in both scores moves once', instruments(store) === 'C0-4 B5-8' && instruments(shown) === 'C0-4 B5-8', `${instruments(store)}, ${instruments(shown)}`);
+}
+
+// ---- measure formats ----
+/** the measures that have a format of their own: as they are, and as they are after a save and load */
+const formats = (score: SmoScore): string => {
+  const read = (from: SmoScore) => from.staves[0].measures.map((measure, index) => ({ index, format: measure.format }))
+    .filter((mm) => !mm.format.isDefault).map((mm) => `${mm.index}:${mm.format.padLeft}`).join();
+  const now = read(score);
+  const again = read(displayCopy(score));
+  return now === again ? now : `${now} but ${again} after a save and load`;
+};
+const partFormats = (score: SmoScore): string => {
+  const read = (from: SmoScore) => Object.keys(from.staves[1].partInfo.measureFormatting)
+    .map((key) => `${key}:${from.staves[1].partInfo.measureFormatting[parseInt(key, 10)].padLeft}`).join();
+  const now = read(score);
+  const again = read(displayCopy(score));
+  return now === again ? now : `${now} but ${again} after a save and load`;
+};
+const padding = (padLeft: number): SmoMeasureFormat => new SmoMeasureFormat({ ...SmoMeasureFormat.defaults, padLeft });
+/** measures 0, 4 and 5 have a format in the score, and in the part of the second staff */
+const withFormats = (): SmoScore => {
+  const score = buildScore(2, 8);
+  [[0, 10], [4, 14], [5, 15]].forEach(([index, pad]) => {
+    SmoOperation.setMeasureFormat(score, SmoSelection.measureSelection(score, 0, index)!, padding(pad));
+    score.staves[1].partInfo.measureFormatting[index] = padding(pad);
+  });
+  return score;
+};
+const expectFormats = (name: string, change: (score: SmoScore) => void, expected: string) => {
+  const score = withFormats();
+  change(score);
+  check(name, formats(score) === expected, `${formats(score)}, expected ${expected}`);
+  check(`${name} (in a part)`, partFormats(score) === expected, `${partFormats(score)}, expected ${expected}`);
+};
+expectFormats('F1 the formats are where they were put', () => { }, '0:10,4:14,5:15');
+expectFormats('F2 a measure added before them', (score) => score.addMeasure(0), '1:10,5:14,6:15');
+expectFormats('F3 a measure added between them has no format of its own', (score) => score.addMeasure(5), '0:10,4:14,6:15');
+expectFormats('F4 a measure added after them', (score) => score.addMeasure(8), '0:10,4:14,5:15');
+expectFormats('F5 a measure deleted before them', (score) => score.deleteMeasure(2), '0:10,3:14,4:15');
+expectFormats('F6 a format goes with its measure', (score) => score.deleteMeasure(4), '0:10,4:15');
+expectFormats('F7 also the first one', (score) => score.deleteMeasure(0), '3:14,4:15');
+{
+  // the view gives both scores the same format
+  const store = buildScore(1, 8);
+  const shown = displayCopy(store);
+  const format = padding(14);
+  [shown, store].forEach((score) => SmoOperation.setMeasureFormat(score, SmoSelection.measureSelection(score, 0, 4)!, format));
+  [shown, store].forEach((score) => score.addMeasure(0));
+  check('F8 a format that is in both scores moves once', formats(store) === '5:14' && formats(shown) === '5:14', `${formats(store)}, ${formats(shown)}`);
+}
+{
+  const score = buildScore(1, 1);
+  SmoOperation.setMeasureFormat(score, SmoSelection.measureSelection(score, 0, 0)!, padding(10));
+  score.deleteMeasure(0);
+  check('F9 the only measure is not deleted, and keeps its format', score.staves[0].measures.length === 1 && formats(score) === '0:10', formats(score));
 }
 
 console.log(failures === 0 ? 'All checks passed' : `${failures} checks failed`);
