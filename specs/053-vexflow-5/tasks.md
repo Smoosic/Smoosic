@@ -46,14 +46,14 @@
 **Goal**: any score draws in its music font, which is loaded first (FR-001 to FR-004).
 **Independent test**: Demos `check:pages` passes. The quickstart font steps behave as listed.
 
-- [ ] T011 [US1] In src/common/vex.ts, add `loadMusicFont(name, onFallback)` as specified in contracts/vex-adapter.md:
+- [X] T011 [US1] In src/common/vex.ts, add `loadMusicFont(name, onFallback)` as specified in contracts/vex-adapter.md:
   - the font load state from data-model.md;
   - `VexFlow.Font.load` from `styles/fonts/vexflow/`;
   - `VexFlow.setFonts(name, 'Academico')`;
   - the Bravura fallback.
 
   Remove `setFontStack`.
-- [ ] T012 [US1] Await `loadMusicFont(score.engravingFont)` before drawing:
+- [X] T012 [US1] Await `loadMusicFont(score.engravingFont)` before drawing:
   - before the first render in src/render/sui/renderState.ts;
   - in `setEngravingFontFamily` in src/render/sui/scoreViewOperations.ts.
 
@@ -64,10 +64,10 @@
 
   Add a header naming the source. Run it.
 - [X] T014 [US1] In src/common/vex.ts, make `getGlyphWidth` and `glyphPixels` read the table for the current music font, and remove the `VF.Glyph` use. Rerun the unit suites, which must show the same numbers as before (research D3).
-- [ ] T015 [US1] (written in Phase 2; check in the browser) In src/common/vex.ts:
+- [X] T015 [US1] In src/common/vex.ts:
   - `getSlashGlyph` and `getRepeatBar` use `VF.Glyphs.repeatBarSlash` and `VF.Glyphs.repeat1Bar`;
   - `renderDynamics` draws with a VexFlow 5 `Element` in the music font and returns its measured width and height (research D5).
-- [ ] T016 [US1] Build and run Demos `check:pages` against the local Smoosic. Fix any runtime errors in the drawing, such as untyped VexFlow 4 names that T004 missed. Add them to the test:vex5-names list. Commit.
+- [X] T016 [US1] Build and run Demos `check:pages` against the local Smoosic. Fix any runtime errors in the drawing, such as untyped VexFlow 4 names that T004 missed. Add them to the test:vex5-names list. Commit.
 
 **Checkpoint**: every Demos page draws without errors.
 
@@ -120,7 +120,7 @@
 **Goal**: each vexflow_smoosic-only behaviour works through a bridge (FR-012, FR-013).
 **Independent test**: the ornament and fingering, guitar tab and rehearsal mark Demos pictures show each feature as before.
 
-- [ ] T027 [P] [US4] In src/render/vex/vxNote.ts or src/common/vex.ts, add `SmoVexAnnotation` extends `VF.Annotation` (research D7):
+- [X] T027 [P] [US4] In src/render/vex/vxNote.ts or src/common/vex.ts, add `SmoVexAnnotation` extends `VF.Annotation` (research D7):
   - `setReportWidth(false)` makes `getWidth()` return 0;
   - `computeX()` centres with the measured text width.
 
@@ -132,7 +132,7 @@
   - the rehearsal mark box from the drawn `StaveSection.getBoundingBox()` with the page offset, replacing `StaveSection.TEXT_FONT`;
   - `TabTie` notes as `{ firstNote, lastNote, firstIndexes, lastIndexes }` (VexFlow 5 spells them `Indexes`).
 - [ ] T030 [US4] In src/render/vex/vxNote.ts `createDots`, drop the `dot_shiftY` use. Check the guitar tab Demos page. If the tab dot is out of place, set the shift with `setDotShiftY` from a value worked out locally, and note it in upstream.md.
-- [ ] T031 [US4] Check `SmoVexOrnament` draws ornaments with accidentals above and below, and delayed turns, on the ornament and fingering Demos page. Fix any VexFlow 5 differences in the subclass. Commit.
+- [X] T031 [US4] Check `SmoVexOrnament` draws ornaments with accidentals above and below, and delayed turns, on the ornament and fingering Demos page. Fix any VexFlow 5 differences in the subclass. Commit.
 
 ## Phase 7: User Story 5 - Library users and exported VexFlow code (P3)
 

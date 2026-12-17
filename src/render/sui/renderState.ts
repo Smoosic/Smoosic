@@ -14,7 +14,7 @@ import { displayMode } from '../../smo/data/scoreModifiers';
 import { SuiMapper, SuiRendererBase } from './mapper';
 import { SuiScoreRender, ScoreRenderParams } from './scoreRender';
 import { SuiExceptionHandler } from '../../ui/exceptions';
-import { VexFlow, setFontStack } from '../../common/vex';
+import { VexFlow, loadMusicFont } from '../../common/vex';
 import { layoutDebug } from './layoutDebug';
 import { SuiNavigation } from './configuration';
 declare var $: any;
@@ -99,8 +99,21 @@ export class SuiRenderState implements SuiRendererBase {
   get renderElement(): Element {
     return this.elementId;
   }
+  /**
+   * Start loading the score's music font.  Drawing waits for it (render), so nothing is drawn in a
+   * font that isn't there yet (specs/053-vexflow-5, research D2).
+   */
   notifyFontChange() {
-    setFontStack(this.score!.engravingFont);
+    this.fontReady = loadMusicFont(this.score!.engravingFont, (name) => this.fontFallbackHandler(name));
+  }
+  /** Resolves when the music font the score is drawn in has loaded */
+  fontReady: Promise<string> = Promise.resolve('Bravura');
+  /**
+   * Called once for a music font that can't be loaded and is drawn in Bravura instead.  The
+   * application can replace it to tell the user.
+   */
+  fontFallbackHandler: (name: string) => void = (name: string) => {
+    console.warn(`The music font ${name} could not be loaded, so the music is drawn in Bravura.`);
   }
   addToReplaceQueue(selection: SmoSelection | SmoSelection[]) {
     let selections: SmoSelection[] = [];
@@ -467,6 +480,7 @@ export class SuiRenderState implements SuiRendererBase {
     this.renderer.unrenderTextGroups();
   }
   async render(): Promise<any> {
+    await this.fontReady;
     if (this._resetViewport) {
       this.setViewport();
       this._resetViewport = false;

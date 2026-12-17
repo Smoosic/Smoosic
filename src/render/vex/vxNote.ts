@@ -17,44 +17,10 @@ import { VexFlow, Stave,StemmableNote, Note, Beam, Tuplet, Voice,
   Accidental, Annotation, 
    getOrnamentGlyph,
   addChordGlyph, StaveNote, PedalMarking,
-  TabNote, setAnnotationReportWidth} from '../../common/vex';
+  TabNote, setAnnotationReportWidth, createAnnotation} from '../../common/vex';
 
 const VF = VexFlow;
 
-/**
- * Two corrections to VexFlow's ornament drawing:
- * - VexFlow centers an ornament's accidentals on the point where it starts drawing the ornament, not on
- *   the ornament, so they show up to its left.  This moves them over the middle of the ornament.
- * - A delayed ornament goes halfway to the next note.  VexFlow measures the next note from the start of
- *   the stave rather than from where the notes start, so after a clef or time signature the ornament
- *   lands before its note.  This measures from where the notes start.
- * @internal
- */
-class SmoVexOrnament extends VF.Ornament {
-  private accidentalsCentered = false;
-  draw(): void {
-    const self = this as any;
-    if (self.delayed && self.delayXShift === undefined) {
-      const note = this.checkAttachedNote();
-      const stave = note.checkStave();
-      const startX = note.getModifierStartXY(this.getPosition(), this.checkIndex()).x;
-      const nextContext = VF.TickContext.getNextContext(note.getTickContext());
-      const nextX = nextContext ? stave.getNoteStartX() + nextContext.getX() : stave.getX() + stave.getWidth();
-      self.delayXShift = self.glyph.getMetrics().width / 2 + (nextX - startX) * 0.5;
-    }
-    if (!this.accidentalsCentered && (self.accidentalUpper || self.accidentalLower)) {
-      const glyph = self.glyph;
-      const center = this.getXShift() + glyph.originShift.x + glyph.getMetrics().width / 2;
-      [self.accidentalUpper, self.accidentalLower].forEach((accidental) => {
-        if (accidental) {
-          accidental.originShift.x += center;
-        }
-      });
-      this.accidentalsCentered = true;
-    }
-    super.draw();
-  }
-}
 /**
  * @category SuiRender
  */
@@ -181,7 +147,9 @@ export class VxNote {
     o.forEach((ll) => {
       if (!SmoOrnament.textNoteOrnaments[ll.ornament]) {
         const ornamentCode = getOrnamentGlyph(ll.ornament);
-        const mod = new SmoVexOrnament(ornamentCode);
+        // VexFlow 5 centres the accidentals and places a delayed ornament itself, so the
+        // SmoVexOrnament corrections VexFlow 4 needed are gone (specs/053-vexflow-5)
+        const mod = new VF.Ornament(ornamentCode);
         if (ll.offset === SmoOrnament.offsets.after) {
           mod.setDelayed(true);
         }
@@ -247,7 +215,7 @@ export class VxNote {
     if (annotation.skipRender || !text.length) {
       return;
     }
-    const vexL: Annotation = new VF.Annotation(text);
+    const vexL: Annotation = createAnnotation(text);
     if (!onTab) {
       // the id maps the annotation on the music stave to the score; the copy on the tab has none
       vexL.setAttribute('id', annotation.attrs.id);
@@ -428,7 +396,7 @@ export class VxNote {
     if (!tabNote || !this.noteData.tapStart) {
       return;
     }
-    const tap = new VF.Annotation('T');
+    const tap = createAnnotation('T');
     tap.setVerticalJustification(this.tabStemUp ? VF.Annotation.VerticalJustify.BOTTOM : VF.Annotation.VerticalJustify.TOP);
     setAnnotationReportWidth(tap, false);
     tap.addClass('tab-tap');

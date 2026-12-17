@@ -437,13 +437,77 @@ export function glyphPixels() {
 /** The music fonts Smoosic offers */
 export const musicFonts = ['Bravura', 'Gonville', 'Petaluma', 'Leland'];
 /**
- * Make a music font VexFlow's font, with Academico for VexFlow's own text.  A font Smoosic doesn't
- * offer is drawn in Bravura.
- * vex5: T011 loadMusicFont loads the font files first
+ * Make a music font VexFlow's font.  A font Smoosic doesn't offer is drawn in Bravura.  The font has
+ * to be loaded first (loadMusicFont).
+ * VexFlow's own text (fret numbers, fingerings, tab ties...) keeps VexFlow 4's 'Arial, sans-serif'
+ * rather than VexFlow 5's Academico, so it looks as it did.
  */
 export function setFontStack(font: string) {
   currentMusicFont = musicFonts.includes(font) ? font : 'Bravura';
-  VexFlow.setFonts(currentMusicFont, 'Academico');
+  VexFlow.setFonts(currentMusicFont);
+  VexFlow.setTextFonts('Arial', 'sans-serif');
+}
+
+/** Where the font files are served, set by the application (configuration musicFontPath) */
+let musicFontPath = '../styles/fonts/vexflow/';
+/** Set the folder the VexFlow font files are served from */
+export function setMusicFontPath(path: string) {
+  musicFontPath = path.endsWith('/') ? path : path + '/';
+}
+/** The font files the build copies from the @vexflow-fonts packages (build/build.js) */
+const fontFiles: Record<string, { file: string, descriptors: Record<string, string> }[]> = {
+  Bravura: [{ file: 'bravura.woff2', descriptors: { display: 'block' } }],
+  Gonville: [{ file: 'gonville.woff2', descriptors: { display: 'block' } }],
+  Petaluma: [{ file: 'petaluma.woff2', descriptors: { display: 'block' } }],
+  Leland: [{ file: 'leland.woff2', descriptors: { display: 'block' } }]
+};
+/** One load per font, so a font is fetched once.  Resolves true if the font loaded. */
+const fontLoads: Map<string, Promise<boolean>> = new Map();
+/** The font asked for most recently.  An earlier request that finishes later doesn't replace it. */
+let requestedFont = '';
+/** Fonts that failed and have been reported, so each is reported once */
+const reportedFonts: Set<string> = new Set();
+
+function loadFontFiles(name: string): Promise<boolean> {
+  if (typeof FontFace === 'undefined') {
+    // Node (unit tests): nothing is drawn, so there is nothing to load
+    return Promise.resolve(true);
+  }
+  let load = fontLoads.get(name);
+  if (!load) {
+    load = Promise.all(fontFiles[name].map((ff) => VF.Font.load(name, musicFontPath + ff.file, ff.descriptors)))
+      .then(() => true, (reason) => {
+        console.warn(`could not load font ${name}: ${reason}`);
+        fontLoads.delete(name);  // try again next time
+        return false;
+      });
+    fontLoads.set(name, load);
+  }
+  return load;
+}
+/**
+ * Load a music font from Smoosic's own files, then make it VexFlow's font (specs/053-vexflow-5,
+ * contracts/vex-adapter.md).  A font that fails to load, or that Smoosic doesn't offer, is replaced by
+ * Bravura, and onFallback is called once for that font.  If another font is asked for before this one
+ * loads, the later request wins.
+ * @returns the font the music is drawn in
+ */
+export async function loadMusicFont(name: string, onFallback?: (name: string) => void): Promise<string> {
+  requestedFont = name;
+  let font = musicFonts.includes(name) ? name : 'Bravura';
+  const loaded = await loadFontFiles(font);
+  if (!loaded || font !== name) {
+    if (!reportedFonts.has(name)) {
+      reportedFonts.add(name);
+      onFallback?.(name);
+    }
+    font = 'Bravura';
+    await loadFontFiles(font);
+  }
+  if (requestedFont === name) {
+    setFontStack(font);
+  }
+  return font;
 }
 /**
  * Draw a dynamics glyph (one letter of a dynamic marking) in the music font, and return its width
@@ -472,10 +536,39 @@ export function getOrnamentGlyph(glyph: string) {
   return vex5Names[glyph] ?? glyph;
 }
 /**
- * Leave an annotation's width out of note spacing, or put it back.
- * vex5: T027 does this with SmoVexAnnotation until VexFlow has setReportWidth
+ * An annotation whose width can be left out of note spacing.  vexflow_smoosic had this as
+ * Annotation.setReportWidth; VexFlow 5 doesn't, so this bridges it until an upstream release does
+ * (specs/053-vexflow-5, research D7, and upstream.md).
+ * VexFlow 5's Annotation.format spaces notes by getWidth(), and computeX() centres the text by
+ * getWidth() too.  So getWidth() is 0 when the width is left out, and computeX() uses the real width.
+ */
+export class SmoVexAnnotation extends VF.Annotation {
+  reportWidth: boolean = true;
+  override getWidth(): number {
+    return this.reportWidth ? super.getWidth() : 0;
+  }
+  override computeX(): { x: number; textWidth: number } {
+    const reportWidth = this.reportWidth;
+    this.reportWidth = true;
+    try {
+      return super.computeX();
+    } finally {
+      this.reportWidth = reportWidth;
+    }
+  }
+}
+/** Create an annotation that can leave its width out of note spacing (setAnnotationReportWidth) */
+export function createAnnotation(text: string): Annotation {
+  return new SmoVexAnnotation(text);
+}
+/**
+ * Leave an annotation's width out of note spacing, or put it back.  The annotation has to come from
+ * createAnnotation.
  */
 export function setAnnotationReportWidth(annotation: Annotation, reportWidth: boolean) {
+  if (annotation instanceof SmoVexAnnotation) {
+    annotation.reportWidth = reportWidth;
+  }
 }
 /**
  * Draw a wavy vibrato line from x, the way VexFlow 4's Vibrato.renderVibrato did.  VexFlow 5 dropped

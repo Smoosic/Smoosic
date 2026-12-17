@@ -2,7 +2,6 @@
   "name": "smoosic",
   "version": "2.0.6",
   "devDependencies": {
-    "@vexflow-fonts/academico": "^1.0.1",
     "@vexflow-fonts/bravura": "^1.0.2",
     "@vexflow-fonts/gonville": "^1.0.0",
     "@vexflow-fonts/leland": "^1.0.1",
