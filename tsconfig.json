@@ -5,6 +5,8 @@
     "allowJs": true,                                /* Allow javascript files to be compiled. */
     "sourceMap": true,
     "moduleResolution": "node",
+    /* 'node' resolution ignores package "exports", so point the VexFlow 5 core entry at its types */
+    "paths": { "vexflow/core": ["./node_modules/vexflow/build/types/entry/vexflow-core.d.ts"] },
     "strict": true,                                   /* Enable all strict type-checking options. */
     "outDir": "./build",                            /* Redirect output structure to the directory. */
     "esModuleInterop": true,                        /* Enables emit interoperability between CommonJS and ES Modules via creation of namespace objects for all imports. Implies "allowSyntheticDefaultImports". */

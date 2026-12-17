@@ -13,14 +13,14 @@
 
 ## Phase 1: Setup
 
-- [ ] T001 In package.json:
+- [X] T001 In package.json:
   - add `vexflow` 5.12.0 to dependencies;
   - add `@vexflow-fonts/bravura`, `gonville`, `petaluma`, `leland` and `academico` to devDependencies;
   - remove `vexflow_smoosic`;
   - run `npm install`.
-- [ ] T002 [P] In tsconfig.json and tests/tsconfig.json, add `baseUrl` (if missing) and `paths: { "vexflow/core": ["node_modules/vexflow/build/types/entry/vexflow-core.d.ts"] }` (research D1).
-- [ ] T003 [P] In build/build.js, copy the `.woff2` file of each `@vexflow-fonts` package, and Gonville's licence, to `release/styles/fonts/vexflow/` (research D2).
-- [ ] T004 [P] Create tests/vex5Names.ts, the `test:vex5-names` suite, and add it to package.json. It fails if:
+- [X] T002 [P] In tsconfig.json and tests/tsconfig.json, add `baseUrl` (if missing) and `paths: { "vexflow/core": ["node_modules/vexflow/build/types/entry/vexflow-core.d.ts"] }` (research D1).
+- [X] T003 [P] In build/build.js, copy the `.woff2` file of each `@vexflow-fonts` package, and Gonville's licence, to `release/styles/fonts/vexflow/` (research D2).
+- [X] T004 [P] Create tests/vex5Names.ts, the `test:vex5-names` suite, and add it to package.json. It fails if:
   - any file in src/common/vex.ts, src/render/vex or src/render/sui uses a VexFlow 4 name from the research D6 list;
   - any file other than src/common/vex.ts imports from `vexflow` or `vexflow_smoosic`.
 
@@ -35,7 +35,7 @@
   - src/common/vex.ts;
   - src/render/vex/vxMeasure.ts, vxNote.ts, vxSystem.ts.
 
-  This includes `render_options`, `stem_direction`, `auto_stem`, `num_notes`, `notes_occupied`, `num_beats`, `beat_value`, `first_note`/`last_note`/`first_indices`/`last_indices`, `spacing_between_lines_px`, `space_above_staff_ln`, `num_lines`, `y_shift`, `x_shift`, `line_shift`, `left_shift_px`, `right_shift_px`, `glyph_font_scale`, `number_of_measures`, `canonical_notes`, `draw_stem`, `draw_stem_through_stave`, `cps`, `mordent_inverted` and `turn_inverted`. Leave Smoosic's own `bracketed`, `ratioed`, `position_end` and `resolution` alone.
+  This includes `render_options`, `stem_direction`, `auto_stem`, `num_notes`, `notes_occupied`, `num_beats`, `beat_value`, `first_note`/`last_note`/`first_indices`/`last_indices`, `spacing_between_lines_px`, `space_above_staff_ln`, `num_lines`, `y_shift`, `x_shift`, `line_shift`, `left_shift_px`, `right_shift_px`, `glyph_font_scale`, `number_of_measures`, `canonical_notes`, `draw_stem`, `draw_stem_through_stave`, `mordent_inverted` and `turn_inverted` (`cps` keeps its name). Leave Smoosic's own `bracketed`, `ratioed`, `position_end` and `resolution` alone.
 - [ ] T009 Fix the remaining type errors (`npx tsc --noEmit -p .`) without `any` casts where a VexFlow 5 type exists. Stub the calls that later phases replace (Glyph, setMusicFont, ChordSymbol metrics, renderVibrato, setReportWidth, StaveSection.TEXT_FONT, Bend, Volta), each with a `// vex5: T0nn` comment naming the task that finishes it.
 - [ ] T010 Run every unit suite and `test:vex5-names`. All of them must pass with no change to expected numbers. The layout estimates may use the old widths until T013. Commit "(#91)".
 
@@ -130,7 +130,7 @@
   - `new VF.Bend(phrase)`;
   - the volta with `setStave`, x, then `draw()`;
   - the rehearsal mark box from the drawn `StaveSection.getBoundingBox()` with the page offset, replacing `StaveSection.TEXT_FONT`;
-  - `TabTie` notes as `{ firstNote, lastNote, firstIndexes, lastIndexes }`.
+  - `TabTie` notes as `{ firstNote, lastNote, firstIndexes, lastIndexes }` (VexFlow 5 spells them `Indexes`).
 - [ ] T030 [US4] In src/render/vex/vxNote.ts `createDots`, drop the `dot_shiftY` use. Check the guitar tab Demos page. If the tab dot is out of place, set the shift with `setDotShiftY` from a value worked out locally, and note it in upstream.md.
 - [ ] T031 [US4] Check `SmoVexOrnament` draws ornaments with accidentals above and below, and delayed turns, on the ornament and fingering Demos page. Fix any VexFlow 5 differences in the subclass. Commit.
 

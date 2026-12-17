@@ -67,7 +67,13 @@ const webpackConfig = {
     }),    
     new CopyPlugin({
       patterns: [
-        { from: "src/styles/", to: "styles/"}
+        { from: "src/styles/", to: "styles/"},
+        // VexFlow 5 draws music with fonts.  Serve them ourselves rather than from VexFlow's CDN
+        // (specs/053-vexflow-5 research D2).
+        { from: "node_modules/@vexflow-fonts/{bravura,gonville,petaluma,leland,academico}/*.woff2",
+          to: "styles/fonts/vexflow/[name][ext]" },
+        { from: "node_modules/@vexflow-fonts/gonville/LICENCE.txt", to: "styles/fonts/vexflow/gonville-LICENCE.txt" },
+        { from: "node_modules/@vexflow-fonts/bravura/LICENSE.txt", to: "styles/fonts/vexflow/OFL-LICENSE.txt" }
       ]
     })
   ]

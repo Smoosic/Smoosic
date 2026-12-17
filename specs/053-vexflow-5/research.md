@@ -71,9 +71,9 @@ Findings from VexFlow 5.12.0 (the fork `Smoosic/vex5_smoosic` at tag 5.12.0, clo
 - **Finding:** the trial type-check (51 errors) found the typed renames. A search of `src` for VexFlow 4 option and property names found the untyped ones.
 - **Names to rename:**
   - `render_options`, `stem_direction`, `auto_stem`, `num_notes`, `notes_occupied`, `num_beats`, `beat_value`;
-  - `first_note`, `last_note`, `first_indices`, `last_indices`;
+  - `first_note`, `last_note`, `first_indices`, `last_indices` (VexFlow 5: `firstIndexes`, `lastIndexes`);
   - `spacing_between_lines_px`, `space_above_staff_ln`, `num_lines`, `y_shift`, `x_shift`, `line_shift`, `left_shift_px`, `right_shift_px`;
-  - `glyph_font_scale`, `number_of_measures`, `canonical_notes`, `draw_stem`, `draw_stem_through_stave`, `cps`;
+  - `glyph_font_scale`, `number_of_measures`, `canonical_notes`, `draw_stem`, `draw_stem_through_stave` (`cps` keeps its name);
   - `mordent_inverted`, `turn_inverted`;
   - the vibrato options, which stay Smoosic's own (D7).
 - **Not VexFlow names, so left alone:** `bracketed`, `ratioed`, `position_end` and `resolution` are Smoosic's own properties. Some of them are saved (FR-017).
