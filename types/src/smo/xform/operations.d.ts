@@ -82,7 +82,7 @@ export declare class SmoOperation {
     };
     /**
      * Swap the part starting at `start` with the part just before it, keeping the staves
-     * of each part together and in order.
+     * of each part together and in order.  A system group of staves of one part stays with the part.
      */
     private static swapPartWithPrevious;
     /**

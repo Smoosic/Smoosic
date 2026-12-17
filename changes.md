@@ -6,6 +6,11 @@ Bugs in moving staves, drawing and building.
 
 * **A tab stave** can be on any staff of a system group. Before, drawing stopped ("No stave attached to instance", or "Voices should have same total note duration") when it was on another staff than the first of its group.
 * **API change.** New: `VxMeasure.formatTabNotes`.
+* **Moving a staff** up or down, and removing one, gives everything on the staves the right staff number: slurs, ties, hairpins, vibratos, text brackets, pedal markings with their releases, tab staves and instruments. Before, some kept an old number, so they were drawn on another staff or not at all.
+  * A system group of the staves of one part moves with the part.
+* **Removing a staff** moves the system groups below it up. A group that the staff was in gets smaller, and goes if only one staff is left in it.
+* **A part** shows its tab stave and the releases of its pedal markings when it isn't the first staff of the score.
+* **API change.** New: `SmoSystemStaff.renumberStaffReferences`.
 
 ## 12-16-2026
 Adding or deleting a measure moves slurs and endings to the right place.

@@ -1553,18 +1553,23 @@ export class SmoScore {
     });
     this.systemGroups = grpToKeep;
   }
-  // ### removeStaff
-  // Remove stave at the given index
+  /**
+   * Remove the staff at the given index.  The staves after it move up, and so does everything that refers
+   * to them.  A system group gets smaller if the staff was in it, and goes when only one staff is left.
+   */
   removeStaff(index: number) {
-    const staves: SmoSystemStaff[] = [];
-    let ix = 0;
-    this.staves.forEach((staff) => {
-      if (ix !== index) {
-        staves.push(staff);
-      }
-      ix += 1;
+    this.staves = this.staves.filter((_, ix) => ix !== index);
+    this.systemGroups = this.systemGroups.filter((grp) => {
+      const start = grp.startSelector.staff;
+      const end = grp.endSelector.staff;
+      return index < start || index > end || end - start > 1;
     });
-    this.staves = staves;
+    this.systemGroups.forEach((grp) => {
+      if (grp.endSelector.staff === index) {
+        grp.endSelector.staff -= 1;
+      }
+    });
+    this.shiftStaffReferences(index + 1, -1);
     this.numberStaves();
     this.updateSystemGroups();
   }
@@ -1596,9 +1601,9 @@ export class SmoScore {
     const tmpStaff = this.staves[index1];
     this.staves[index1] = this.staves[index2];
     this.staves[index2] = tmpStaff;
+    // Both at once: one after the other would give both staves the same number
     this.staves.forEach((staff) => {
-      staff.mapStaffFromTo(index1, index2);
-      staff.mapStaffFromTo(index2, index1);
+      staff.renumberStaffReferences((ix) => ix === index1 ? index2 : ix === index2 ? index1 : ix);
     });
     this.numberStaves();
   }

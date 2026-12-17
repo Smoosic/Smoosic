@@ -461,6 +461,10 @@ export declare class SmoScore {
      * delete any system groups that apply to deleted staves
      */
     updateSystemGroups(): void;
+    /**
+     * Remove the staff at the given index.  The staves after it move up, and so does everything that refers
+     * to them.  A system group gets smaller if the staff was in it, and goes when only one staff is left.
+     */
     removeStaff(index: number): void;
     getStaffInstrument(selector: SmoSelector): SmoInstrument;
     /**

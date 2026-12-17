@@ -167,18 +167,24 @@ export declare class SmoSystemStaff implements SmoObjectParams {
     static clearStaleSlurPitches(slur: StaffModifierBase, staffId: number, measures: SmoMeasure[]): void;
     static deserialize(jsonObj: SmoSystemStaffParamsSer, transposeInstruments: boolean): SmoSystemStaff;
     /**
-     * We have created a score with staff mappings.  Update the selectors in staff modifiers so that
-     * 'from' in the staff slot is 'to'
+     * We have created a score with staff mappings.  Everything on this staff that refers to staff
+     * 'from' refers to staff 'to' now.
      */
     mapStaffFromTo(from: number, to: number): void;
     /**
      * A staff was inserted above this one, or removed.  Everything on this staff that refers to a staff
-     * number at or beyond `fromIndex` moves by `delta`: modifiers, text brackets, tab staves and
-     * instrument selectors.
+     * number at or beyond `fromIndex` moves by `delta`.
      * @param fromIndex the staff numbers that are this large or larger move
      * @param delta how far they move
      */
     shiftStaffReferences(fromIndex: number, delta: number): void;
+    /**
+     * Change the staff numbers in everything on this staff that refers to a staff: modifiers (with the
+     * releases of a pedal marking), text brackets, tab staves and instrument selectors.  Each one gets new
+     * selectors, because one selector can be used for both ends.
+     * @param renumber gives the new number for a staff number
+     */
+    renumberStaffReferences(renumber: (staff: number) => number): void;
     updateMeasureFormatsForPart(): void;
     /**
      * Get the active instrument at the given measure
@@ -280,8 +286,13 @@ export declare class SmoSystemStaff implements SmoObjectParams {
     /** Every place a staff modifier has: its ends, and the places inside a pedal marking where the pedal is released */
     private static placesOf;
     /**
-     * Change the measure numbers of a slur, hairpin, text bracket or other staff modifier.  It gets new
-     * selectors, because one selector can be used for both ends, or in the displayed and the full score.
+     * Move every place a staff modifier has.  It gets new selectors, because one selector can be used for
+     * both ends, or in the displayed and the full score.
+     * @param moved gives the new selector for a selector
+     */
+    private static moveModifier;
+    /**
+     * Change the measure numbers of a slur, hairpin, text bracket or other staff modifier.
      * @param renumber gives the new number for a measure number
      */
     private static renumberModifier;

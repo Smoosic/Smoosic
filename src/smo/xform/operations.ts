@@ -212,17 +212,24 @@ export class SmoOperation {
   }
   /**
    * Swap the part starting at `start` with the part just before it, keeping the staves
-   * of each part together and in order.
+   * of each part together and in order.  A system group of staves of one part stays with the part.
    */
   private static swapPartWithPrevious(score: SmoScore, start: number) {
     const prev = SmoOperation.getPartBlock(score, start - 1);
     const cur = SmoOperation.getPartBlock(score, start);
+    const groupsIn = (part: { start: number, length: number }) => score.systemGroups.filter((grp) =>
+      grp.startSelector.staff >= part.start && grp.endSelector.staff < part.start + part.length);
+    const moves = [{ groups: groupsIn(prev), by: cur.length }, { groups: groupsIn(cur), by: -1 * prev.length }];
     for (let k = 0; k < cur.length; ++k) {
       // bubble each staff of the current part up past the previous part
       for (let j = 0; j < prev.length; ++j) {
         score.swapStaves(start + k - j, start + k - j - 1);
       }
     }
+    moves.forEach((move) => move.groups.forEach((grp) => {
+      grp.startSelector.staff += move.by;
+      grp.endSelector.staff += move.by;
+    }));
   }
   /**
    * Move a part up or down one.  A part with 2 staves moves as a unit, so a single-staff part

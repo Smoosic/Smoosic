@@ -448,62 +448,38 @@ export class SmoSystemStaff implements SmoObjectParams {
     return rv;
   }
   /**
-   * We have created a score with staff mappings.  Update the selectors in staff modifiers so that
-   * 'from' in the staff slot is 'to'
+   * We have created a score with staff mappings.  Everything on this staff that refers to staff
+   * 'from' refers to staff 'to' now.
    */
   mapStaffFromTo(from: number, to: number) {
     if (from === to) {
       return;
     }
-    this.modifiers.forEach((mod) => {
-      if (mod.startSelector.staff === from) {
-        mod.startSelector.staff = to;
-      }
-      if (mod.endSelector.staff === from) {
-        mod.endSelector.staff = to;
-      }
-      mod.associatedStaff = to; // this.staffId will remap to 'to' value
-    });
-    this.textBrackets.forEach((mod: SmoStaffTextBracket) => {
-      if (mod.startSelector.staff === from) {
-        mod.startSelector.staff = to;
-      }
-      if (mod.endSelector.staff === from) {
-        mod.endSelector.staff = to;
-      }
-      mod.associatedStaff = to; // this.staffId will remap to 'to' value
-    });
+    this.renumberStaffReferences((staff) => staff === from ? to : staff);
   }
   /**
    * A staff was inserted above this one, or removed.  Everything on this staff that refers to a staff
-   * number at or beyond `fromIndex` moves by `delta`: modifiers, text brackets, tab staves and
-   * instrument selectors.
+   * number at or beyond `fromIndex` moves by `delta`.
    * @param fromIndex the staff numbers that are this large or larger move
    * @param delta how far they move
    */
   shiftStaffReferences(fromIndex: number, delta: number) {
-    const shift = (selector: SmoSelector) => {
-      if (selector.staff >= fromIndex) {
-        selector.staff += delta;
-      }
-    };
-    const shiftModifier = (mod: StaffModifierBase | SmoStaffTextBracket) => {
-      shift(mod.startSelector);
-      shift(mod.endSelector);
-      if (mod.associatedStaff >= fromIndex) {
-        mod.associatedStaff += delta;
-      }
-    };
-    this.modifiers.forEach(shiftModifier);
-    this.textBrackets.forEach(shiftModifier);
-    this.tabStaves.forEach((ts) => {
-      shift(ts.startSelector);
-      shift(ts.endSelector);
+    this.renumberStaffReferences((staff) => staff >= fromIndex ? staff + delta : staff);
+  }
+  /**
+   * Change the staff numbers in everything on this staff that refers to a staff: modifiers (with the
+   * releases of a pedal marking), text brackets, tab staves and instrument selectors.  Each one gets new
+   * selectors, because one selector can be used for both ends.
+   * @param renumber gives the new number for a staff number
+   */
+  renumberStaffReferences(renumber: (staff: number) => number) {
+    const moved = (selector: SmoSelector) => ({ ...selector, staff: renumber(selector.staff) });
+    const instruments = Object.keys(this.measureInstrumentMap).map((key) => this.measureInstrumentMap[parseInt(key, 10)]);
+    [...this.renderableModifiers, ...this.tabStaves, ...instruments].forEach((mod) => {
+      SmoSystemStaff.moveModifier(mod, moved);
     });
-    Object.keys(this.measureInstrumentMap).forEach((key) => {
-      const instrument = this.measureInstrumentMap[parseInt(key, 10)];
-      shift(instrument.startSelector);
-      shift(instrument.endSelector);
+    this.renderableModifiers.forEach((mod) => {
+      mod.associatedStaff = renumber(mod.associatedStaff);
     });
   }
   updateMeasureFormatsForPart() {
@@ -1054,18 +1030,24 @@ export class SmoSystemStaff implements SmoObjectParams {
     return [mod.startSelector, mod.endSelector].concat(releases);
   }
   /**
-   * Change the measure numbers of a slur, hairpin, text bracket or other staff modifier.  It gets new
-   * selectors, because one selector can be used for both ends, or in the displayed and the full score.
-   * @param renumber gives the new number for a measure number
+   * Move every place a staff modifier has.  It gets new selectors, because one selector can be used for
+   * both ends, or in the displayed and the full score.
+   * @param moved gives the new selector for a selector
    */
-  private static renumberModifier(mod: StaffModifierBase, renumber: (measureIndex: number) => number) {
-    const moved = (selector: SmoSelector) => ({ ...selector, measure: renumber(selector.measure) });
+  private static moveModifier(mod: StaffModifierBase, moved: (selector: SmoSelector) => SmoSelector) {
     mod.startSelector = moved(mod.startSelector);
     mod.endSelector = moved(mod.endSelector);
     if (mod.ctor === 'SmoPedalMarking') {
       const pedal = mod as SmoPedalMarking;
       pedal.releases = pedal.releases.map(moved);
     }
+  }
+  /**
+   * Change the measure numbers of a slur, hairpin, text bracket or other staff modifier.
+   * @param renumber gives the new number for a measure number
+   */
+  private static renumberModifier(mod: StaffModifierBase, renumber: (measureIndex: number) => number) {
+    SmoSystemStaff.moveModifier(mod, (selector) => ({ ...selector, measure: renumber(selector.measure) }));
   }
   /**
    * Change the measures the instruments of this staff start in.  Call it when a measure has been added or

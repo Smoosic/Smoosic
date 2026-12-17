@@ -66,6 +66,7 @@
     "test:create-part": "ts-node -P tests/tsconfig.json tests/createPart.ts",
     "test:move-part": "ts-node -P tests/tsconfig.json tests/movePart.ts",
     "test:measure-add-delete": "ts-node -P tests/tsconfig.json tests/measureAddDelete.ts",
+    "test:staff-references": "ts-node -P tests/tsconfig.json tests/staffReferences.ts",
     "test:beam-dotted": "ts-node -P tests/tsconfig.json tests/beamDotted.ts",
     "test:beam-groups": "ts-node -P tests/tsconfig.json tests/beamGroups.ts",
     "test:quick-beam": "ts-node -P tests/tsconfig.json tests/quickBeam.ts",
