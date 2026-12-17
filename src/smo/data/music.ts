@@ -706,7 +706,7 @@ export class SmoMusic {
     } else {
       vexKey = vexKey + smoPitch.accidental;
     }
-    if (smoPitch.octave) {
+    if (typeof (smoPitch.octave) === 'number') {
       vexKey = vexKey + '/' + smoPitch.octave;
     }
     return vexKey;

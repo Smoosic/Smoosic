@@ -12,6 +12,7 @@ Bugs in moving staves, drawing and building.
 * **A part** shows its tab stave and the releases of its pedal markings when it isn't the first staff of the score.
 * **API change.** New: `SmoSystemStaff.renumberStaffReferences`.
 * **Filling measures with rests** takes the titles and other score text off the page before it draws them again. Before, each time left another copy on the page.
+* **Notes in octave 0** have stems and beams. Before, their octave was lost when they were drawn, and the beams had no place on the page.
 
 ## 12-16-2026
 Adding or deleting a measure moves slurs and endings to the right place.
