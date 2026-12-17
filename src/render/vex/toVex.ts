@@ -88,10 +88,10 @@ function smoNoteToStaveNote(smoNote: SmoNote) {
     type: smoNote.noteType
   };
   if (smoNote.flagState !== SmoNote.flagStates.auto) {
-    sn.stem_direction = smoNote.flagState === SmoNote.flagStates.up ? 1 : -1;
-    sn.auto_stem = false; 
+    sn.stemDirection = smoNote.flagState === SmoNote.flagStates.up ? 1 : -1;
+    sn.autoStem = false;
   } else {
-    sn.auto_stem = true;
+    sn.autoStem = true;
   }
   sn.keys = smoNoteToVexKeys(smoNote);
   return sn;
@@ -169,11 +169,9 @@ function renderModifier(modifier: StaffModifierBase, startNote: SmoNote | null, 
   if (modifier.ctor === 'SmoStaffHairpin' && startNote && endNote) {
     const hp = modifier as SmoStaffHairpin;    
     const vxStart = startNote.attrs.id;
-    const vxEnd = startNote.attrs.id;
-    const hpParams = { first_note: vxStart, last_note: vxEnd };
-    strs.push(`const ${modifierName} = new VF.StaveHairpin({ first_note: ${vxStart}, last_note: ${vxEnd},
-       firstNote: ${vxStart}, lastNote: ${vxEnd} });`);
-    strs.push(`${modifierName}.setRenderOptions({ height: ${hp.height}, y_shift: ${hp.yOffset}, left_shift_px: ${hp.xOffsetLeft},right_shift_px: ${hp.xOffsetRight} });`);
+    const vxEnd = endNote.attrs.id;
+    strs.push(`const ${modifierName} = new VF.StaveHairpin({ firstNote: ${vxStart}, lastNote: ${vxEnd} });`);
+    strs.push(`${modifierName}.setRenderOptions({ height: ${hp.height}, yShift: ${hp.yOffset}, leftShiftPx: ${hp.xOffsetLeft}, rightShiftPx: ${hp.xOffsetRight} });`);
     strs.push(`${modifierName}.setContext(context).setPosition(${hp.position}).draw();`);
   } else if (modifier.ctor === 'SmoSlur') {
     const slur = modifier as SmoSlur;    
@@ -211,8 +209,7 @@ function renderModifier(modifier: StaffModifierBase, startNote: SmoNote | null, 
         // this when it changes.
         const fromLines = ctie.lines.map((ll) => ll.from);
         const toLines = ctie.lines.map((ll) => ll.to);
-        strs.push(`const ${modifierName} = new VF.StaveTie({ first_note: ${vxStart}, last_note: ${vxEnd}, 
-          firstNote: ${vxStart}, lastNote: ${vxEnd}, first_indices: [${fromLines}], last_indices: [${toLines}]});`);
+        strs.push(`const ${modifierName} = new VF.StaveTie({ firstNote: ${vxStart}, lastNote: ${vxEnd}, firstIndexes: [${fromLines}], lastIndexes: [${toLines}] });`);
         strs.push(`${modifierName}.setContext(context).draw();`);
       }
     }
@@ -487,8 +484,8 @@ function createTuplets(smoMeasure: SmoMeasure, strs: string[]) {
         const direction = smoMeasure.getStemDirectionForTuplet(parentTuplet) === SmoNote.flagStates.up ?
             VF.Tuplet.LOCATION_TOP : VF.Tuplet.LOCATION_BOTTOM;
         const tpParams: TupletOptions = {
-          num_notes: parentTuplet.numNotes,
-          notes_occupied: parentTuplet.notesOccupied,
+          numNotes: parentTuplet.numNotes,
+          notesOccupied: parentTuplet.notesOccupied,
           ratioed: parentTuplet.ratioed,
           bracketed: parentTuplet.bracketed,
           location: direction

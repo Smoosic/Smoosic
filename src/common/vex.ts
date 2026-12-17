@@ -1,8 +1,10 @@
-import { Vex as SmoVex, Note as VexNote, StaveNote as VexStaveNote, StemmableNote as VexStemmableNote, Beam as VexBeam, Tuplet as VexTuplet, 
-  Voice as VexVoice, Formatter as VexFormatter, Accidental as VexAccidental, 
-  Annotation as VexAnnotation, StaveNoteStruct as VexStaveNoteStruct, 
+// The default export is the VexFlow class in both builds.  (The CommonJS build, which Node and the unit
+// tests load, has no named 'VexFlow' export: module.exports is the class itself.)
+import SmoVexFlow from "vexflow/core";
+import { Note as VexNote,StaveNote as VexStaveNote, GraceNote as VexGraceNote,StemmableNote as VexStemmableNote, Beam as VexBeam, Tuplet as VexTuplet,
+  Voice as VexVoice, Formatter as VexFormatter, Accidental as VexAccidental,
+  Annotation as VexAnnotation, StaveNoteStruct as VexStaveNoteStruct,
   StaveText as VexStaveText, StaveModifier as VexStaveModifier, StaveSection as VexStaveSection,
-  TextFormatter as VexTextFormatter,
   TextNote as VexTextNote,
 Stave as VexStave, StaveModifierPosition as VexStaveModifierPosition,
 Font as VexFont, FontInfo as VexFontInfo, FontStyle as VexFontStyle, FontWeight as VexFontWeight,
@@ -12,18 +14,18 @@ ClefNote as VexClefNote,
 TabStave as VexTabStave, TabNote as VexTabNote, TabSlide as VexTabSlide, TabNotePosition as VexTabNotePosition, 
 TabNoteStruct as VexTabNoteStruct, PedalMarking as VexPedalMarking, Stem as VexStem,
 Renderer as VexRenderer, RenderContext as VexRenderContext, SVGContext as VexSVGContext, RepeatBracketType
-  } from "vexflow_smoosic";
+  } from "vexflow/core";
 
  /**
-  * Module vex.ts.  This handles vexflow calls and structures that have changed 
-  * between v4 and v5.  There will be a custom version of this file for each.
-  * Most of the differences are trivial - e.g. different naming conventions for variables.
+  * Module vex.ts.  The only Smoosic module that imports VexFlow (VexFlow 5, the core entry with no
+  * fonts built in; see specs/053-vexflow-5).  The render code reaches VexFlow through the types and
+  * helpers here, so VexFlow's names and calls are kept in one place.
   */
 import { smoSerialize } from "./serializationHelpers";
 import { SmoMusic } from "../smo/data/music";
 import { SvgBox } from "../smo/data/common";
-// export type Vex = SmoVex;
-export const VexFlow = SmoVex.Flow;
+import { glyphTables, GlyphExtent, ChordGlyphMetrics } from "./glyphWidths";
+export const VexFlow = SmoVexFlow;
 const VF = VexFlow;
 // @internal
 export type Music = VexMusic;
@@ -31,6 +33,8 @@ export type Music = VexMusic;
 export type Note = VexNote;
 // @internal
 export type StaveNote = VexStaveNote;
+// @internal
+export type GraceNote = VexGraceNote;
 // @internal
 export type Stem = VexStem;
 // @internal
@@ -68,7 +72,6 @@ export type StaveModifier = VexStaveModifier;
 // @internal
 export type StaveText = VexStaveText;
 export const StaveSection = VexStaveSection;
-export const VexTextMetrics = VexTextFormatter;
 // @internal
 export type Stave = VexStave;
 // @internal
@@ -154,8 +157,8 @@ export interface SmoVexVoiceParams {
 }
 export function createVoice(params: SmoVexVoiceParams) {
   const voice = new VF.Voice({
-    num_beats: params.actualBeats,
-    beat_value: params.beatDuration
+    numBeats: params.actualBeats,
+    beatValue: params.beatDuration
   }).setMode(VF.Voice.Mode.SOFT);
   voice.addTickables(params.notes);
   return voice;
@@ -183,54 +186,56 @@ export interface SmoVexStaveParams {
 }
 export function createTabStave(box: SvgBox, spacing: number, numLines: number): TabStave {
   return new VF.TabStave(box.x, box.y, box.width, {
-    spacing_between_lines_px: spacing,
-    num_lines: numLines
+    spacingBetweenLinesPx: spacing,
+    numLines: numLines
   });
 }
+/** The music font the score is drawn in (set by setFontStack), used to look up glyph sizes */
+let currentMusicFont = 'Bravura';
 /**
- * Vex4 and Vex5 handle width differently.  Vex5, width comes directly from the 
- * font glyph, vex4 the glyph is a path so it comes from the stored information about 
- * the path.
- * 
- * @param smoGlyph 
- * @returns 
+ * The size of a glyph in the current music font, from the table generated from VexFlow 4's glyph data
+ * (src/common/glyphWidths.ts).  A glyph the font doesn't have comes from Bravura, as VexFlow 4's font
+ * stack did.  undefined if neither has it.
+ */
+function glyphExtent(name: string): GlyphExtent | undefined {
+  return (glyphTables[currentMusicFont] ?? glyphTables.Bravura).glyphs[name] ?? glyphTables.Bravura.glyphs[name];
+}
+/**
+ * The width of a glyph, used to estimate layout before drawing.  VexFlow 5 measures glyphs by drawing
+ * them on a canvas, which Node doesn't have, so the width comes from a fixed table that gives the same
+ * numbers VexFlow 4 did (specs/053-vexflow-5, research D3).  A glyph that isn't in the table uses
+ * the width in smoGlyph.
+ * @param smoGlyph
+ * @returns
  */
 export function getGlyphWidth(smoGlyph: GlyphInfo) {
   if (smoGlyph.vexGlyph) {
-    /* const vexGlyph = (VF.Glyphs as Record<string, string>)[smoGlyph.vexGlyph];
-    if (vexGlyph) {
-      return VF.Element.measureWidth(vexGlyph);
+    const extent = glyphExtent(smoGlyph.vexGlyph);
+    if (extent) {
+      return (extent.xMax - extent.xMin) * glyphPixels();
     }
-    return VF.Element.measureWidth(smoGlyph.vexGlyph);  */
-    const vf = VF.Glyph.MUSIC_FONT_STACK[0].getGlyphs()[smoGlyph.vexGlyph];
-    return (vf.x_max - vf.x_min) * glyphPixels();
-  } 
+  }
   return smoGlyph.width;
 }
 /**
- * V4 uses the glyph name, V5 uses the unicode value
- * @returns 
+ * A whole-measure slash, for slash notation.  VexFlow 5 takes the glyph's code point.
  */
 export function getSlashGlyph() {
-        // vexNote = new VF.GlyphNote('\uE504', { duration });
-       return new VF.GlyphNote(new VF.Glyph('repeatBarSlash', 38), { duration: 'w' }, { line: 2 });
+  return new VF.GlyphNote(VF.Glyphs.repeatBarSlash, { duration: 'w' }, { line: 2 });
 }
 
 export function getRepeatBar() {
-  return new VF.GlyphNote(new VF.Glyph('repeat1Bar', 38), { duration: 'w' }, { line: 2 });
+  return new VF.GlyphNote(VF.Glyphs.repeat1Bar, { duration: 'w' }, { line: 2 });
 }
 export function getMultimeasureRest(multimeasureLength: number) {
-  return new VF.MultiMeasureRest(multimeasureLength,
-    // { numberOfMeasures: this.smoMeasure.svg.multimeasureLength });
-    { number_of_measures: multimeasureLength });
+  return new VF.MultiMeasureRest(multimeasureLength, { numberOfMeasures: multimeasureLength });
 }
 export function pitchToLedgerLine(vexPitch: string, clef: string) {
   return -1.0 * (VF.keyProperties(vexPitch).line - 4.5)
-  - VF.clefProperties(clef).line_shift;
+  - VF.clefProperties(clef).lineShift;
 }
 export function vexCanonicalNotes(): any {
-      // return VF.Music.canonicalNotes[SmoMusic.noteValues[vexKey].int_val];
-      return VF.Music.canonical_notes;
+  return VF.Music.canonicalNotes;
 }
 export function createStave(params: SmoVexStaveParams) {
   const stave = new VF.Stave(params.x, params.y, params.staffWidth - params.padLeft);
@@ -249,8 +254,7 @@ export function createStave(params: SmoVexStaveParams) {
     }
     stave.setConfigForLines(linesAr);
   }
-  // stave.options.spaceAboveStaffLn = 0; // don't let vex place the staff, we want to.
-  stave.options.space_above_staff_ln = 0; // don't let vex place the staff, we want to.
+  stave.options.spaceAboveStaffLn = 0; // don't let vex place the staff, we want to.
   // Add a clef and time signature.
   if (params.forceClef) {
     stave.addClef(params.clef);
@@ -270,8 +274,8 @@ export function createStave(params: SmoVexStaveParams) {
 
 export function getVexTuplets(params: SmoVexTupletParams) {
   const vexTuplet = new VF.Tuplet(params.vexNotes, {
-    num_notes: params.numNotes,
-    notes_occupied: params.notesOccupied,
+    numNotes: params.numNotes,
+    notesOccupied: params.notesOccupied,
     ratioed: params.ratioed,
     bracketed: params.bracketed,
     location: params.location
@@ -284,15 +288,27 @@ export function getVexNoteParameters(params: CreateVexNoteParams): { noteParams:
       console.warn('bad duration in measure ' + params.measureIndex);
       duration = '8';
     }
-    const scale = params.isCue ? defaultCueScale: vexNoteScale;
     // transpose for instrument-specific keys
     const noteParams: StaveNoteStruct = {
       clef: params.clef,
       keys: params.keys,
-      duration: duration + params.noteType,
-      glyph_font_scale: scale
+      duration: duration + params.noteType
     };
     return { noteParams, duration };
+}
+/**
+ * Create a StaveNote.  A cue note is drawn smaller: VexFlow 5 has no per-note glyph scale, so the
+ * note's font size is reduced by the same ratio VexFlow 4's glyph scale used (cue 19.8 to normal 39),
+ * and the noteheads are built again at that size.
+ */
+export function createStaveNote(noteParams: StaveNoteStruct, isCue: boolean = false): StaveNote {
+  const note = new VF.StaveNote(noteParams);
+  if (isCue) {
+    const size = VF.Font.convertSizeToPointValue(note.getFontSize());
+    note.setFontSize(`${size * defaultCueScale / vexNoteScale}pt`);
+    note.reset();
+  }
+  return note;
 }
 /**
  * @internal
@@ -305,13 +321,13 @@ export interface SmoVexStemParams {
 }
 export function applyStemDirection(params: SmoVexStemParams, vxParams: StaveNoteStruct) {
   if (params.voiceCount === 1 && params.isAuto) {
-    vxParams.auto_stem = true;
+    vxParams.autoStem = true;
   } else if (!params.isAuto) {
-    vxParams.stem_direction = params.isUp ? 1 : -1;
+    vxParams.stemDirection = params.isUp ? 1 : -1;
   } else if (params.voiceIx % 2) {
-    vxParams.stem_direction = -1;
+    vxParams.stemDirection = -1;
   } else {
-    vxParams.stem_direction = 1;
+    vxParams.stemDirection = 1;
   }
 }
 const setSameIfNull = (a: any, b: any) => {
@@ -338,18 +354,18 @@ export interface SmoVexHairpinParams {
 export function createHairpin(params: SmoVexHairpinParams) {
   const vexParams: Record<string, Note> = {};
   if (params.vxStart) {
-    vexParams.first_note = params.vxStart;
+    vexParams.firstNote = params.vxStart;
   }
   if (params.vxEnd) {
-    vexParams.last_note = params.vxEnd;
+    vexParams.lastNote = params.vxEnd;
   }
   const hairpin = new VF.StaveHairpin(
     vexParams, params.hairpinType);
   hairpin.setRenderOptions({
     height: params.height,
-    y_shift: params.yOffset,
-    left_shift_px: params.leftShiftPx,
-    right_shift_px: params.rightShiftPx
+    yShift: params.yOffset,
+    leftShiftPx: params.leftShiftPx,
+    rightShiftPx: params.rightShiftPx
   });
   return hairpin;
 }
@@ -377,13 +393,13 @@ export function createSlur(params: SmoVexSlurParameters): Curve {
   const curve = new VF.Curve(vxStart!, vxEnd!,
     {
       thickness: params.thickness,
-      x_shift: params.xShift,
-      y_shift: params.yShift,
+      xShift: params.xShift,
+      yShift: params.yShift,
       cps: params.cps,
-      openingDirection: params.openingDirection,
+      openingDirection: params.openingDirection as 'up' | 'down' | 'auto',
       position: params.position,
-      position_end: params.positionEnd
-    } as any);  // any until opening direction is imported
+      positionEnd: params.positionEnd
+    });
   return curve;
 }
 /**
@@ -400,61 +416,116 @@ export function createTie(params: SmoVexTieParams): StaveTie {
   const fromLines = params.fromLines;
   const toLines = params.toLines;
   const tie = new VF.StaveTie({
-    first_note: params.firstNote,
-    last_note: params.lastNote,
-    first_indices: fromLines,
-    last_indices: toLines
+    firstNote: params.firstNote,
+    lastNote: params.lastNote,
+    firstIndexes: fromLines,
+    lastIndexes: toLines
   });
-  smoSerialize.vexMerge(tie.render_options, params.vexOptions);
+  smoSerialize.vexMerge(tie.renderOptions, params.vexOptions);
   return tie;
 }
 export const vexNoteScale: number = 39;
 export const defaultNoteScale: number = 30;
 export const defaultCueScale: number = 19.8;
 
+/** Pixels per font unit of the glyph table, at the default note scale (VexFlow 4's formula) */
 export function glyphPixels() {
-  return 96 * (defaultNoteScale / (VF.Glyph.MUSIC_FONT_STACK[0].getResolution() * 72));
-  // return defaultNoteScale;
+  const resolution = (glyphTables[currentMusicFont] ?? glyphTables.Bravura).resolution;
+  return 96 * (defaultNoteScale / (resolution * 72));
 }
 
+/** The music fonts Smoosic offers */
+export const musicFonts = ['Bravura', 'Gonville', 'Petaluma', 'Leland'];
+/**
+ * Make a music font VexFlow's font, with Academico for VexFlow's own text.  A font Smoosic doesn't
+ * offer is drawn in Bravura.
+ * vex5: T011 loadMusicFont loads the font files first
+ */
 export function setFontStack(font: string) {
-  const fs: Record<string, ()=> void>  = {
-    /* Bravura: () => { VexFlow.setFonts('Bravura', 'Gonville', 'Custom'); },
-    Gonville: () => { VexFlow.setFonts('Gonville', 'Bravura', 'Custom'); },
-    Petaluma: () => { VexFlow.setFonts('Petaluma', 'Bravura', 'Gonville', 'Custom'); },
-    Leland: () => { VexFlow.setFonts('Leland', 'Bravura', 'Gonville', 'Custom'); } */
-    Bravura: () => { VexFlow.setMusicFont('Bravura', 'Gonville', 'Custom'); },
-    Gonville: () => { VexFlow.setMusicFont('Gonville', 'Bravura', 'Custom'); },
-    Petaluma: () => { VexFlow.setMusicFont('Petaluma', 'Bravura', 'Gonville', 'Custom'); },
-    Leland: () => { VexFlow.setMusicFont('Leland', 'Bravura', 'Gonville', 'Custom'); }
-  };
-  fs[font]();
+  currentMusicFont = musicFonts.includes(font) ? font : 'Bravura';
+  VexFlow.setFonts(currentMusicFont, 'Academico');
 }
 /**
- * Render a dynamics glyph.  Return the height of width/height of the glyph
- * @param context 
- * @param text 
- * @param fontSize 
- * @param x 
- * @param y 
- * @returns 
+ * Draw a dynamics glyph (one letter of a dynamic marking) in the music font, and return its width
+ * and height.
+ * vex5: T015 draws with a VexFlow 5 Element
+ * @param context
+ * @param text the glyph's code point, from VexFlow's TextDynamics.GLYPHS
+ * @param fontSize
+ * @param x
+ * @param y
+ * @returns
  */
 export function renderDynamics(context: any, text: string, fontSize: number, x: number, y: number) {
-  /* const glyph = new VF.Element();
+  const glyph = new VF.Element();
   glyph.setText(text);
-  glyph.setFontSize(fontSize);
+  glyph.setFont(currentMusicFont, fontSize);
   glyph.renderText(context, x, y);
-  return { width: glyph.getWidth(), height: glyph.getHeight() };*/
-  const glyph = new VF.Glyph(text, fontSize);
-  glyph.render(context, x, y);
-  // vex 5 incompatibility.
-  // x += VF.TextDynamics.GLYPHS[text].width;
-  const metrics = glyph.getMetrics();
-  return { width: metrics.width, height: metrics.height };  
+  return { width: glyph.getWidth(), height: glyph.getHeight() };
 }
+/**
+ * The VexFlow 5 ornament name for a saved Smoosic ornament name.  Smoosic saves VexFlow 4's names,
+ * and VexFlow 5 renamed the two inverted ornaments.
+ */
 export function getOrnamentGlyph(glyph: string) {
-  return glyph;
-  // return vexOrnaments[glyph];
+  const vex5Names: Record<string, string> = { mordent_inverted: 'mordentInverted', turn_inverted: 'turnInverted' };
+  return vex5Names[glyph] ?? glyph;
+}
+/**
+ * Leave an annotation's width out of note spacing, or put it back.
+ * vex5: T027 does this with SmoVexAnnotation until VexFlow has setReportWidth
+ */
+export function setAnnotationReportWidth(annotation: Annotation, reportWidth: boolean) {
+}
+/**
+ * Draw a wavy vibrato line from x, the way VexFlow 4's Vibrato.renderVibrato did.  VexFlow 5 dropped
+ * that helper, so Smoosic keeps its own copy.
+ */
+export interface VibratoLineOptions {
+  harsh: boolean,
+  vibratoWidth: number,
+  waveWidth: number,
+  waveGirth: number,
+  waveHeight: number
+}
+export function renderVibratoLine(ctx: RenderContext, x: number, y: number, opts: VibratoLineOptions): void {
+  const { harsh, vibratoWidth, waveWidth, waveGirth, waveHeight } = opts;
+  const numWaves = vibratoWidth / waveWidth;
+  ctx.beginPath();
+  let i;
+  if (harsh) {
+    // zig-zag out along the top, and back along the bottom
+    ctx.moveTo(x, y + waveGirth + 1);
+    for (i = 0; i < numWaves / 2; ++i) {
+      ctx.lineTo(x + waveWidth, y - waveHeight / 2);
+      x += waveWidth;
+      ctx.lineTo(x + waveWidth, y + waveHeight / 2);
+      x += waveWidth;
+    }
+    for (i = 0; i < numWaves / 2; ++i) {
+      ctx.lineTo(x - waveWidth, y - waveHeight / 2 + waveGirth + 1);
+      x -= waveWidth;
+      ctx.lineTo(x - waveWidth, y + waveHeight / 2 + waveGirth + 1);
+      x -= waveWidth;
+    }
+    ctx.fill();
+  } else {
+    // smooth waves out along the top, and back along the bottom
+    ctx.moveTo(x, y + waveGirth);
+    for (i = 0; i < numWaves / 2; ++i) {
+      ctx.quadraticCurveTo(x + waveWidth / 2, y - waveHeight / 2, x + waveWidth, y);
+      x += waveWidth;
+      ctx.quadraticCurveTo(x + waveWidth / 2, y + waveHeight / 2, x + waveWidth, y);
+      x += waveWidth;
+    }
+    for (i = 0; i < numWaves / 2; ++i) {
+      ctx.quadraticCurveTo(x - waveWidth / 2, y + waveHeight / 2 + waveGirth, x - waveWidth, y + waveGirth);
+      x -= waveWidth;
+      ctx.quadraticCurveTo(x - waveWidth / 2, y - waveHeight / 2 + waveGirth, x - waveWidth, y + waveGirth);
+      x -= waveWidth;
+    }
+    ctx.fill();
+  }
 }
 
 export function addChordGlyph(cs: VexChordSymbol, symbol: string) {
@@ -488,21 +559,38 @@ export function getChordSymbolGlyphFromCode(code: string) {
   }
   return code;
 }
-export function getChordSymbolMetricsForGlyph(code: string) {
+/**
+ * The metrics of a chord symbol glyph in the current music font, in font units, from VexFlow 4's
+ * chord symbol data (src/common/glyphWidths.ts).  VexFlow 5 dropped ChordSymbol.metrics.
+ */
+export function getChordSymbolMetricsForGlyph(code: string): ChordGlyphMetrics | undefined {
   if (code === 'b') {
     code = 'accidentalFlat';
   }
   if (code === '#') {
     code = 'accidentalSharp';
   }
-  const glyphMetrics = VexChordSymbol.metrics.glyphs;
-  return glyphMetrics[code];
+  const table = glyphTables[currentMusicFont] ?? glyphTables.Bravura;
+  return table.chordSymbol.glyphs[code] ?? glyphTables.Bravura.chordSymbol.glyphs[code];
+}
+/** The height (ha) of a chord symbol glyph in the current music font, in font units */
+export function getChordSymbolGlyphHeight(code: string): number {
+  return glyphExtent(code)?.ha ?? 0;
+}
+/** The font units per em of the glyph table, which replaces VexFlow 4's ChordSymbol.engravingFontResolution */
+export function chordEngravingFontResolution(): number {
+  return (glyphTables[currentMusicFont] ?? glyphTables.Bravura).resolution;
 }
 /**
- * Vex 5 compatibility.  yShift
+ * The y shift of a chord symbol glyph block.  VexFlow 4 read it from the glyph, which was never given
+ * one, so it is 0 unless the block sets yShift.
  */
-export function blockMetricsYShift(metrics: any) {
-  return metrics.y_shift;
+export function blockMetricsYShift(glyph: { yShift?: number }) {
+  return glyph.yShift ?? 0;
+}
+/** The family of the music font the score is drawn in */
+export function getMusicFontFamily(): string {
+  return currentMusicFont;
 }
 // Glyph data.  Note Vex4 and Vex5 have different requirements.  Vex5 expects the unicode identifier (16-bit number)
 // where vex4 expects a string glyph

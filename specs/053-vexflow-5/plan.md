@@ -103,10 +103,10 @@ specs/053-vexflow-5/
 package.json                     # vexflow 5.12.0, @vexflow-fonts/*; vexflow_smoosic removed
 tsconfig.json, tests/tsconfig.json   # paths entry for vexflow/core
 build/build.js                   # copy the font .woff2 files to release/styles/fonts/vexflow/
-tools/glyphWidths.js             # generates src/render/vex/glyphWidths.ts from vexflow_smoosic 4.2.17 data
+tools/glyphWidths.js             # generates src/common/glyphWidths.ts from vexflow_smoosic 4.2.17 data
 src/common/vex.ts                # the adapter: imports, renames, loadMusicFont, vexBox, glyph, dynamics, vibrato, annotation bridges
 src/common/textformatter.ts      # imports only
-src/render/vex/glyphWidths.ts    # generated table (new)
+src/common/glyphWidths.ts    # generated table (new)
 src/render/vex/glyphDimensions.ts
 src/render/vex/vxMeasure.ts      # renames, tab dots, keep VexFlow objects for boxes
 src/render/vex/vxNote.ts         # renames, annotation bridge, Bend, keep modifier objects

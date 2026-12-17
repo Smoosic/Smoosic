@@ -8,7 +8,8 @@ import { SvgPage, SvgPageMap } from './svgPageMap';
 import { smoSerialize } from '../../common/serializationHelpers';
 import { VexFlow,
   chordSubscriptOffset, chordSuperscriptOffset, FontInfo, getVexGlyphFromChordCode, 
-  getChordSymbolMetricsForGlyph, blockMetricsYShift } from '../../common/vex';
+  getChordSymbolMetricsForGlyph, blockMetricsYShift, getChordSymbolGlyphHeight, chordEngravingFontResolution,
+  getMusicFontFamily } from '../../common/vex';
 import { TextFormatter  } from '../../common/textformatter';
 declare var $: any;
 const VF = VexFlow;
@@ -272,7 +273,7 @@ export class SuiInlineText {
   }
 
   _glyphOffset(block: SuiInlineBlock): number {
-    return blockMetricsYShift(block.glyph.getMetrics()) * this.pointsToPixels * block.scale;
+    return blockMetricsYShift(block.glyph) * this.pointsToPixels * block.scale;
   }
 
   /**
@@ -317,16 +318,12 @@ export class SuiInlineText {
           block.y = this.startY + (subOffset * block.scale);
         }
       } else if (block.symbolType === SuiInlineText.symbolTypes.GLYPH) {
-        // TODO: vexflow broke leftSideBearing and advanceWidth
-        // vex5
-        /*
-        block.width = (block.glyph.getMetrics().width) * this.pointsToPixels * block.scale;
-        block.height = (block.glyph.getMetrics().ha) * this.pointsToPixels * block.scale;
-        block.x += block.glyph.getMetrics().xMin * this.pointsToPixels * block.scale;
-        */
-        block.width = (block.metrics.advanceWidth / VF.ChordSymbol.engravingFontResolution) * this.pointsToPixels * block.scale;
-        block.height = (block.glyph.metrics.ha / VF.ChordSymbol.engravingFontResolution) * this.pointsToPixels * block.scale;        
-        block.x += block.metrics.leftSideBearing / VF.ChordSymbol.engravingFontResolution * this.pointsToPixels * block.scale;
+        // The glyph's size comes from VexFlow 4's chord symbol metrics (src/common/glyphWidths.ts),
+        // so chord symbols are spaced as before (specs/053-vexflow-5, research D5)
+        const resolution = chordEngravingFontResolution();
+        block.width = ((block.metrics?.advanceWidth ?? 0) / resolution) * this.pointsToPixels * block.scale;
+        block.height = (block.glyph.ha / resolution) * this.pointsToPixels * block.scale;
+        block.x += (block.metrics?.leftSideBearing ?? 0) / resolution * this.pointsToPixels * block.scale;
         block.y = this.startY + this._glyphOffset(block) + subOffset;
       }
       // Line subscript up with super if the follow each other
@@ -458,27 +455,22 @@ export class SuiInlineText {
     this._addBlockAt(position, block);
     this.updatedMetrics = false;
   }
+  /**
+   * A block that draws one chord symbol glyph.  VexFlow 5 draws music glyphs as text in the music font,
+   * so the block keeps the glyph's code point, its size, and its height from the glyph table.
+   */
   _getGlyphBlock(params: SuiInlineBlock): SuiInlineBlock {
-    // vex 5
-    /* const block: SuiInlineBlock = JSON.parse(JSON.stringify(SuiInlineText.blockDefaults));
-    smoSerialize.vexMerge(block, params);
-    params.text = params.glyphCode;
-    block.text = params.text;
-    block.scale = params.scale ? params.scale : 1;  */
     const block = JSON.parse(JSON.stringify(SuiInlineText.blockDefaults));
     block.symbolType = SuiInlineText.symbolTypes.GLYPH;
 
     block.glyphCode = params.glyphCode;
     const vexCode = getVexGlyphFromChordCode(block.glyphCode);
-    block.glyph = new VF.Glyph(vexCode, this.fontSize);
-    // Vex 4 feature, vex 5 elimitated metrics here
     block.metrics = getChordSymbolMetricsForGlyph(vexCode);
     block.scale = (params.textType && params.textType !== SuiInlineText.textTypes.normal) ?
       2 * VF.ChordSymbol.superSubRatio : 2;
-
     block.textType = params.textType ? params.textType : SuiInlineText.textTypes.normal;
-
-    block.glyph.scale = block.glyph.scale * block.scale;
+    const codePoint = (VF.Glyphs as unknown as Record<string, string>)[vexCode] ?? vexCode;
+    block.glyph = { text: codePoint, fontSize: this.fontSize * block.scale, ha: getChordSymbolGlyphHeight(vexCode) };
     return block;
   }
   // ### addGlyphBlockAt
@@ -571,7 +563,11 @@ export class SuiInlineText {
     if (block.symbolType === SuiInlineText.symbolTypes.TEXT) {
       this.context.getContext().fillText(block.text, block.x, y);
     } else if (block.symbolType === SuiInlineText.symbolTypes.GLYPH) {
-      block.glyph.render(this.context.getContext(), block.x, y);
+      const ctx = this.context.getContext();
+      ctx.save();
+      ctx.setFont({ family: getMusicFontFamily(), size: block.glyph.fontSize });
+      ctx.fillText(block.glyph.text, block.x, y);
+      ctx.restore();
     }
     if (sp || sub) {
       this.context.getContext().restore();

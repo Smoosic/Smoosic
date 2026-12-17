@@ -26,18 +26,18 @@
 
 ## Phase 2: Foundational (blocks every story)
 
-- [ ] T005 In src/common/vex.ts, import from `vexflow/core` (`VexFlow` as the namespace), and export `VexFlow` from it. Remove `TextFormatter as VexTextFormatter` and the `VexTextMetrics` export (research D4).
-- [ ] T006 In src/smo/data/tuplet.ts, delete the unused import from VexFlow's test build. In src/smo/data/note.ts and src/smo/data/noteModifiers.ts:
+- [X] T005 In src/common/vex.ts, import from `vexflow/core` (`VexFlow` as the namespace), and export `VexFlow` from it. Remove `TextFormatter as VexTextFormatter` and the `VexTextMetrics` export (research D4).
+- [X] T006 In src/smo/data/tuplet.ts, delete the unused import from VexFlow's test build. In src/smo/data/note.ts and src/smo/data/noteModifiers.ts:
   - remove the VexFlow imports;
   - give `vexNote` and `vexGraceNote` a type from a small display-only interface in src/smo/data/common.ts, or `unknown` (research D10).
-- [ ] T007 In src/render/sui/NoteEntryCaret.ts and src/render/sui/scoreRender.ts, get the VexFlow note types from src/common/vex.ts, and cast `vexNote`/`vexGraceNote` where they're read.
-- [ ] T008 Rename the VexFlow 4 identifiers to VexFlow 5 camelCase (research D6) in:
+- [X] T007 In src/render/sui/NoteEntryCaret.ts and src/render/sui/scoreRender.ts, get the VexFlow note types from src/common/vex.ts, and cast `vexNote`/`vexGraceNote` where they're read.
+- [X] T008 Rename the VexFlow 4 identifiers to VexFlow 5 camelCase (research D6) in:
   - src/common/vex.ts;
   - src/render/vex/vxMeasure.ts, vxNote.ts, vxSystem.ts.
 
   This includes `render_options`, `stem_direction`, `auto_stem`, `num_notes`, `notes_occupied`, `num_beats`, `beat_value`, `first_note`/`last_note`/`first_indices`/`last_indices`, `spacing_between_lines_px`, `space_above_staff_ln`, `num_lines`, `y_shift`, `x_shift`, `line_shift`, `left_shift_px`, `right_shift_px`, `glyph_font_scale`, `number_of_measures`, `canonical_notes`, `draw_stem`, `draw_stem_through_stave`, `mordent_inverted` and `turn_inverted` (`cps` keeps its name). Leave Smoosic's own `bracketed`, `ratioed`, `position_end` and `resolution` alone.
-- [ ] T009 Fix the remaining type errors (`npx tsc --noEmit -p .`) without `any` casts where a VexFlow 5 type exists. Stub the calls that later phases replace (Glyph, setMusicFont, ChordSymbol metrics, renderVibrato, setReportWidth, StaveSection.TEXT_FONT, Bend, Volta), each with a `// vex5: T0nn` comment naming the task that finishes it.
-- [ ] T010 Run every unit suite and `test:vex5-names`. All of them must pass with no change to expected numbers. The layout estimates may use the old widths until T013. Commit "(#91)".
+- [X] T009 Fix the remaining type errors (`npx tsc --noEmit -p .`) without `any` casts where a VexFlow 5 type exists. Stub the calls that later phases replace (Glyph, setMusicFont, ChordSymbol metrics, renderVibrato, setReportWidth, StaveSection.TEXT_FONT, Bend, Volta), each with a `// vex5: T0nn` comment naming the task that finishes it.
+- [X] T010 Run every unit suite and `test:vex5-names`. All of them must pass with no change to expected numbers. The layout estimates may use the old widths until T013. Commit "(#91)".
 
 **Checkpoint**: Smoosic type-checks and its unit suites pass against VexFlow 5.
 
@@ -58,13 +58,13 @@
   - in `setEngravingFontFamily` in src/render/sui/scoreViewOperations.ts.
 
   Show the fallback message through the existing message channel. Calls in a row are handled by the latest-wins rule.
-- [ ] T013 [P] [US1] Write tools/glyphWidths.js. It reads vexflow_smoosic 4.2.17's `*_glyphs.ts` data for Bravura, Gonville, Petaluma and Leland, from a temporary `npm pack vexflow_smoosic@4.2.17`. It writes src/render/vex/glyphWidths.ts with `(x_max - x_min) * glyphPixels()` for:
+- [X] T013 [P] [US1] Write tools/glyphWidths.js. It reads vexflow_smoosic 4.2.17's `*_glyphs.ts` data for Bravura, Gonville, Petaluma and Leland, from a temporary `npm pack vexflow_smoosic@4.2.17`. It writes src/common/glyphWidths.ts with `(x_max - x_min) * glyphPixels()` for:
   - the layout glyphs in glyphDimensions.ts;
   - the chord symbol glyphs, with the height and y shift chord symbols need.
 
   Add a header naming the source. Run it.
-- [ ] T014 [US1] In src/common/vex.ts, make `getGlyphWidth` and `glyphPixels` read the table for the current music font, and remove the `VF.Glyph` use. Rerun the unit suites, which must show the same numbers as before (research D3).
-- [ ] T015 [US1] In src/common/vex.ts:
+- [X] T014 [US1] In src/common/vex.ts, make `getGlyphWidth` and `glyphPixels` read the table for the current music font, and remove the `VF.Glyph` use. Rerun the unit suites, which must show the same numbers as before (research D3).
+- [ ] T015 [US1] (written in Phase 2; check in the browser) In src/common/vex.ts:
   - `getSlashGlyph` and `getRepeatBar` use `VF.Glyphs.repeatBarSlash` and `VF.Glyphs.repeat1Bar`;
   - `renderDynamics` draws with a VexFlow 5 `Element` in the music font and returns its measured width and height (research D5).
 - [ ] T016 [US1] Build and run Demos `check:pages` against the local Smoosic. Fix any runtime errors in the drawing, such as untyped VexFlow 4 names that T004 missed. Add them to the test:vex5-names list. Commit.
@@ -125,8 +125,8 @@
   - `computeX()` centres with the measured text width.
 
   Use it through `createAnnotation` for the two `setReportWidth` calls.
-- [ ] T028 [P] [US4] In src/common/vex.ts, copy vexflow_smoosic's `Vibrato.renderVibrato` as `renderVibratoLine`, with camelCase options. Use it in src/render/vex/vxSystem.ts `renderVibrato`.
-- [ ] T029 [P] [US4] In src/render/vex/vxSystem.ts and src/render/vex/vxNote.ts:
+- [X] T028 [P] [US4] In src/common/vex.ts, copy vexflow_smoosic's `Vibrato.renderVibrato` as `renderVibratoLine`, with camelCase options. Use it in src/render/vex/vxSystem.ts `renderVibrato`.
+- [ ] T029 [P] [US4] (Bend, TabTie and the rehearsal mark box done in Phase 2; the volta x offset is left) In src/render/vex/vxSystem.ts and src/render/vex/vxNote.ts:
   - `new VF.Bend(phrase)`;
   - the volta with `setStave`, x, then `draw()`;
   - the rehearsal mark box from the drawn `StaveSection.getBoundingBox()` with the page offset, replacing `StaveSection.TEXT_FONT`;

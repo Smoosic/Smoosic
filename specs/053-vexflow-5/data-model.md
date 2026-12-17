@@ -21,12 +21,17 @@ Nothing that is saved changes (FR-017). The SMO schema is untouched. Everything 
   3. loaded, or failed;
   4. on failure, Bravura is loaded, and a message is shown once for each font that failed.
 
-### Glyph width table (`src/render/vex/glyphWidths.ts`, generated)
+### Glyph width table (`src/common/glyphWidths.ts`, generated)
 
-- `glyphWidths[font][glyphName]: number`: the width in pixels at the default note scale.
+- `glyphTables[font]`: for each music font:
+  - `resolution`: font units per em (1000 for all four);
+  - `glyphs[name]`: `{ xMin, xMax, ha }`, in font units;
+  - `chordSymbol`: VexFlow 4's chord symbol metrics, `global` and, for each glyph, `{ leftSideBearing, advanceWidth, yOffset, scale }`.
 - **Fonts:** the 4 music fonts.
-- **Glyphs:** the layout glyphs from `glyphDimensions.ts` (clefs, accidentals, flag, notehead, dot, `repeat1Bar`, `tab`, `timeSig4`), plus the chord symbol glyphs (`csym*` and the accidentals).
-- **Source:** vexflow_smoosic 4.2.17 glyph outlines, `(x_max - x_min) * glyphPixels()`, so today's estimates are unchanged (research D3).
+- **Glyphs:** the layout glyphs from `glyphDimensions.ts` (clefs, accidentals, flag, notehead, dot, `repeat1Bar`, `repeatBarSlash`, `timeSig4`), plus the chord symbol glyphs (`csym*` and the accidentals).
+- **Gaps:** a glyph a font lacks comes from Bravura, as VexFlow 4's font stacks did. Gonville has no `repeat1Bar` or `csym*`, and Leland has only some `csym*`. No font has `tab`, so its hard-coded width in `glyphDimensions.ts` is used.
+- **Use:** `vex.ts` turns `xMax - xMin` into pixels with VexFlow 4's formula, `96 * 30 / (resolution * 72)` per font unit. So today's estimates are unchanged (research D3).
+- **Source:** vexflow_smoosic 4.2.17's `*_glyphs.ts` and `*_metrics.ts`, read by `tools/glyphWidths.js`.
 
 ### Links from SMO objects to the VexFlow objects that drew them
 

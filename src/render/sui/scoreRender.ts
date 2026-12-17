@@ -675,7 +675,7 @@ export class SuiScoreRender {
     if (ix < 0) {
       return vexNote;
     }
-    return note.graceNotes[ix].vexGraceNote ?? vexNote;
+    return (note.graceNotes[ix].vexGraceNote as Note | null) ?? vexNote;
   }
  // ### _renderModifiers
   // ### Description:

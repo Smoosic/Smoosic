@@ -16,7 +16,6 @@ import { SmoMusic } from './music';
 import { Ticks, Pitch, SmoAttrs, Transposable, PitchLetter, SvgBox, getId } from './common';
 import { FontInfo, vexCanonicalNotes } from '../../common/vex';
 import { SmoTupletParamsSer } from './tuplet';
-import {Note} from "vexflow_smoosic";
 
 /**
  * One sound within a note, worked out for playback and MIDI export, never saved.
@@ -429,7 +428,8 @@ export class SmoNote implements Transposable {
   renderId: string | null = null;
   keySignature: string = 'c';
   logicalBox: SvgBox | null = null;
-  vexNote: Note | null = null;
+  /** display only: the VexFlow note that drew this note, set by the renderer (src/render/vex) */
+  vexNote: unknown = null;
   // mixin for real-time audio playback
   audioData: SmoAudioData = {
     volume: [],

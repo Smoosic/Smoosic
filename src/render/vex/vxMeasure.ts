@@ -27,7 +27,7 @@ import { VexFlow, Stave,StemmableNote, Note, Beam, Tuplet, Voice,
   createStaveText, renderDynamics, applyStemDirection,
   getVexNoteParameters, defaultNoteScale, defaultCueScale, getVexTuplets,
   createStave, createVoice, getOrnamentGlyph, getSlashGlyph, getRepeatBar, getMultimeasureRest,
-  createTextNote, TabStave, createTabStave, TabNotePosition, TabNoteStruct,
+  createTextNote, createStaveNote, TabStave, createTabStave, TabNotePosition, TabNoteStruct,
   CreateVexNoteParams, TabNote, PedalMarking
    } from '../../common/vex';
 
@@ -197,9 +197,9 @@ export class VxMeasure implements VxMeasureIf {
           if (!smoNote.isRest()) {
             tabNote = new VF.TabNote({ positions, duration: duration });
             if (this.smoTabStave.showStems) {
-              tabNote.render_options.draw_stem = true;
-              tabNote.render_options.draw_dots = true;
-              tabNote.render_options.draw_stem_through_stave = smoTabNote.flagThrough;
+              tabNote.renderOptions.drawStem = true;
+              tabNote.renderOptions.drawDots = true;
+              tabNote.renderOptions.drawStemThroughStave = smoTabNote.flagThrough;
             }
           } else {
             tabNote = new VF.StaveNote(noteParams);
@@ -220,17 +220,17 @@ export class VxMeasure implements VxMeasureIf {
       }
       applyStemDirection(smoVexStemParams, noteParams);
       if (smoTabNote && tabNote) {
-        tabNote.setStemDirection(noteParams.stem_direction);
+        tabNote.setStemDirection(noteParams.stemDirection);
       }
       this.debug.setTimestamp(layoutDebug.codeRegions.PREFORMATA, new Date().valueOf() - timestamp);
       timestamp = new Date().valueOf();
-      vexNote = new VF.StaveNote(noteParams);
+      vexNote = createStaveNote(noteParams, smoNote.isCue);
       if (voiceIx > 0 && this.isCollision(voiceIx, tickIndex)) {
         vexNote.setXShift(-10);
       }
       if (this.isWholeRest()) {
         noteParams.duration = 'wr';
-        vexNote = new VF.StaveNote(noteParams);
+        vexNote = createStaveNote(noteParams, smoNote.isCue);
         vexNote.setCenterAlignment(true);
       }
       this.debug.setTimestamp(layoutDebug.codeRegions.PREFORMATB, new Date().valueOf() - timestamp);
@@ -287,7 +287,7 @@ export class VxMeasure implements VxMeasureIf {
     // const duration = SmoMusic.closestVexDuration(smoNote.tickCount);
     for (var i = 0; i < textObj.text.length; i += 1 ) {
       const ch = textObj.text[i];
-      const { width , height } = renderDynamics(this.context.getContext(), VF.TextDynamics.GLYPHS[ch].code,
+      const { width , height } = renderDynamics(this.context.getContext(), VF.TextDynamics.GLYPHS[ch],
         textObj.fontSize, x, y);
       if (ch === 'f') {
         x += width * 0.6;

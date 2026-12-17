@@ -17,7 +17,7 @@ import { VexFlow, Stave,StemmableNote, Note, Beam, Tuplet, Voice,
   Accidental, Annotation, 
    getOrnamentGlyph,
   addChordGlyph, StaveNote, PedalMarking,
-  TabNote} from '../../common/vex';
+  TabNote, setAnnotationReportWidth} from '../../common/vex';
 
 const VF = VexFlow;
 
@@ -103,10 +103,8 @@ export class VxNote {
         if (!this.noteData.vxMeasure.isWholeRest()) {
           this.noteData.staveNote.addModifier(new VF.Dot(), j);
           if (this.noteData.tabNote) {
+            // vex5: T030 VexFlow 5 places dots on tab notes in Dot.format; check the position
             const tabDot = new VF.Dot();
-            if (this.noteData.tabNote.getCategory() === VF.TabNote.CATEGORY && j === 0) {
-              tabDot.setDotShiftY(this.noteData.tabNote.glyphProps.dot_shiftY);
-            }
             this.noteData.tabNote.addModifier(tabDot, 0);
           }
         }
@@ -241,7 +239,7 @@ export class VxNote {
    */
   get tabStemUp(): boolean {
     const tabNote = this.fretTabNote as any;
-    return tabNote !== null && tabNote.render_options?.draw_stem === true && tabNote.getStemDirection() === VF.Stem.UP;
+    return tabNote !== null && tabNote.renderOptions?.drawStem === true && tabNote.getStemDirection() === VF.Stem.UP;
   }
   addAnnotationToNote(vexNote: Note, annotation: SmoLyric, onTab: boolean = false) {
     const classString = onTab ? 'annotation tab-annotation' : 'annotation annotation-' + annotation.verse;
@@ -262,7 +260,7 @@ export class VxNote {
     } else {
       vexL.setVerticalJustification(annotation.verticalJustify);
     }
-    vexL.setReportWidth(false);  // ignore width for formatting
+    setAnnotationReportWidth(vexL, false);  // ignore width for formatting
     vexNote.addModifier(vexL);
     vexL.addClass(classString);
   }
@@ -419,7 +417,7 @@ export class VxNote {
       type: step.type === SmoBend.bendTypes.DOWN ? VF.Bend.DOWN : VF.Bend.UP,
       text: step.text
     }));
-    tabNote.addModifier(new VF.Bend('', false, phrase), 0);
+    tabNote.addModifier(new VF.Bend(phrase), 0);
   }
 
   /**
@@ -432,7 +430,7 @@ export class VxNote {
     }
     const tap = new VF.Annotation('T');
     tap.setVerticalJustification(this.tabStemUp ? VF.Annotation.VerticalJustify.BOTTOM : VF.Annotation.VerticalJustify.TOP);
-    tap.setReportWidth(false);
+    setAnnotationReportWidth(tap, false);
     tap.addClass('tab-tap');
     tabNote.addModifier(tap, 0);
   }

@@ -132,8 +132,12 @@ export function toVexTextPosition(athis: SmoMeasureText) {
 export function vexOptions(athis: SmoTie) {
   const rv: any = {};
   rv.direction = athis.invert ? VF.Stem.DOWN : VF.Stem.UP;
+  // The tie's saved names (cp1, first_x_shift...) are Smoosic's; VexFlow 5's render options are camelCase
+  const vexNames: Record<string, string> = {
+    cp1: 'cp1', cp2: 'cp2', first_x_shift: 'firstXShift', last_x_shift: 'lastXShift', y_shift: 'yShift' // smo name
+  };
   SmoTie.vexParameters.forEach((p) => {
-    rv[p] = (athis as any)[p];
+    rv[vexNames[p] ?? p] = (athis as any)[p];
   });
   return rv;
 }

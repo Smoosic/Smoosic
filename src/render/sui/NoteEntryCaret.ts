@@ -8,8 +8,7 @@ import {SmoNote} from "../../smo/data/note";
 import {SmoMusic} from "../../smo/data/music";
 import {SuiScoreViewOperations} from "./scoreViewOperations";
 import {SmoGraceNote} from "../../smo/data/noteModifiers";
-import {Note} from "../../common/vex";
-import {GraceNote, StaveNote} from "vexflow_smoosic";
+import {Note, GraceNote, StaveNote} from "../../common/vex";
 import {CaretDelegate} from "./NoteEntryMediator";
 import {staffLineFromY, yFromStaffLine, trackingLimits} from "./staffLineGeometry";
 
@@ -121,7 +120,7 @@ export class NoteEntryCaret {
 	 * and a pitch being dragged, is kept then, and dropped only when the caret moves to another note.
 	 */
 	public setSelection(selection: SmoSelection, graceNote: SmoGraceNote | null = null): void {
-		const targetVexNote = graceNote ? graceNote.vexGraceNote : selection.note?.vexNote;
+		const targetVexNote = (graceNote ? graceNote.vexGraceNote : selection.note?.vexNote) as Note | GraceNote | null | undefined;
 		const targetKey = targetVexNote ? NoteEntryCaret._targetKey(selection, graceNote) : null;
 		if (targetKey === null || targetKey !== this.targetKey) {
 			this.resetInteraction();
@@ -826,9 +825,9 @@ export class NoteEntryCaret {
 
 	private _getActiveVexNote(): Note | GraceNote | null {
 		if (this.graceNote) {
-			return this.graceNote.vexGraceNote;
+			return this.graceNote.vexGraceNote as GraceNote | null;
 		}
-		return this.note?.vexNote ?? null;
+		return (this.note?.vexNote as Note | null) ?? null;
 	}
 
 	private static _hasMultipleNoteHeadsOnSameLine(noteHeads: any[]): boolean {

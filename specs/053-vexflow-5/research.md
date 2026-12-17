@@ -36,7 +36,7 @@ Findings from VexFlow 5.12.0 (the fork `Smoosic/vex5_smoosic` at tag 5.12.0, clo
 
 - **What's used today:** `getGlyphWidth` in `vex.ts` (used by `glyphDimensions.ts`, and through it by `formatter.ts`, `vxMeasure.ts` and `vxSystem.ts`) reads `VF.Glyph.MUSIC_FONT_STACK` outline data. VexFlow 5 has no outline data; it measures glyphs as text with a canvas, which Node doesn't have.
 - **Decision:**
-  - A generated file, `src/render/vex/glyphWidths.ts`, holds the width of each glyph Smoosic estimates with, for each of the 4 fonts. That's about 14 layout glyphs plus the chord symbol glyphs (D5).
+  - A generated file, `src/common/glyphWidths.ts`, holds the width of each glyph Smoosic estimates with, for each of the 4 fonts. That's about 14 layout glyphs plus the chord symbol glyphs (D5).
   - The widths are worked out from vexflow_smoosic 4.2.17's `*_glyphs.ts` data with today's formula, `(x_max - x_min) * glyphPixels()`.
   - A script in `tools/` regenerates the file. The file's header says where the numbers come from.
 - **Rationale:**

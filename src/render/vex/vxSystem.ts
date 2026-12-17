@@ -21,7 +21,7 @@ import { SmoScoreText } from '../../smo/data/scoreText'
 import { SvgPage } from '../sui/svgPageMap';
 import { SuiScroller } from '../sui/scroller';
 import { VexFlow, Voice, Note, createHairpin, createSlur, createTie, PedalMarking, StaveNote,
-  Beam, Stem, StaveSection, VexTextMetrics, StemmableNote, TabNote
+  Beam, Stem, StaveSection, StemmableNote, TabNote, renderVibratoLine
  } from '../../common/vex';
 import { toVexVolta, vexOptions } from './smoAdapter';
 const VF = VexFlow;
@@ -625,7 +625,7 @@ export class VxSystem {
       counts.push(tabEnd.getPositions().length);
     }
     const indices = Array.from({ length: Math.max(1, Math.min(...counts)) }, (_, ix) => ix);
-    const notes = { first_note: tabStart, last_note: tabEnd, first_indices: indices, last_indices: indices };
+    const notes = { firstNote: tabStart, lastNote: tabEnd, firstIndexes: indices, lastIndexes: indices };
     const kind = tie.kind;
     let vexTie;
     if (kind === 'slideUp') {
@@ -667,8 +667,8 @@ export class VxSystem {
       const startX = startsHere && start ? start.getAbsoluteX() : stave.getTieStartX();
       const stopX = endsHere && stop ? stop.getAbsoluteX() + 12 : stave.getTieEndX() - 10;
       const width = Math.max(stopX - startX, 8);
-      VF.Vibrato.renderVibrato(context, startX, stave.getYForTopText(1) - above, {
-        harsh: vibrato.harsh, vibrato_width: width, wave_height: 6, wave_width: 4, wave_girth: 2
+      renderVibratoLine(context, startX, stave.getYForTopText(1) - above, {
+        harsh: vibrato.harsh, vibratoWidth: width, waveHeight: 6, waveWidth: 4, waveGirth: 2
       });
     };
     if (this.isMusicStaveHidden(smoStart.selector)) {
@@ -686,7 +686,7 @@ export class VxSystem {
     if (tabStart || tabEnd) {
       // over the tab stave, and over its stems when they point up
       const tabNotes = [tabStart, tabEnd].filter((nn) => nn !== null) as any[];
-      const stemsUp = tabNotes.some((nn) => nn.render_options?.draw_stem && nn.getStemDirection() === VF.Stem.UP);
+      const stemsUp = tabNotes.some((nn) => nn.renderOptions?.drawStem && nn.getStemDirection() === VF.Stem.UP);
       draw(tabStart ?? tabEnd, tabEnd ?? tabStart, stemsUp ? vexGlyph.dimensions['stem'].height : 0);
     }
   }
@@ -724,7 +724,9 @@ export class VxSystem {
           ending.elements.push(group);
           const vtype = toVexVolta(ending, smoMeasure.measureNumber.measureIndex);
           const vxVolta = new VF.Volta(vtype, ending.number.toString(), smoMeasure.staffX + ending.xOffsetStart, ending.yOffset);
-          vxVolta.setContext(this.context.getContext()).draw(vxMeasure.stave, -1 * ending.xOffsetEnd);
+          // vex5: T029 VexFlow 5 takes the x offset from the stave; restore ending.xOffsetEnd
+          vxVolta.setStave(vxMeasure.stave);
+          vxVolta.setContext(this.context.getContext()).draw();
           this.context.getContext().closeGroup();
           const height = parseInt(vxVolta.getFontSize(), 10) * 2;
           const width = smoMeasure.staffWidth;
@@ -754,9 +756,9 @@ export class VxSystem {
   }
 
   /**
-   * Computes SmoRehearsalMark.logicalBox for the first-row measures of this system, replicating
-   * VexFlow's StaveSection.draw() geometry (stave.setSection in vxMeasure.ts), so mouse hit-testing
-   * matches where the rehearsal mark glyph is actually drawn. See specs/025-rehearsal-mark-dialog.
+   * Computes SmoRehearsalMark.logicalBox for the first-row measures of this system from the box of the
+   * StaveSection VexFlow drew (stave.setSection in vxMeasure.ts), so mouse hit-testing matches where
+   * the rehearsal mark is drawn. See specs/025-rehearsal-mark-dialog and specs/053-vexflow-5.
    */
   renderRehearsalMarks() {
     for (let j = 0; j < this.smoMeasures.length; ++j) {
@@ -771,15 +773,14 @@ export class VxSystem {
         continue;
       }
       const stave = vxMeasure.stave;
-      const formatter = VexTextMetrics.create(StaveSection.TEXT_FONT);
-      const textY = formatter.getYForStringInPx(rmText);
-      const padding = 2;
-      const width = formatter.getWidthForTextInPx(rmText) + 2 * padding;
-      const height = textY.height + 2 * padding;
-      const headroom = -1 * textY.yMin;
+      // VexFlow 5's StaveSection reports its own box, including the rectangle's padding
+      const section = stave.getModifiers(undefined, StaveSection.CATEGORY)[0];
+      if (!section) {
+        continue;
+      }
+      const bb = section.getBoundingBox();
       // Stave coordinates are relative to this page's svg; logicalBox is absolute, as offsetBbox produces.
-      const y = stave.getYForTopText(1.5) + this.context.box.y;
-      rm.logicalBox = { x: stave.getX() + this.context.box.x, y: y - height + headroom, width, height };
+      rm.logicalBox = { x: bb.getX() + this.context.box.x, y: bb.getY() + this.context.box.y, width: bb.getW(), height: bb.getH() };
     }
   }
 
