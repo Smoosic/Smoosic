@@ -11,6 +11,7 @@ Bugs in moving staves, drawing and building.
 * **Removing a staff** moves the system groups below it up. A group that the staff was in gets smaller, and goes if only one staff is left in it.
 * **A part** shows its tab stave and the releases of its pedal markings when it isn't the first staff of the score.
 * **API change.** New: `SmoSystemStaff.renumberStaffReferences`.
+* **Filling measures with rests** takes the titles and other score text off the page before it draws them again. Before, each time left another copy on the page.
 
 ## 12-16-2026
 Adding or deleting a measure moves slurs and endings to the right place.

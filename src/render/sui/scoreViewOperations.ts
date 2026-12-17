@@ -1502,12 +1502,15 @@ export class SuiScoreViewOperations extends SuiScoreView {
     }
     const measureSelections = SmoSelection.getMeasureList(selections);
     this._undoScore('fill measures');
+    // The text groups are replaced below, and only the old ones know what they drew on the page
+    await this.renderer.unrenderTextGroups();
     SmoOperation.fillMeasures(this.score, selections, fill);
     SmoOperation.fillMeasures(this.storeScore, this._getEquivalentSelections(selections), fill);
     // The displayed score's staves can be numbered differently from the stored score's.  The stored
     // score is the one that is right about which text was attached to which staff.
     this.score.synchronizeTextGroups(this.storeScore.textGroups);
     this._renderChangedMeasures(measureSelections);
+    await this.renderer.rerenderTextGroups();
     await this.renderer.updatePromise();
   }
   async clearSelectedBeams() {
