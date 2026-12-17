@@ -171,7 +171,6 @@ export interface SmoVexStaveParams {
   y: number,
   padLeft: number,
   id: string,
-  staffX: number,
   staffY: number,
   staffWidth: number,
   forceClef: boolean,
@@ -181,8 +180,7 @@ export interface SmoVexStaveParams {
   canceledKey: string | null,
   startX: number,
   adjX: number,
-  lines: number,
-  context: any
+  lines: number
 }
 export function createTabStave(box: SvgBox, spacing: number, numLines: number): TabStave {
   return new VF.TabStave(box.x, box.y, box.width, {
@@ -240,12 +238,6 @@ export function vexCanonicalNotes(): any {
 export function createStave(params: SmoVexStaveParams) {
   const stave = new VF.Stave(params.x, params.y, params.staffWidth - params.padLeft);
   stave.setAttribute('id', params.id);
-  // If there is padLeft, draw an invisible box so the padding is included in the measure box
-  if (params.padLeft) {
-      params.context.rect(params.staffX, params.y, params.padLeft, 50, {
-        fill: 'none', 'stroke-width': 1, stroke: 'white'
-    });
-  }
   if (params.lines < 5) {
     const linesAr: any = [];
     for (let i = 0; i < lineDefaults.length; ++i) {

@@ -13,6 +13,7 @@ Bugs in moving staves, drawing and building.
 * **API change.** New: `SmoSystemStaff.renumberStaffReferences`.
 * **Filling measures with rests** takes the titles and other score text off the page before it draws them again. Before, each time left another copy on the page.
 * **Notes in octave 0** have stems and beams. Before, their octave was lost when they were drawn, and the beams had no place on the page.
+* **Measures with left padding** no longer leave an invisible rectangle on the page each time they are drawn.
 
 ## 12-16-2026
 Adding or deleting a measure moves slurs and endings to the right place.

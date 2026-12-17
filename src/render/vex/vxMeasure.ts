@@ -549,7 +549,6 @@ export class VxMeasure implements VxMeasureIf {
       y: staffY,
       padLeft: this.smoMeasure.format.padLeft,
       id: this.smoMeasure.id,
-      staffX: this.smoMeasure.staffX - startX,
       staffY: this.smoMeasure.staffY,
       staffWidth: this.smoMeasure.staffWidth,
       forceClef: this.smoMeasure.svg.forceClef,
@@ -559,8 +558,7 @@ export class VxMeasure implements VxMeasureIf {
       canceledKey,
       startX: this.smoMeasure.svg.maxColumnStartX,
       adjX: this.smoMeasure.svg.adjX,
-      lines: this.smoMeasure.lines,
-      context: this.context.getContext()
+      lines: this.smoMeasure.lines
     }
     this.stave = createStave(smoVexStaveParams);
     if (this.smoMeasure.svg.forceTimeSignature) {
