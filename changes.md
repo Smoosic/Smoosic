@@ -1,6 +1,12 @@
 <sub>[Github site](https://github.com/smoosic) | [change notes](https://smoosic.github.io//Smoosic/changes.html) | [application](https://smoosic.github.io//Smoosic/release/html/smoosic.html)<sub> 
 
 
+## 12-17-2026
+Bugs in moving staves, drawing and building.
+
+* **A tab stave** can be on any staff of a system group. Before, drawing stopped ("No stave attached to instance", or "Voices should have same total note duration") when it was on another staff than the first of its group.
+* **API change.** New: `VxMeasure.formatTabNotes`.
+
 ## 12-16-2026
 Adding or deleting a measure moves slurs and endings to the right place.
 

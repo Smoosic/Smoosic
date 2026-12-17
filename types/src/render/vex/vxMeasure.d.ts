@@ -95,6 +95,13 @@ export declare class VxMeasure implements VxMeasureIf {
      */
     format(voices: Voice[]): void;
     /**
+     * Calculate the X positions of the notes on the tab stave, if there is one.  Unlike {@link format},
+     * this is done for every measure, not once for all justified staves: each tab stave has notes of its own.
+     */
+    formatTabNotes(): void;
+    /** The width of the part of the measure that has the notes */
+    private get notesWidth();
+    /**
      * VexFlow places text below a note as if the stave had 5 lines 10 pixels apart, which puts it
      * inside a tab stave.  Move the annotations below each tab note (copies of the note's
      * annotations, and the 'T' of a tap) to just below the tab stave's last line.
