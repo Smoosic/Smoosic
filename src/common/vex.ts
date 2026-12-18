@@ -507,6 +507,28 @@ export function vexNoteBox(note: unknown, page: BoxPage): SvgBox | null {
 }
 
 /**
+ * A text element (a lyric or annotation) as a line of text: VexFlow's x and width, and the font's
+ * ascent and descent around the baseline, which is what measuring the SVG text gave.  VexFlow's own box
+ * is the ink, so a syllable without ascenders is shorter than its line; lyric verses are spaced by these
+ * heights (VxSystem.updateLyricOffsets), and a line box is easier to click.
+ */
+export function textLineSource(element: unknown): { getBoundingBox: () => unknown } {
+  return {
+    getBoundingBox: () => {
+      const bb = (element as any).getBoundingBox();
+      const metrics = (element as any).getTextMetrics?.();
+      const ascent = metrics?.fontBoundingBoxAscent;
+      const descent = metrics?.fontBoundingBoxDescent;
+      if (!bb || !Number.isFinite(ascent) || !Number.isFinite(descent)) {
+        return bb;
+      }
+      const baseline = bb.getY() + (metrics.actualBoundingBoxAscent ?? 0);
+      const box = { x: bb.getX(), y: baseline - ascent, w: bb.getW(), h: ascent + descent };
+      return { getX: () => box.x, getY: () => box.y, getW: () => box.w, getH: () => box.h };
+    }
+  };
+}
+/**
  * What drew each Smoosic object: the VexFlow elements (anything with getBoundingBox), or a box already
  * in absolute coordinates for something Smoosic drew itself, and a shift applied after drawing.  Kept
  * in a WeakMap so nothing is added to the score's objects, and nothing can end up in a saved file.

@@ -7,11 +7,14 @@
  *    the names are also Smoosic's own saved fields (a tuplet's num_notes, a tie's y_shift); a line
  *    that reads Smoosic's field is marked with the comment `// smo name`.
  * 2. Only src/common/vex.ts imports VexFlow.
+ * 3. Smoosic's TextFormatter measures text as it did with VexFlow 4.
  *
  * Run with: npm run test:vex5-names
  */
 import * as fs from 'fs';
 import * as path from 'path';
+import { TextFormatter } from '../src/common/textformatter';
+import { TimesFont } from '../src/styles/font_metrics/times_metrics';
 
 let failures = 0;
 const check = (name: string, condition: boolean, detail?: string) => {
@@ -72,6 +75,21 @@ allFiles.forEach((file) => {
   }
 });
 check('only src/common/vex.ts imports VexFlow', vexImports.length === 0, vexImports.join(', '));
+
+// 3. Smoosic measures text itself (VexFlow 5 has no TextFormatter).  Its TextFormatter uses VexFlow's
+//    Font helpers, which are the same in VexFlow 5, so text measures as it did with VexFlow 4.  These
+//    numbers were computed on main with vexflow_smoosic 4.2.17 (research D4).
+TextFormatter.registerInfo({ name: TimesFont.name, resolution: TimesFont.resolution, glyphs: TimesFont.glyphs,
+  family: TimesFont.fontFamily, serifs: true, monospaced: false, italic: true, bold: true, maxSizeGlyph: 'H',
+  superscriptOffset: 0.66, subscriptOffset: 0.66, description: 'Built-in serif font' });
+const times12 = TextFormatter.create({ family: TimesFont.fontFamily, size: 12 });
+const timesBold = TextFormatter.create({ family: TimesFont.fontFamily, size: '14pt', weight: 'bold' });
+const yExtent = times12.getYForStringInPx('Precious Lord');
+check('text is as wide as with VexFlow 4', times12.getWidthForTextInPx('Precious Lord') === 90.203125
+  && timesBold.getWidthForTextInPx('take my hand') === 100.56119791666666,
+  `${times12.getWidthForTextInPx('Precious Lord')} ${timesBold.getWidthForTextInPx('take my hand')}`);
+check('text is as tall as with VexFlow 4', yExtent.yMin === -0.1640625 && yExtent.yMax === 10.9296875,
+  JSON.stringify(yExtent));
 
 if (failures > 0) {
   console.log(`${failures} check(s) failed`);

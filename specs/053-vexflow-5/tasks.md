@@ -109,11 +109,11 @@
 **Goal**: lyrics, chord symbols, dynamics and score text are placed and spaced without collisions (FR-010, FR-011).
 **Independent test**: the text pictures in the review (T034) have no collisions, and the lyric spacing checks pass.
 
-- [ ] T024 [US3] In src/common/vex.ts and src/render/sui/textRender.ts:
+- [X] T024 [US3] In src/common/vex.ts and src/render/sui/textRender.ts:
   - `getChordSymbolMetricsForGlyph` and the three `engravingFontResolution` uses read the glyph table (T013);
   - map `ChordSymbolGlyphs` to `VF.Glyphs` code points (research D5).
-- [ ] T025 [US3] In src/common/textformatter.ts, check that the `VF.Font` helpers it uses behave the same in VexFlow 5. Add a unit check to tests/vex5Names.ts that `TextFormatter` gives the same width for a fixed string and font as a value recorded on main.
-- [ ] T026 [US3] Draw the lyric, chord and dynamics Demos scores. Fix placement where VexFlow 5's `Annotation`, `ChordSymbol` or text drawing differs, in src/render/vex/vxNote.ts. Commit.
+- [X] T025 [US3] In src/common/textformatter.ts, check that the `VF.Font` helpers it uses behave the same in VexFlow 5. Add a unit check to tests/vex5Names.ts that `TextFormatter` gives the same width for a fixed string and font as a value recorded on main.
+- [X] T026 [US3] Draw the lyric, chord and dynamics Demos scores. Fix placement where VexFlow 5's `Annotation`, `ChordSymbol` or text drawing differs, in src/render/vex/vxNote.ts. Commit.
 
 ## Phase 6: User Story 4 - Features from vexflow_smoosic keep working (P2)
 
