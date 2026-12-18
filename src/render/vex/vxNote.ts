@@ -17,7 +17,8 @@ import { VexFlow, Stave,StemmableNote, Note, Beam, Tuplet, Voice,
   Accidental, Annotation, 
    getOrnamentGlyph,
   addChordGlyph, StaveNote, PedalMarking,
-  TabNote, setAnnotationReportWidth, createAnnotation, setDrawnBy, textLineSource} from '../../common/vex';
+  TabNote, setAnnotationReportWidth, createAnnotation, setDrawnBy, textLineSource, createChordSymbol,
+  SmoVexOrnament} from '../../common/vex';
 
 const VF = VexFlow;
 
@@ -147,9 +148,9 @@ export class VxNote {
     o.forEach((ll) => {
       if (!SmoOrnament.textNoteOrnaments[ll.ornament]) {
         const ornamentCode = getOrnamentGlyph(ll.ornament);
-        // VexFlow 5 centres the accidentals and places a delayed ornament itself, so the
-        // SmoVexOrnament corrections VexFlow 4 needed are gone (specs/053-vexflow-5)
-        const mod = new VF.Ornament(ornamentCode);
+        // VexFlow 5 centres the accidentals and places a delayed ornament itself, so VexFlow 4's
+        // corrections for those are gone; SmoVexOrnament clears an up stem (specs/053-vexflow-5)
+        const mod = new SmoVexOrnament(ornamentCode);
         if (ll.offset === SmoOrnament.offsets.after) {
           mod.setDelayed(true);
         }
@@ -235,7 +236,8 @@ export class VxNote {
     vexL.addClass(classString);
   }
   addChordChangeToNote(vexNote: Note, lyric: SmoLyric) {
-    const cs = new VF.ChordSymbol();
+    // the font is set first: each block takes the chord's font when it is added
+    const cs = createChordSymbol(lyric.fontInfo.family, lyric.fontInfo.size);
     cs.setAttribute('id', lyric.attrs.id);
     setDrawnBy(lyric, [cs]);
     const blocks = getVexChordBlocks(lyric);
@@ -249,7 +251,7 @@ export class VxNote {
         cs.addGlyphOrText(block.text ?? '', block);
       }
     });
-    cs.setFont(lyric.fontInfo.family, lyric.fontInfo.size).setReportWidth(lyric.adjustNoteWidth);
+    cs.setReportWidth(lyric.adjustNoteWidth);
     vexNote.addModifier(cs, 0);
     const classString = 'chord chord-' + lyric.verse;
     cs.addClass(classString);

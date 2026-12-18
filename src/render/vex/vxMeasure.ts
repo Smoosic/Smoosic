@@ -499,12 +499,10 @@ export class VxMeasure implements VxMeasureIf {
         shiftX: tm.adjustX + offset, shiftY: tm.adjustY, justification: toVexTextJustification(tm)
       }
       );
+      // the measure text's own font.  (The stave's last modifier isn't always this text in VexFlow 5,
+      // so the font is set on the text itself, before it's added.)
+      staveText.setFont(tm.fontInfo);
       this.stave?.addModifier(staveText);
-
-      // hack - we can't create staveText directly so this is the only way I could set the font
-      const ar = this.stave!.getModifiers();
-      const vm = ar[ar.length - 1];
-      vm.setFont(tm.fontInfo);
     });
     if (this.smoMeasure.svg.rowInSystem === 0) {
       const rmText = this.smoMeasure.getRehearsalMarkText();

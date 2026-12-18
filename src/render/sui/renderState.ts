@@ -14,7 +14,7 @@ import { displayMode } from '../../smo/data/scoreModifiers';
 import { SuiMapper, SuiRendererBase } from './mapper';
 import { SuiScoreRender, ScoreRenderParams } from './scoreRender';
 import { SuiExceptionHandler } from '../../ui/exceptions';
-import { VexFlow, loadMusicFont } from '../../common/vex';
+import { VexFlow, loadMusicFont, loadTextFonts } from '../../common/vex';
 import { layoutDebug } from './layoutDebug';
 import { SuiNavigation } from './configuration';
 declare var $: any;
@@ -100,13 +100,19 @@ export class SuiRenderState implements SuiRendererBase {
     return this.elementId;
   }
   /**
-   * Start loading the score's music font.  Drawing waits for it (render), so nothing is drawn in a
-   * font that isn't there yet (specs/053-vexflow-5, research D2).
+   * Start loading the score's music font, and the text fonts its chord symbols, lyrics and text use.
+   * Drawing waits for them (render), so nothing is drawn or measured in a font that isn't there yet
+   * (specs/053-vexflow-5, research D2).
    */
   notifyFontChange() {
-    this.fontReady = loadMusicFont(this.score!.engravingFont, (name) => this.fontFallbackHandler(name));
+    const score = this.score!;
+    const textFamilies = score.fonts.filter((ff) => ff.purpose !== SmoScore.fontPurposes.ENGRAVING).map((ff) => ff.family);
+    this.fontReady = Promise.all([
+      loadMusicFont(score.engravingFont, (name) => this.fontFallbackHandler(name)),
+      loadTextFonts(textFamilies)
+    ]).then(([music]) => music);
   }
-  /** Resolves when the music font the score is drawn in has loaded */
+  /** Resolves when the fonts the score is drawn in have loaded, with the music font's name */
   fontReady: Promise<string> = Promise.resolve('Bravura');
   /**
    * Called once for a music font that can't be loaded and is drawn in Bravura instead.  The

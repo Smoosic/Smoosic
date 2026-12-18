@@ -311,6 +311,11 @@ export function createStaveNote(noteParams: StaveNoteStruct, isCue: boolean = fa
   // VexFlow 5 covers each note with a transparent rectangle that takes mouse events.  Smoosic finds
   // what is under the mouse itself, and the rectangles cover grace notes, so they are turned off.
   noPointerRect(note);
+  // A rest is drawn at its pitch, which the user can move.  VexFlow 5 moves rests in a measure with
+  // several voices to clear the other voices unless the rest's line is pinned.
+  if (note.isRest()) {
+    note.setRestLine(note.getKeyLine(0));
+  }
   if (isCue) {
     const size = VF.Font.convertSizeToPointValue(note.getFontSize());
     note.setFontSize(`${size * defaultCueScale / vexNoteScale}pt`);
@@ -626,6 +631,19 @@ function loadFontFiles(name: string): Promise<boolean> {
   return load;
 }
 /**
+ * Load text fonts that the page declares with @font-face (Smoosic's stylesheets declare its chord,
+ * lyric and score fonts), so VexFlow measures text with them rather than a fallback font.  The browser
+ * fetches such a font only when something asks for it.  A font that isn't declared, or doesn't load, is
+ * skipped: the text is drawn in a fallback font, as the browser would.
+ */
+export async function loadTextFonts(families: string[]): Promise<void> {
+  if (typeof document === 'undefined' || !document.fonts) {
+    return;
+  }
+  await Promise.all([...new Set(families)].filter((ff) => ff).map((family) =>
+    document.fonts.load(`16px "${family}"`).catch(() => [])));
+}
+/**
  * Load a music font from Smoosic's own files, then make it VexFlow's font (specs/053-vexflow-5,
  * contracts/vex-adapter.md).  A font that fails to load, or that Smoosic doesn't offer, is replaced by
  * Bravura, and onFallback is called once for that font.  If another font is asked for before this one
@@ -793,6 +811,85 @@ export class SmoVexVolta extends VF.Volta {
       this.renderText(ctx, x + 5, topY - self.yShift + 15);
     }
     ctx.fillRect(this.getX() + x, topY, width, 1);
+  }
+}
+/**
+ * A chord symbol drawn in the proportions VexFlow 4 used.  VexFlow 5 draws a chord's glyphs (+, the
+ * flat, the diminished circle...) as music-font characters at the text's size, where they come out about
+ * half as big as VexFlow 4 drew them, and shrinks superscripts more.  Each block here gets:
+ * - text: the chord font (Roboto Slab by default), with the music fonts after it;
+ * - glyphs (SMuFL characters): the music font at `glyphScale` times the text size, times the glyph's own VexFlow 4 scale;
+ * - superscripts and subscripts: `superSubRatio` of that, as VexFlow 4 did.
+ * Set the font with setFont before adding blocks: each block takes the chord's font when it is added.
+ */
+export class SmoVexChordSymbol extends VF.ChordSymbol {
+  /**
+   * A glyph's size relative to the text, for a glyph VexFlow 4 scaled by 1 (the +); each other glyph is
+   * also scaled by its own VexFlow 4 chord scale (chordGlyphScale).  Matched by eye against VexFlow 4's
+   * pictures, which drew glyphs at 20pt times a tenth of the font size.
+   */
+  static glyphScale = 1.6;
+  /** VexFlow 4's superscript and subscript size (VexFlow 5's is 0.6) */
+  static vex4SuperSubRatio = 0.66;
+  override getSymbolBlock(params: { text?: string, symbolModifier?: number } = {}) {
+    const block = super.getSymbolBlock(params as any);
+    const { family, size, weight, style } = this.fontInfo;
+    const points = VF.Font.convertSizeToPointValue(size);
+    const ratio = block.isSuperscript() || block.isSubscript() ? SmoVexChordSymbol.vex4SuperSubRatio : 1;
+    // SMuFL glyphs are in Unicode's private use area
+    const isGlyph = /^[-]+$/.test(block.getText());
+    const musicFamilies = fontStack(currentMusicFont).join(',');
+    if (isGlyph) {
+      const glyphScale = SmoVexChordSymbol.glyphScale * chordGlyphScale(block.getText());
+      block.setFont(musicFamilies, points * ratio * glyphScale, weight, style);
+    } else {
+      block.setFont(`${family},${musicFamilies}`, points * ratio, weight, style);
+    }
+    return block;
+  }
+}
+/** SMuFL glyph names by code point, built once from VexFlow's Glyphs */
+let glyphNamesByCode: Map<string, string> | null = null;
+/**
+ * VexFlow 4's scale for a chord symbol glyph, relative to the others (the + is 1, the flat 0.9, a
+ * bracket 0.8...), from its chord symbol metrics (src/common/glyphWidths.ts).  1 for a glyph it
+ * doesn't list.
+ */
+function chordGlyphScale(text: string): number {
+  const glyphs = (glyphTables[currentMusicFont] ?? glyphTables.Bravura).chordSymbol.glyphs;
+  const codes = VF.Glyphs as unknown as Record<string, string>;
+  // VexFlow 5 draws a chord's sharp and flat with the chord symbol accidentals; VexFlow 4 used the
+  // ordinary ones, which its table lists
+  const vex4Names: Record<string, string> = { csymAccidentalFlat: 'accidentalFlat', csymAccidentalSharp: 'accidentalSharp' };
+  if (!glyphNamesByCode) {
+    glyphNamesByCode = new Map(Object.keys(codes).map((nn) => [codes[nn], nn]));
+  }
+  const vex5Name = glyphNamesByCode.get(text);
+  const name = vex5Name ? (vex4Names[vex5Name] ?? vex5Name) : undefined;
+  const scale = (name && glyphs[name] ? glyphs[name].scale : undefined) ?? 1;
+  // VexFlow 4 drew a chord's sharp or flat a little smaller again, about as tall as a capital letter
+  return name && name.startsWith('accidental') ? scale * 0.8 : scale;
+}
+/** Create a chord symbol in the given text font and size, ready for its blocks (SmoVexChordSymbol) */
+export function createChordSymbol(family?: string, size?: number | string): SmoVexChordSymbol {
+  const cs = new SmoVexChordSymbol();
+  cs.setFont(family, size);
+  return cs;
+}
+/**
+ * An ornament that clears the end of an up stem.  Above a stem that points up, VexFlow 5 sets the
+ * ornament on the end of the stem, touching a beam there; VexFlow 4 left about 8px.  A beam can turn
+ * the stem after the ornament is made, so this is decided when the ornament is drawn.
+ */
+export class SmoVexOrnament extends VF.Ornament {
+  /** how far above the end of an up stem the ornament goes (negative is up) */
+  static stemClearance = -8;
+  override draw(): void {
+    const note = this.checkAttachedNote() as any;
+    const aboveUpStem = this.getPosition() === VF.Modifier.Position.ABOVE && note.hasStem?.()
+      && note.getStemDirection?.() === VF.Stem.UP;
+    this.setYShift(aboveUpStem ? SmoVexOrnament.stemClearance : 0);
+    super.draw();
   }
 }
 /** Create an annotation that can leave its width out of note spacing (setAnnotationReportWidth) */
