@@ -724,6 +724,47 @@ export class SmoVexPedalMarking extends VF.PedalMarking {
     });
   }
 }
+/**
+ * A volta (ending bracket) drawn with Smoosic's offset from the end of the stave.  VexFlow 4's
+ * draw(stave, x) took the offset, and Smoosic passes -xOffsetEnd; VexFlow 5's draw() takes it from the
+ * stave's modifiers instead.  This is VexFlow 5's draw with the offset as VexFlow 4 used it.
+ */
+export class SmoVexVolta extends VF.Volta {
+  /** the x offset VexFlow 4's draw took: negative moves the bracket's end right */
+  xOffset: number = 0;
+  override draw(): void {
+    const self = this as any;
+    const stave = this.checkStave();
+    const x = this.xOffset;
+    const ctx = stave.checkContext();
+    this.setRendered();
+    const types = VF.Volta.type;
+    let width = stave.getWidth() - x;
+    const topY = stave.getYForTopText(stave.getNumLines()) + self.yShift;
+    const vertHeight = 1.5 * stave.getSpacingBetweenLines();
+    switch (self.type) {
+      case types.BEGIN:
+        ctx.fillRect(this.getX() + x, topY, 1, vertHeight);
+        break;
+      case types.END:
+        width -= 5;
+        ctx.fillRect(this.getX() + x + width, topY, 1, vertHeight);
+        break;
+      case types.BEGIN_END:
+        width -= 3;
+        ctx.fillRect(this.getX() + x, topY, 1, vertHeight);
+        ctx.fillRect(this.getX() + x + width, topY, 1, vertHeight);
+        break;
+      default:
+        break;
+    }
+    // the ending's number, at its start
+    if (self.type === types.BEGIN || self.type === types.BEGIN_END) {
+      this.renderText(ctx, x + 5, topY - self.yShift + 15);
+    }
+    ctx.fillRect(this.getX() + x, topY, width, 1);
+  }
+}
 /** Create an annotation that can leave its width out of note spacing (setAnnotationReportWidth) */
 export function createAnnotation(text: string): Annotation {
   return new SmoVexAnnotation(text);

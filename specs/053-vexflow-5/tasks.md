@@ -126,12 +126,12 @@
 
   Use it through `createAnnotation` for the two `setReportWidth` calls.
 - [X] T028 [P] [US4] In src/common/vex.ts, copy vexflow_smoosic's `Vibrato.renderVibrato` as `renderVibratoLine`, with camelCase options. Use it in src/render/vex/vxSystem.ts `renderVibrato`.
-- [ ] T029 [P] [US4] (Bend, TabTie and the rehearsal mark box done in Phase 2; the volta x offset is left) In src/render/vex/vxSystem.ts and src/render/vex/vxNote.ts:
+- [X] T029 [P] [US4] In src/render/vex/vxSystem.ts and src/render/vex/vxNote.ts:
   - `new VF.Bend(phrase)`;
   - the volta with `setStave`, x, then `draw()`;
   - the rehearsal mark box from the drawn `StaveSection.getBoundingBox()` with the page offset, replacing `StaveSection.TEXT_FONT`;
   - `TabTie` notes as `{ firstNote, lastNote, firstIndexes, lastIndexes }` (VexFlow 5 spells them `Indexes`).
-- [ ] T030 [US4] In src/render/vex/vxNote.ts `createDots`, drop the `dot_shiftY` use. Check the guitar tab Demos page. If the tab dot is out of place, set the shift with `setDotShiftY` from a value worked out locally, and note it in upstream.md.
+- [X] T030 [US4] In src/render/vex/vxNote.ts `createDots`, drop the `dot_shiftY` use. Check the guitar tab Demos page. If the tab dot is out of place, set the shift with `setDotShiftY` from a value worked out locally, and note it in upstream.md.
 - [X] T031 [US4] Check `SmoVexOrnament` draws ornaments with accidentals above and below, and delayed turns, on the ornament and fingering Demos page. Fix any VexFlow 5 differences in the subclass. Commit.
 
 ## Phase 7: User Story 5 - Library users and exported VexFlow code (P3)
@@ -139,8 +139,8 @@
 **Goal**: the library still exports VexFlow and TextFormatter, and exported VexFlow code is VexFlow 5 code (FR-014, FR-015).
 **Independent test**: the library build exposes both, and exported code for a test score runs with VexFlow 5.
 
-- [ ] T032 [US5] In src/render/vex/toVex.ts, write VexFlow 5 names: `stemDirection`, `autoStem`, `numNotes`, and the `Glyphs` codes. Check that src/application/exports.ts still exports `VexFlow` and `TextFormatter`.
-- [ ] T033 [US5] In ../Demos, add a logic check:
+- [X] T032 [US5] In src/render/vex/toVex.ts, write VexFlow 5 names: `stemDirection`, `autoStem`, `numNotes`, and the `Glyphs` codes. Check that src/application/exports.ts still exports `VexFlow` and `TextFormatter`.
+- [X] T033 [US5] In ../Demos, add a logic check:
   - export VexFlow code for a score with tuplets, ties, both stem directions and a chord symbol;
   - run it with the page's VexFlow 5;
   - check that it draws without errors.

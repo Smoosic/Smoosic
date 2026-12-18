@@ -21,7 +21,8 @@ import { SmoScoreText } from '../../smo/data/scoreText'
 import { SvgPage } from '../sui/svgPageMap';
 import { SuiScroller } from '../sui/scroller';
 import { VexFlow, Voice, Note, createHairpin, createSlur, createTie, PedalMarking, StaveNote,
- Beam, Stem, StaveSection, StemmableNote, TabNote, renderVibratoLine, setDrawnBy, DrawnBySource, SmoVexPedalMarking
+ Beam, Stem, StaveSection, StemmableNote, TabNote, renderVibratoLine, setDrawnBy, DrawnBySource, SmoVexPedalMarking,
+  SmoVexVolta
  } from '../../common/vex';
 import { toVexVolta, vexOptions } from './smoAdapter';
 const VF = VexFlow;
@@ -737,8 +738,9 @@ export class VxSystem {
           group.classList.add(lineClass(this.lineIndex));
           ending.elements.push(group);
           const vtype = toVexVolta(ending, smoMeasure.measureNumber.measureIndex);
-          const vxVolta = new VF.Volta(vtype, ending.number.toString(), smoMeasure.staffX + ending.xOffsetStart, ending.yOffset);
-          // vex5: T029 VexFlow 5 takes the x offset from the stave; restore ending.xOffsetEnd
+          const vxVolta = new SmoVexVolta(vtype, ending.number.toString(), smoMeasure.staffX + ending.xOffsetStart, ending.yOffset);
+          // VexFlow 4 drew a volta at an x offset from the stave; SmoVexVolta keeps that (specs/053-vexflow-5)
+          vxVolta.xOffset = -1 * ending.xOffsetEnd;
           vxVolta.setStave(vxMeasure.stave);
           vxVolta.setContext(this.context.getContext()).draw();
           this.context.getContext().closeGroup();

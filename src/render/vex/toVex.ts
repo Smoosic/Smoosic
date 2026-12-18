@@ -21,10 +21,10 @@ import {SmoTuplet} from "../../smo/data/tuplet";
 
 const VF = VexFlow;
 export const fontStacks: Record<string, string[]> =     {
-  Bravura: ['"Bravura"', '"Gonville"', '"Custom"'],
-  Gonville: ['"Gonville"', '"Bravura"', '"Custom"'],
-  Petaluma: ['"Petaluma"', '"Bravura"', '"Gonville"', '"Custom"'],
-  Leland: ['"Leland"', '"Bravura"', '"Gonville"', '"Custom"'] 
+  Bravura: ['"Bravura"', '"Gonville"'],
+  Gonville: ['"Gonville"', '"Bravura"'],
+  Petaluma: ['"Petaluma"', '"Bravura"', '"Gonville"'],
+  Leland: ['"Leland"', '"Bravura"', '"Gonville"']
 }
 interface LyricAdjust {
   verse: number, lyric: SmoLyric, 
@@ -292,7 +292,7 @@ function createStaveNote(renderInfo: VexNoteRenderInfo, key: string, row: number
   const ctorInfo = smoNoteToStaveNote(smoNote);
   const ctorString = JSON.stringify(ctorInfo);
   if (smoNote.noteType === '/') {
-    strs.push(`const ${id} = new VF.GlyphNote(new VF.Glyph('repeatBarSlash', 40), { duration: '${ctorInfo.duration}' });`)
+    strs.push(`const ${id} = new VF.GlyphNote(VF.Glyphs.repeatBarSlash, { duration: '${ctorInfo.duration}' });`)
   } else {
       strs.push(`const ${id} = new VF.StaveNote(JSON.parse('${ctorString}'))`);
   }
@@ -585,7 +585,7 @@ export class SmoToVex {
     strs.push('function main() {');
     strs.push('// create the div and svg element for the music');
     strs.push(`const div = document.getElementById('${div}');`);
-    strs.push('const VF = Vex.Flow;');
+    strs.push('const VF = VexFlow;');
     strs.push(`const renderer = new VF.Renderer(div, VF.Renderer.Backends.SVG);`);
     const zoomScale = (smoScore.layoutManager?.getZoomScale() ?? 1.0);
     const svgScale = (smoScore.layoutManager?.getGlobalLayout().svgScale ?? 1.0);
@@ -605,7 +605,8 @@ export class SmoToVex {
     const font = smoScore.fonts.find((x) => x.purpose === SmoScore.fontPurposes.ENGRAVING);
     if (font) {
       const fs = fontStacks[font.family].join(',');
-      strs.push(`VF.setMusicFont(${fs});`);
+      // VexFlow 5 chooses its music font with setFonts; the full vexflow bundle has Bravura, Gonville and Petaluma
+      strs.push(`VF.setFonts(${fs});`);
     }
     const measureCount = smoScore.staves[0].measures.length;
     const lyricAdj: string[] = [];
