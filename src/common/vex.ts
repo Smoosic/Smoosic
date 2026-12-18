@@ -577,8 +577,15 @@ export const musicFonts = ['Bravura', 'Gonville', 'Petaluma', 'Leland'];
  */
 export function setFontStack(font: string) {
   currentMusicFont = musicFonts.includes(font) ? font : 'Bravura';
-  VexFlow.setFonts(currentMusicFont);
+  VexFlow.setFonts(...fontStack(currentMusicFont));
   VexFlow.setTextFonts('Arial', 'sans-serif');
+}
+/**
+ * The fonts VexFlow draws music with: the chosen font, then Bravura for any glyph it lacks (Leland and
+ * Gonville have no chord symbol glyphs, for example), as VexFlow 4's font stacks did.
+ */
+function fontStack(font: string): string[] {
+  return font === 'Bravura' ? ['Bravura'] : [font, 'Bravura'];
 }
 
 /** Where the font files are served, set by the application (configuration musicFontPath) */
@@ -628,7 +635,8 @@ function loadFontFiles(name: string): Promise<boolean> {
 export async function loadMusicFont(name: string, onFallback?: (name: string) => void): Promise<string> {
   requestedFont = name;
   let font = musicFonts.includes(name) ? name : 'Bravura';
-  const loaded = await loadFontFiles(font);
+  // Bravura is always loaded: the other fonts fall back to it for glyphs they lack (fontStack)
+  const [loaded] = await Promise.all([loadFontFiles(font), loadFontFiles('Bravura')]);
   if (!loaded || font !== name) {
     if (!reportedFonts.has(name)) {
       reportedFonts.add(name);
