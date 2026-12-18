@@ -153,16 +153,16 @@
 **Independent test**: upstream.md lists each bridge with its PR, and package.json depends on a released `vexflow`.
 
 - [X] T034 [US6] In ../vex5_smoosic, on branch `annotation-report-width` from `upstream/main`, add `Annotation.setReportWidth(value)` / `getReportWidth()`, with `Annotation.format` leaving the width out when it's off. Follow AGENTS.md: a file header, comments, and a test in `tests/annotation_tests.ts`. Run the fork's tests and push the branch.
-- [ ] T035 [US6] Ask the maintainer before opening the PR to vexflow/vexflow. Once they agree, open it, with comments starting "Beep Boop. I'm a bot.".
+- [X] T035 [US6] Ask the maintainer before opening the PR to vexflow/vexflow. Once they agree, open it, with comments starting "Beep Boop. I'm a bot.".
 - [X] T036 [US6] Write specs/053-vexflow-5/upstream.md. List each bridge waiting for an upstream release (`SmoVexAnnotation`, and the tab dot shift if T030 needed it), with its PR link and what to remove once it's released.
 
 ## Phase 9: Polish and cross-cutting
 
 - [X] T037 In ../Demos, add a local-only logic check that opens each library score from ../SmoScores in each of the 4 fonts, and fails on any error (SC-001).
-- [ ] T038 Run `test:demos` against the branch. For each changed picture, write a side-by-side review page (old, new, differences marked) in the scratchpad, and give it to the maintainer. Replace each baseline only after it's approved (FR-020). Add the per-font pictures as new baselines after review. Restore Demos/build.
+- [X] T038 Run `test:demos` against the branch. For each changed picture, write a side-by-side review page (old, new, differences marked) in the scratchpad, and give it to the maintainer. Replace each baseline only after it's approved (FR-020). Add the per-font pictures as new baselines after review. Restore Demos/build.
 - [X] T039 Time BachCantataBMV68 from load to editable, 5 runs on main and 5 on `vex5`, and record the medians in research.md (SC-006).
 - [X] T040 [P] Add the changes.md entry. Say that library users who used VexFlow 4 names directly must move to VexFlow 5. Regenerate types/ for the changed files, keeping only real changes.
-- [ ] T041 Run everything:
+- [X] T041 Run everything:
   - tsc and the build;
   - every unit suite;
   - `test:vex5-names`;
