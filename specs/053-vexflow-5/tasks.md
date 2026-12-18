@@ -152,9 +152,9 @@
 **Goal**: VexFlow changes are offered to vexflow/vexflow, and Smoosic installs a released VexFlow (FR-018, SC-007).
 **Independent test**: upstream.md lists each bridge with its PR, and package.json depends on a released `vexflow`.
 
-- [ ] T034 [US6] In ../vex5_smoosic, on branch `annotation-report-width` from `upstream/main`, add `Annotation.setReportWidth(value)` / `getReportWidth()`, with `Annotation.format` leaving the width out when it's off. Follow AGENTS.md: a file header, comments, and a test in `tests/annotation_tests.ts`. Run the fork's tests and push the branch.
+- [X] T034 [US6] In ../vex5_smoosic, on branch `annotation-report-width` from `upstream/main`, add `Annotation.setReportWidth(value)` / `getReportWidth()`, with `Annotation.format` leaving the width out when it's off. Follow AGENTS.md: a file header, comments, and a test in `tests/annotation_tests.ts`. Run the fork's tests and push the branch.
 - [ ] T035 [US6] Ask the maintainer before opening the PR to vexflow/vexflow. Once they agree, open it, with comments starting "Beep Boop. I'm a bot.".
-- [ ] T036 [US6] Write specs/053-vexflow-5/upstream.md. List each bridge waiting for an upstream release (`SmoVexAnnotation`, and the tab dot shift if T030 needed it), with its PR link and what to remove once it's released.
+- [X] T036 [US6] Write specs/053-vexflow-5/upstream.md. List each bridge waiting for an upstream release (`SmoVexAnnotation`, and the tab dot shift if T030 needed it), with its PR link and what to remove once it's released.
 
 ## Phase 9: Polish and cross-cutting
 
