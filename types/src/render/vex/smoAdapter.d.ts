@@ -17,31 +17,31 @@ export declare function VexTabNotePositions(stave: SmoTabStave, tabNote: SmoTabN
  * @param {SmoSystemGroup} athis
  * @return {*}
  */
-export declare function leftConnectorVx(athis: SmoSystemGroup): 0 | 1 | 3 | 4 | 2 | 5 | 8 | 6 | 7;
+export declare function leftConnectorVx(athis: SmoSystemGroup): 0 | 1 | 3 | 5 | 4 | 2 | 8 | 6 | 7 | 9;
 /**
  * convert from a SmoSystemGroup connector to Vex enumeration
  * @param athis
  * @returns
  */
-export declare function rightConnectorVx(athis: SmoSystemGroup): 0 | 1 | 3 | 4 | 2 | 5 | 8 | 6 | 7;
-export declare const vexBarlineType: import("vexflow_smoosic").BarlineType[];
+export declare function rightConnectorVx(athis: SmoSystemGroup): 0 | 1 | 3 | 5 | 4 | 2 | 8 | 6 | 7 | 9;
+export declare const vexBarlineType: import("vexflow/core").BarlineType[];
 /**
  * The VexFlow modifier position for a SmoFingering position; auto is above
  */
 export declare function toVexFingeringPosition(position: number): number;
-export declare const vexBarlinePosition: import("vexflow_smoosic").StaveModifierPosition[];
+export declare const vexBarlinePosition: import("vexflow/core").StaveModifierPosition[];
 export declare function toVexBarlineType(athis: SmoBarline): number;
 export declare function toVexBarlinePosition(athis: SmoBarline): number;
 export declare function toVexRepeatBracket(at: number): 0 | 1 | 2;
 export declare const vexSymbol: number[];
 export declare function toVexSymbol(athis: SmoRepeatSymbol): number;
-export declare function toVexVolta(volta: SmoVolta, measureNumber: number): import("vexflow_smoosic").VoltaType;
-export declare const vexTextPosition: import("vexflow_smoosic").ModifierPosition[];
-export declare const vexTextJustification: import("vexflow_smoosic").TextJustification[];
-export declare function toVexTextJustification(athis: SmoMeasureText): import("vexflow_smoosic").TextJustification;
-export declare function toVexTextPosition(athis: SmoMeasureText): import("vexflow_smoosic").ModifierPosition;
+export declare function toVexVolta(volta: SmoVolta, measureNumber: number): import("vexflow/core").VoltaType;
+export declare const vexTextPosition: import("vexflow/core").ModifierPosition[];
+export declare const vexTextJustification: import("vexflow/core").TextJustification[];
+export declare function toVexTextJustification(athis: SmoMeasureText): import("vexflow/core").TextJustification;
+export declare function toVexTextPosition(athis: SmoMeasureText): import("vexflow/core").ModifierPosition;
 export declare function vexOptions(athis: SmoTie): any;
-export declare function vexAnnotationPosition(chordPos: number): import("vexflow_smoosic").SymbolModifiers;
+export declare function vexAnnotationPosition(chordPos: number): import("vexflow/core").SymbolModifiers;
 /**
  * Parse the SmoLyric text and convert it to a VEX chord symbol
  * @param athis

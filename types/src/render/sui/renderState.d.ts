@@ -50,7 +50,18 @@ export declare class SuiRenderState implements SuiRendererBase {
     set stepMode(value: boolean);
     static get passStates(): Record<string, number>;
     get renderElement(): Element;
+    /**
+     * Start loading the score's music font.  Drawing waits for it (render), so nothing is drawn in a
+     * font that isn't there yet (specs/053-vexflow-5, research D2).
+     */
     notifyFontChange(): void;
+    /** Resolves when the music font the score is drawn in has loaded */
+    fontReady: Promise<string>;
+    /**
+     * Called once for a music font that can't be loaded and is drawn in Bravura instead.  The
+     * application can replace it to tell the user.
+     */
+    fontFallbackHandler: (name: string) => void;
     addToReplaceQueue(selection: SmoSelection | SmoSelection[]): void;
     addColumnToReplaceQueue(mm: number): void;
     setDirty(): void;

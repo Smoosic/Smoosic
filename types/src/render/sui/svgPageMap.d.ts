@@ -170,7 +170,8 @@ export declare class SvgPage {
      */
     clearMeasure(selection: SmoSelection): void;
     /**
-     * add a modifier to the page, indexed by its rectangle
+     * add a modifier to the page, indexed by its rectangle.  It goes in each division its box crosses, so
+     * it is found from any point in the box, not just the top (specs/053-vexflow-5).
      * @param modifier
      */
     addModifierTab(modifier: ModifierTab): void;

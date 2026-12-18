@@ -162,3 +162,14 @@ Findings from VexFlow 5.12.0 (the fork `Smoosic/vex5_smoosic` at tag 5.12.0, clo
   - Time BachCantataBMV68, the largest library score, from load until it can be edited.
   - 5 runs on main and 5 on `vex5`, in the same browser; report the medians (SC-006).
 - **Node tests:** no unit test draws with VexFlow (checked: no `tests/*.ts` creates a VexFlow renderer). The `layoutSnapshot` and formatter tests use the D3 table and `TextFormatter`, so no canvas package is needed.
+
+## Timing (SC-006)
+
+BachCantataBMV68, the largest library score, opened in the editor (Demos `demo.html`, Chromium). Each run is the time from reading the `.smz` file until the view's update and render promises resolve, when the score can be edited. One warm-up run, then 5 runs each, on 2026-12-18:
+
+| Build | Runs (ms) | Median |
+|---|---|---|
+| `main` (vexflow_smoosic 4.2.17) | 429, 426, 414, 420, 418 | 420 |
+| `vex5` (VexFlow 5.12.0) | 434, 441, 421, 414, 462 | 434 |
+
+The VexFlow 5 build is about 3% slower, within the 10% the spec allows.

@@ -1,6 +1,27 @@
 <sub>[Github site](https://github.com/smoosic) | [change notes](https://smoosic.github.io//Smoosic/changes.html) | [application](https://smoosic.github.io//Smoosic/release/html/smoosic.html)<sub> 
 
 
+## 12-18-2026
+Smoosic draws music with VexFlow 5 (GitHub issues #91 and #58).
+
+* **VexFlow 5.** Smoosic now uses the upstream `vexflow` package, 5.12.0, in place of vexflow_smoosic 4.2.17. Music symbols are drawn as text in a music font, so they look slightly different. Notes, beams and spacing come out much as before.
+* **Music fonts.** Bravura, Gonville, Petaluma and Leland are served from Smoosic's own files (`styles/fonts/vexflow/`), not a CDN.
+  * The score's font is loaded before it is drawn.
+  * A font that can't be loaded is drawn in Bravura, and the score keeps its choice.
+  * The new configuration option `musicFontPath` sets where the font files are served from.
+* **Selection.** The boxes used for selecting, the cursor, the note entry caret and playback come from VexFlow's own geometry, not from measuring the drawn picture, which gives the wrong height for font text.
+  * A note's box no longer reaches down to its lyrics; lyrics and chord symbols have their own boxes.
+  * A grace note is found where it is drawn.
+  * A lyric or slur that crossed a boundary of the page's hit-test bands sometimes couldn't be selected from its middle. Fixed.
+* **Same as before.** Saved scores and the schema don't change. Text is measured as before, so lyrics and chord symbols are spaced as before. Layout estimates use the same glyph widths.
+* **Kept from vexflow_smoosic.** These are now done in Smoosic, until VexFlow has them:
+  * annotations whose width doesn't push notes apart;
+  * pedal markings whose text is wider than the gap to the next note;
+  * the ending (volta) offset;
+  * the vibrato line.
+* **Exported VexFlow code** uses VexFlow 5 names, and an exported hairpin now ends on its end note.
+* **For library users.** `VexFlow` in the library's exports is now VexFlow 5. Code that used VexFlow 4 names directly has to move to VexFlow 5's camelCase names. `TextFormatter` is Smoosic's own, as before. New: `getBoxFallbacks`.
+
 ## 12-13-2026
 Transposing a note a half step at a time no longer jumps an octave in flat keys.
 

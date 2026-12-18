@@ -3,7 +3,7 @@ import { layoutDebug } from '../sui/layoutDebug';
 import { SmoDynamicText, SmoNoteModifierBase } from '../../smo/data/noteModifiers';
 import { SmoSelection } from '../../smo/xform/selections';
 import { SmoMeasure, MeasureTickmaps } from '../../smo/data/measure';
-import { Pitch } from '../../smo/data/common';
+import { Pitch, SvgBox } from '../../smo/data/common';
 import { SvgPage } from '../sui/svgPageMap';
 import { SmoTabStave } from '../../smo/data/staffModifiers';
 import { Stave, StemmableNote, Note, Beam, Tuplet, Voice, Formatter, TabStave } from '../../common/vex';
@@ -104,5 +104,12 @@ export declare class VxMeasure implements VxMeasureIf {
     /**
      * render is called after format.  Actually draw the things.
      */
+    /**
+     * The measure's box from VexFlow's geometry: the stave (widened left by the padding), its clef, key
+     * and time signatures and other stave modifiers, the notes with all their modifiers, beams, tuplets,
+     * a multi-measure rest and the dynamics.  The same parts as the measure's SVG group.  null if
+     * VexFlow gives no box for the stave (specs/053-vexflow-5, research D8).
+     */
+    vexBox(): SvgBox | null;
     render(): void;
 }

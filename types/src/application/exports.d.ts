@@ -1,4 +1,5 @@
 import { TextFormatter } from '../common/textformatter';
+import { getBoxFallbacks } from '../common/vex';
 import { parseMidi } from '../common/midi-parser';
 import { SuiApplication } from './application';
 import { SuiEventHandler } from './eventHandler';
@@ -337,7 +338,8 @@ export declare const Smo: {
     SuiScoreRender: typeof SuiScoreRender;
     SuiScoreViewOperations: typeof SuiScoreViewOperations;
     TextFormatter: typeof TextFormatter;
-    VexFlow: typeof import("vexflow_smoosic").Flow;
+    VexFlow: typeof import("vexflow/core").default;
+    getBoxFallbacks: typeof getBoxFallbacks;
     SuiAudioPlayer: typeof SuiAudioPlayer;
     SuiOscillator: typeof SuiOscillator;
     SuiSampleMedia: typeof SuiSampleMedia;

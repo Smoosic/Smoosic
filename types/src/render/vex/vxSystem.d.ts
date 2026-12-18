@@ -10,7 +10,7 @@ import { SmoSystemStaff } from '../../smo/data/systemStaff';
 import { SmoVolta } from '../../smo/data/measureModifiers';
 import { SvgPage } from '../sui/svgPageMap';
 import { SuiScroller } from '../sui/scroller';
-import { Voice, Note, StemmableNote } from '../../common/vex';
+import { Voice, Note, StemmableNote, DrawnBySource } from '../../common/vex';
 /**
  * @category SuiRender
  */
@@ -82,7 +82,7 @@ export declare class VxSystem {
      * @param smoStart the first note of the tie drawn in this system
      * @param smoEnd the last note of the tie drawn in this system
      */
-    renderTabTie(tie: SmoTabTie, smoStart: SmoSelection, smoEnd: SmoSelection): void;
+    renderTabTie(tie: SmoTabTie, smoStart: SmoSelection, smoEnd: SmoSelection): unknown[];
     /**
      * Draw a vibrato line above the staff, and above the tab stave too when the measures have one,
      * the way VexFlow's VibratoBracket draws it.
@@ -92,12 +92,12 @@ export declare class VxSystem {
      * @param smoStart the first note of the vibrato drawn in this system
      * @param smoEnd the last note of the vibrato drawn in this system
      */
-    renderVibrato(vibrato: SmoVibrato, vxStart: Note | null, vxEnd: Note | null, smoStart: SmoSelection, smoEnd: SmoSelection): void;
+    renderVibrato(vibrato: SmoVibrato, vxStart: Note | null, vxEnd: Note | null, smoStart: SmoSelection, smoEnd: SmoSelection): DrawnBySource[];
     renderEndings(scroller: SuiScroller): void;
     /**
-     * Computes SmoRehearsalMark.logicalBox for the first-row measures of this system, replicating
-     * VexFlow's StaveSection.draw() geometry (stave.setSection in vxMeasure.ts), so mouse hit-testing
-     * matches where the rehearsal mark glyph is actually drawn. See specs/025-rehearsal-mark-dialog.
+     * Computes SmoRehearsalMark.logicalBox for the first-row measures of this system from the box of the
+     * StaveSection VexFlow drew (stave.setSection in vxMeasure.ts), so mouse hit-testing matches where
+     * the rehearsal mark is drawn. See specs/025-rehearsal-mark-dialog and specs/053-vexflow-5.
      */
     renderRehearsalMarks(): void;
     getMeasureByIndex(measureIndex: number, staffId: number): SmoMeasure | null;

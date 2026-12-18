@@ -158,10 +158,10 @@
 
 ## Phase 9: Polish and cross-cutting
 
-- [ ] T037 In ../Demos, add a local-only logic check that opens each library score from ../SmoScores in each of the 4 fonts, and fails on any error (SC-001).
+- [X] T037 In ../Demos, add a local-only logic check that opens each library score from ../SmoScores in each of the 4 fonts, and fails on any error (SC-001).
 - [ ] T038 Run `test:demos` against the branch. For each changed picture, write a side-by-side review page (old, new, differences marked) in the scratchpad, and give it to the maintainer. Replace each baseline only after it's approved (FR-020). Add the per-font pictures as new baselines after review. Restore Demos/build.
-- [ ] T039 Time BachCantataBMV68 from load to editable, 5 runs on main and 5 on `vex5`, and record the medians in research.md (SC-006).
-- [ ] T040 [P] Add the changes.md entry. Say that library users who used VexFlow 4 names directly must move to VexFlow 5. Regenerate types/ for the changed files, keeping only real changes.
+- [X] T039 Time BachCantataBMV68 from load to editable, 5 runs on main and 5 on `vex5`, and record the medians in research.md (SC-006).
+- [X] T040 [P] Add the changes.md entry. Say that library users who used VexFlow 4 names directly must move to VexFlow 5. Regenerate types/ for the changed files, keeping only real changes.
 - [ ] T041 Run everything:
   - tsc and the build;
   - every unit suite;
