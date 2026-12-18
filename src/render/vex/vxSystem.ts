@@ -712,12 +712,18 @@ export class VxSystem {
     if (this.staves.length < 1) {
       return;
     }
-    const voltas = this.staves[0].getVoltaMap(this.minMeasureIndex, this.maxMeasureIndex);
+    // An ending that crosses a system break is drawn in part by each system it crosses.  Drawing this
+    // system replaces only this system's part.
+    const voltas = this.staves[0].getVoltasCrossing(this.minMeasureIndex, this.maxMeasureIndex);
+    const thisLine = lineClass(this.lineIndex);
     voltas.forEach((ending) => {
-      ending.elements.forEach((element: ElementLike) => {
-        RemoveElementLike(element);
+      ending.elements = ending.elements.filter((element: ElementLike) => {
+        const inThisSystem = !!element && (element as Element).classList?.contains(thisLine);
+        if (inThisSystem) {
+          RemoveElementLike(element);
+        }
+        return !inThisSystem;
       });
-      ending.elements = [];
     });
     for (j = 0; j < this.smoMeasures.length; ++j) {
       let pushed = false;

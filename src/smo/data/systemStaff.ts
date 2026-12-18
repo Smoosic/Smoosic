@@ -808,6 +808,23 @@ export class SmoSystemStaff implements SmoObjectParams {
     });
     return rv;
   }
+  /**
+   * The endings with at least one measure from startIndex to endIndex.  An ending that crosses a system
+   * or page break is in the range of each system or page it crosses, where getVoltaMap leaves it out.
+   * @param startIndex the first measure index of the range
+   * @param endIndex the last measure index of the range
+   */
+  getVoltasCrossing(startIndex: number, endIndex: number): SmoVolta[] {
+    const rv: SmoVolta[] = [];
+    this.measures.forEach((measure) => {
+      measure.getNthEndings().forEach((ending) => {
+        if (ending.startBar <= endIndex && ending.endBar >= startIndex) {
+          rv.push(ending);
+        }
+      });
+    });
+    return rv;
+  }
   getVoltasForMeasure(ix: number) {
     const rv: SmoVolta[] = [];
     this.measures.forEach((measure) => {

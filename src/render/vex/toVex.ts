@@ -146,20 +146,24 @@ function createMeasureModifiers(smoMeasure: SmoMeasure, strs: string[]) {
     strs.push(`${vxStave}.setTempo(JSON.parse('${tempoString}'), -1 * ${tempo.yOffset});`);
   }
 }
-export function renderVoltas(smoScore: SmoScore, startMeasure: number, endMeasure: number, strs: string[]) {
-  const voltas = smoScore.staves[0].getVoltaMap(startMeasure, endMeasure);
-  for (var i = 0; i < voltas.length; ++i) {
-    const ending = voltas[i];
-    for (var j = ending.startBar; j <= ending.endBar; ++j) {
-      const smoMeasure = smoScore.staves[0].measures[j];
+/**
+ * The setVoltaType calls for each measure of the top staff that an ending covers, by measure index.
+ * VexFlow 5 draws a volta with its stave (Volta.draw takes its x shift from the stave's modifiers), so
+ * the calls go before the stave is drawn.  The ending's end offset (xOffsetEnd) is Smoosic's own
+ * (SmoVexVolta), so an exported bracket runs to the end of the stave.
+ */
+function voltaCalls(smoScore: SmoScore): Record<number, string[]> {
+  const rv: Record<number, string[]> = {};
+  const staff = smoScore.staves[0];
+  staff.getVoltasCrossing(0, staff.measures.length - 1).forEach((ending) => {
+    for (let j = ending.startBar; j <= ending.endBar && j < staff.measures.length; ++j) {
+      const smoMeasure = staff.measures[j];
       const vtype = toVexVolta(ending, smoMeasure.measureNumber.measureIndex);
-      const vx = smoMeasure.staffX + ending.xOffsetStart;
-      const vxStave = 'stave' + smoMeasure.id;
-      const endingName = ending.attrs.id + smoMeasure.id;
-      strs.push(`const ${endingName} = new VF.Volta(${vtype}, '${ending.number.toString()}', ${vx}, ${ending.yOffset});`);
-      strs.push(`${endingName}.setContext(context).draw(${vxStave}, -1 * ${ending.xOffsetEnd});`);
+      rv[j] = rv[j] ?? [];
+      rv[j].push(`stave${smoMeasure.id}.setVoltaType(${vtype}, '${ending.number.toString()}', ${ending.yOffset});`);
     }
-  }
+  });
+  return rv;
 }
 function renderModifier(modifier: StaffModifierBase, startNote: SmoNote | null, endNote: SmoNote | null, strs: string[]) {
   const modifierName = getId();
@@ -408,7 +412,7 @@ function createStaveNote(renderInfo: VexNoteRenderInfo, key: string, row: number
   });
   return id;
 }
-function createColumn(groups: Record<string, VexStaveGroupMusic>, strs: string[]) {
+function createColumn(groups: Record<string, VexStaveGroupMusic>, strs: string[], voltas: Record<number, string[]>) {
   const groupKeys = Object.keys(groups);
   let maxXAdj = 0;
   groupKeys.forEach((groupKey) => {
@@ -438,7 +442,7 @@ function createColumn(groups: Record<string, VexStaveGroupMusic>, strs: string[]
       (widthMeasure.svg.maxColumnStartX + widthMeasure.svg.adjRight + widthMeasure.format.padLeft) - 10);
     strs.push(`${music.formatter}.format(${joinVoiceStr}, ${staffWidth});`);
     music.measures.forEach((smoMeasure) => {
-      createMeasure(smoMeasure, music.heightOffset, strs);
+      createMeasure(smoMeasure, music.heightOffset, strs, voltas);
     });
   });
 }
@@ -503,7 +507,7 @@ function createTuplets(smoMeasure: SmoMeasure, strs: string[]) {
     }
   });
 }
-function createMeasure(smoMeasure: SmoMeasure, heightOffset: number, strs: string[]) {
+function createMeasure(smoMeasure: SmoMeasure, heightOffset: number, strs: string[], voltas: Record<number, string[]>) {
   const ssid = 'stave' + smoMeasure.id;
   const staffY = smoMeasure.svg.staffY + heightOffset;
   const staffWidth = Math.round(smoMeasure.svg.staffWidth);
@@ -534,6 +538,9 @@ function createMeasure(smoMeasure: SmoMeasure, heightOffset: number, strs: strin
       strs.push(`${ksid}.cancelKey('${canceledKey}');`);
     }
     strs.push(`${ksid}.addToStave(${ssid});`);
+  }
+  if (smoMeasure.measureNumber.staffId === 0) {
+    (voltas[smoMeasure.measureNumber.measureIndex] ?? []).forEach((call) => strs.push(call));
   }
   strs.push(`${ssid}.setContext(context);`);
   strs.push(`${ssid}.draw();`);
@@ -575,6 +582,7 @@ export class SmoToVex {
     let startMeasure = -1;
     let endMeasure = -1;
     const strs: string[] = [];
+    const voltas = voltaCalls(smoScore);
     const pageHeight = smoScore.layoutManager?.getGlobalLayout().pageHeight ?? 1056;
     const pageWidth = smoScore.layoutManager?.getGlobalLayout().pageWidth ?? 816;
     const pageLength = smoScore.staves[0].measures[smoScore.staves[0].measures.length - 1].svg.pageIndex + 1;
@@ -665,7 +673,7 @@ export class SmoToVex {
           strs.push(`${fmtid}.joinVoices([${vn}]);`);
         });
         if (smoMeasure.svg.rowInSystem === smoScore.staves.length - 1) {
-          createColumn(groupMap, strs);
+          createColumn(groupMap, strs, voltas);
           const mapKeys = Object.keys(groupMap);
           mapKeys.forEach((mapKey) => {
             const tmpGroup = groupMap[mapKey];
@@ -701,7 +709,6 @@ export class SmoToVex {
     smoScore.staves.forEach((staff) => {
       renderModifiers(smoScore, staff, startMeasure, endMeasure, strs);
     });
-    renderVoltas(smoScore, startMeasure, endMeasure, strs);
     if (lyricAdj.length) {
       strs.push('// ');
       strs.push('// Align lyrics on different measures, once they are rendered.');
