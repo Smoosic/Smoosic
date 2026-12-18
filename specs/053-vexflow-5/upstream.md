@@ -12,11 +12,11 @@ Smoosic installs the released `vexflow` package (5.12.0). Where Smoosic needs be
 | `glyphWidths.ts` | Glyph widths for layout estimates in Node, from vexflow_smoosic 4.2.17's outline data. | None: VexFlow 5 measures glyphs with a canvas. | Stays in Smoosic. | |
 | `SmoVexChordSymbol`, `createChordSymbol` | Draws chord symbols in the score's chord font (Roboto Slab), with glyphs and superscripts sized as VexFlow 4 drew them. VexFlow 5 draws chord glyphs at the text size and shrinks superscripts more. | None proposed: this matches the look of VexFlow 4 pictures, a Smoosic preference. | Stays in Smoosic. | |
 | `SmoVexOrnament` | Keeps VexFlow 4's 8px clearance above an up stem, where VexFlow 5 sets the ornament on the beam. | Possibly: VexFlow 5 leaves no clearance above a beamed stem. Not proposed yet. | Stays in Smoosic. | |
-| `SmoVexStaveTie`, `createTie` | Gives every tie the box of the curves it draws, so a selected tie is outlined where it is. VexFlow 5's `StaveTie.getBoundingBox` works one out only for a laissez vibrer tie; other ties get an empty box at (0, 0). | `StaveTie.getBoundingBox` returns the route parts for every tie. Not proposed yet. | Bridge. | Use `VF.StaveTie`, and remove `SmoVexStaveTie`. |
+| `SmoVexStaveTie`, `createTie` | Gives every tie the box of the curves it draws, so a selected tie is outlined where it is. VexFlow 5's `StaveTie.getBoundingBox` works one out only for a laissez vibrer tie; other ties get an empty box at (0, 0). | `StaveTie.getBoundingBox` returns the route parts for every tie: branch [stavetie-bounding-box](https://github.com/Smoosic/vex5_smoosic/tree/stavetie-bounding-box) | PR [vexflow/vexflow#494](https://github.com/vexflow/vexflow/pull/494), opened 2026-12-18. | Use `VF.StaveTie`, and remove `SmoVexStaveTie`. |
 
 ## Checks on the branches
 
-Both branches were tested with the fork's QUnit suite (`grunt clean:build webpack:debug build:esm qunit`, in Chromium):
-- 2045 tests ran, and each branch's new test passed: `Annotation > reportWidth`, `PedalMarking > textWiderThanNoteGap`.
-- `TabNote > Fret size and string clearance` failed twice on both branches, and in the same way on unchanged `upstream/main`. It measures text ink in this machine's browser, so it's environmental.
+The three branches were tested with the fork's QUnit suite (`grunt clean:build webpack:debug build:esm qunit`, in Chromium):
+- 2045 tests ran (2044 on `upstream/main`), and each branch's new test passed: `Annotation > reportWidth`, `PedalMarking > textWiderThanNoteGap`, `StaveTie > Bounding box follows the drawn curves`.
+- `TabNote > Fret size and string clearance` failed twice on each branch, and in the same way on unchanged `upstream/main`. It measures text ink in this machine's browser, so it's environmental.
 - `tsc` and `eslint` are clean on the changed files.

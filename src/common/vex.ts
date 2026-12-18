@@ -720,7 +720,8 @@ export class SmoVexAnnotation extends VF.Annotation {
  * A tie with a box.  VexFlow 5's StaveTie.getBoundingBox works out a box only for a laissez vibrer
  * tie; any other tie gets Element's empty box at (0, 0), so a selected tie was outlined at the top
  * left of the page.  This gives every tie the box of the curves it draws, as VexFlow does for laissez
- * vibrer ties: a bridge until VexFlow has the change (specs/053-vexflow-5, upstream.md).
+ * vibrer ties: a bridge until VexFlow has the change, vexflow/vexflow#494 (specs/053-vexflow-5,
+ * upstream.md).
  */
 export class SmoVexStaveTie extends VF.StaveTie {
   override getBoundingBox() {
