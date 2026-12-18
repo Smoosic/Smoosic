@@ -711,8 +711,8 @@ export class VxMeasure implements VxMeasureIf {
   static readonly boxedStaveModifiers = [VF.Clef, VF.KeySignature, VF.TimeSignature, StaveSection];
   /**
    * The measure's box from VexFlow's geometry: the staff lines (widened left by the padding), its clef,
-   * key and time signatures and rehearsal mark, the notes with all their modifiers, beams, tuplets, a
-   * multi-measure rest and the dynamics.  null if VexFlow gives no box for the stave
+   * key and time signatures and rehearsal mark, the notes with all their modifiers, beams, tuplets and
+   * the dynamics.  null if VexFlow gives no box for the stave
    * (specs/053-vexflow-5, research D8).
    * - The stave's own box is its layout band, which reaches 4 line spaces above the top line and below
    *   the bottom line, so only the lines are used, as the SVG group measured.
@@ -720,6 +720,8 @@ export class VxMeasure implements VxMeasureIf {
    *   signatures and rehearsal marks (StaveSection).  Barline, Repetition, StaveTempo, StaveText and
    *   Volta have no getBoundingBox of their own, and Element's gives the right x but a y near the top of
    *   the page.  Barlines are drawn on the staff lines anyway, and the text of the others is left out.
+   * - A multi-measure rest is left out for the same reason: MultiMeasureRest has no getBoundingBox, and
+   *   Element's is at x 0 above the page.  Its bar is on the staff lines and its number just above them.
    * - A part with no height adds nothing, so another empty box can't stretch the measure.
    */
   vexBox(): SvgBox | null {
@@ -752,9 +754,6 @@ export class VxMeasure implements VxMeasureIf {
     this.vexNotes.forEach((note) => parts.push(vexBox(note, page)));
     this.vexBeamGroups.forEach((beam) => parts.push(vexBox(beam, page)));
     this.vexTuplets.forEach((tuplet) => parts.push(vexBox(tuplet, page)));
-    if (this.multimeasureRest) {
-      parts.push(vexBox(this.multimeasureRest, page));
-    }
     this.modifiersToBox.forEach((mod) => parts.push(mod.logicalBox));
     return unionBoxes([staveBox, ...parts.filter((box) => box && box.height > 0)]);
   }
