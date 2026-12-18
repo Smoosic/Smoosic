@@ -588,26 +588,37 @@ export class NoteEntryCaret {
 			const element = document.getElementById(elementId);
 
 			if (element) {
-				// Find the first <path> element inside
-				const pathElement = element.querySelector('path');
-				if (!pathElement) {
-					return;
-				}
-
 				// Apply highlight color based on type and store element ID
 				if (highlightType === 'selection') {
-					this.pitchSelectionElementId = elementId;
 					// Pitch selection: red color
-					pathElement.setAttribute('fill', NoteEntryCaret.PITCH_SELECTION_COLOR);
-					pathElement.setAttribute('stroke', NoteEntryCaret.PITCH_SELECTION_COLOR);
+					if (NoteEntryCaret._colorNoteHead(element, NoteEntryCaret.PITCH_SELECTION_COLOR)) {
+						this.pitchSelectionElementId = elementId;
+					}
 				} else {
-					this.pitchDragInitElementId = elementId;
 					// Drag initiation: light grey color
-					pathElement.setAttribute('fill', NoteEntryCaret.PITCH_DRAG_ORIGINAL_COLOR);
-					pathElement.setAttribute('stroke', NoteEntryCaret.PITCH_DRAG_ORIGINAL_COLOR);
+					if (NoteEntryCaret._colorNoteHead(element, NoteEntryCaret.PITCH_DRAG_ORIGINAL_COLOR)) {
+						this.pitchDragInitElementId = elementId;
+					}
 				}
 			}
 		}
+	}
+
+	/**
+	 * Color the glyph of a notehead's SVG group.  VexFlow 4 drew a notehead as a <path>, colored by fill
+	 * and stroke; VexFlow 5 draws it as music-font <text>, colored by fill alone (a stroke would thicken
+	 * the glyph).  Returns false if the group has no glyph.
+	 */
+	private static _colorNoteHead(group: Element, color: string): boolean {
+		const glyph = group.querySelector('path, text');
+		if (!glyph) {
+			return false;
+		}
+		glyph.setAttribute('fill', color);
+		if (glyph.tagName.toLowerCase() === 'path') {
+			glyph.setAttribute('stroke', color);
+		}
+		return true;
 	}
 
 	/**
@@ -626,12 +637,7 @@ export class NoteEntryCaret {
 			const element = document.getElementById(this.pitchSelectionElementId);
 
 			if (element) {
-				const pathElement = element.querySelector('path');
-				if (pathElement) {
-					const color = this._getVoiceNoteheadColor();
-					pathElement.setAttribute('fill', color);
-					pathElement.setAttribute('stroke', color);
-				}
+				NoteEntryCaret._colorNoteHead(element, this._getVoiceNoteheadColor());
 			}
 
 			// Clear reference
@@ -647,12 +653,7 @@ export class NoteEntryCaret {
 			const element = document.getElementById(this.pitchDragInitElementId);
 
 			if (element) {
-				const pathElement = element.querySelector('path');
-				if (pathElement) {
-					const color = this._getVoiceNoteheadColor();
-					pathElement.setAttribute('fill', color);
-					pathElement.setAttribute('stroke', color);
-				}
+				NoteEntryCaret._colorNoteHead(element, this._getVoiceNoteheadColor());
 			}
 
 			// Clear reference

@@ -245,6 +245,8 @@ h1 {
 
 .measure-format  {
     fill:#229cee;
+    /* VexFlow 5's svg gives its text a black stroke, which would outline the mark in black */
+    stroke:#229cee;
 }
 
 body.print-render .measure-format {
