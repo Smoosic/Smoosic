@@ -732,9 +732,10 @@ export class SmoVexStaveTie extends VF.StaveTie {
 /**
  * A pedal marking that draws when its "Ped." text is wider than the space to the next note.
  * VexFlow 5's drawBracketed throws ("notes must be in order of ascending x positions") when the text
- * ends past the next note; vexflow_smoosic left the check out ("Just go with it"), and the text and
- * bracket overlap a little.  This is VexFlow 5's drawBracketed without the throw, a bridge until
- * VexFlow has the change (specs/053-vexflow-5, upstream.md).
+ * ends past the next note; vexflow_smoosic left the check out ("Just go with it").  This is VexFlow 5's
+ * drawBracketed without the throw, and the release bracket's horizontal segment never runs backwards
+ * under the text: a bridge until VexFlow has the change, vexflow/vexflow#493 (specs/053-vexflow-5,
+ * upstream.md).
  */
 export class SmoVexPedalMarking extends VF.PedalMarking {
   override drawBracketed(): void {
@@ -771,11 +772,13 @@ export class SmoVexPedalMarking extends VF.PedalMarking {
           ctx.closePath();
         }
       } else {
-        // the end bracket, from where the last part ended
+        // the end bracket, from where the last part ended.  When the text reaches past the release
+        // corner, the horizontal segment has zero length instead of running backwards.
         const noteEndX = self.releaseX(note);
+        const cornerX = nextNoteIsSame ? x - 5 : noteEndX - 5;
         ctx.beginPath();
-        ctx.moveTo(prevX, prevY);
-        ctx.lineTo(nextNoteIsSame ? x - 5 : noteEndX - 5, y);
+        ctx.moveTo(Math.min(prevX, cornerX), prevY);
+        ctx.lineTo(cornerX, y);
         ctx.lineTo(nextNoteIsSame ? x : noteEndX - 5, y - self.renderOptions.bracketHeight);
         ctx.stroke();
         ctx.closePath();
