@@ -428,7 +428,7 @@ export interface SmoVexTieParams {
 export function createTie(params: SmoVexTieParams): StaveTie {
   const fromLines = params.fromLines;
   const toLines = params.toLines;
-  const tie = new VF.StaveTie({
+  const tie = new SmoVexStaveTie({
     firstNote: params.firstNote,
     lastNote: params.lastNote,
     firstIndexes: fromLines,
@@ -714,6 +714,18 @@ export class SmoVexAnnotation extends VF.Annotation {
     } finally {
       this.reportWidth = reportWidth;
     }
+  }
+}
+/**
+ * A tie with a box.  VexFlow 5's StaveTie.getBoundingBox works out a box only for a laissez vibrer
+ * tie; any other tie gets Element's empty box at (0, 0), so a selected tie was outlined at the top
+ * left of the page.  This gives every tie the box of the curves it draws, as VexFlow does for laissez
+ * vibrer ties: a bridge until VexFlow has the change (specs/053-vexflow-5, upstream.md).
+ */
+export class SmoVexStaveTie extends VF.StaveTie {
+  override getBoundingBox() {
+    const parts = this.getRouteParts();
+    return parts.length ? parts.reduce((box, part) => box.mergeWith(part)) : this.getRibbonBounds();
   }
 }
 /**
