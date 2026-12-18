@@ -275,10 +275,11 @@ export class SvgPage {
    * modifiers that span that measure.
    * @param selection 
    */
-  clearMeasure(selection: SmoSelection) {    
+  clearMeasure(selection: SmoSelection) {
     this.systemMap.clearMeasure(selection);
-    const div = this.divIndex(this.layoutSource.getFlowDimensionPosition(selection.measure.svg.logicalBox));
-    if (div >= 0 && this.modifierTabDivs[div]) {
+    // a modifier's tab is in each division its box crosses (addModifierTab), so look in all of them
+    Object.keys(this.modifierTabDivs).forEach((key) => {
+      const div = Number(key);
       const mods: ModifierTab[] = [];
       this.modifierTabDivs[div].forEach((mt: ModifierTab) => {
         if (mt.selection) {
@@ -290,15 +291,23 @@ export class SvgPage {
         }
       });
       this.modifierTabDivs[div] = mods;
-    }
+    });
   }
   /**
-   * add a modifier to the page, indexed by its rectangle
-   * @param modifier 
+   * add a modifier to the page, indexed by its rectangle.  It goes in each division its box crosses, so
+   * it is found from any point in the box, not just the top (specs/053-vexflow-5).
+   * @param modifier
    */
   addModifierTab(modifier: ModifierTab) {
-    const div = this.divIndex(this.layoutSource.getFlowDimensionPosition(modifier.box));
-    if (div >= 0) {
+    const start = this.layoutSource.getFlowDimensionPosition(modifier.box);
+    const first = this.divIndex(start);
+    if (first < 0) {
+      return;
+    }
+    const lastIx = this.divIndex(start + this.layoutSource.getFlowDimensionExtent(modifier.box));
+    // a box that runs past the end of the page is in the divisions up to the end
+    const last = lastIx >= 0 ? lastIx : this.divisions.length - 1;
+    for (let div = first; div <= last; ++div) {
       if (!this.modifierTabDivs[div]) {
         this.modifierTabDivs[div] = [];
       }

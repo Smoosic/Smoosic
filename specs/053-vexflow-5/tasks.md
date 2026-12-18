@@ -93,14 +93,14 @@
   - staff modifier boxes come from `vexBox` of their VexFlow objects, with the `slurOffset` shift;
   - fall back to SVG measuring as in T019 (research D8).
 - [X] T021 [US2] Add `boxFallbacks` to the layout debug output (src/render/sui/layoutDebug or where `layoutDebug` lives). Clear it at each full render.
-- [ ] T022 [US2] In ../Demos, on branch `vex5`, add a logic check, 'selection in each music font', for each of the 4 fonts:
+- [X] T022 [US2] In ../Demos, on branch `vex5`, add a logic check, 'selection in each music font', for each of the 4 fonts:
   - draw a test score with notes, chords, grace notes, lyrics, a chord symbol, a dragged annotation, a slur, a hairpin and a tab staff;
   - click the middle of each element's box and check that it's selected;
   - check that each note's outline covers its notehead and stem and is within one staff space of them (SC-003, SC-004);
   - check that `boxFallbacks` is empty.
 
   Mark it local only.
-- [ ] T023 [US2] Run the selection check and fix what fails. Commit both repos.
+- [X] T023 [US2] Run the selection check and fix what fails. Commit both repos.
 
 **Checkpoint**: selection, the caret and the playback cursor follow the notes in each font.
 
