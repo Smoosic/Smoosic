@@ -28,7 +28,7 @@ import { VexFlow, Stave,StemmableNote, Note, Beam, Tuplet, Voice,
   getVexNoteParameters, defaultNoteScale, defaultCueScale, getVexTuplets,
   createStave, createVoice, getOrnamentGlyph, getSlashGlyph, getRepeatBar, getMultimeasureRest,
   createTextNote, createStaveNote, TabStave, createTabStave, TabNotePosition, TabNoteStruct,
-  CreateVexNoteParams, TabNote, PedalMarking, vexBox, unionBoxes, setDrawnBy
+  CreateVexNoteParams, TabNote, PedalMarking, vexBox, unionBoxes, setDrawnBy, StaveSection
    } from '../../common/vex';
 
 import { VxMeasureIf, VexNoteModifierIf, VxNote } from './vxNote';
@@ -707,11 +707,20 @@ export class VxMeasure implements VxMeasureIf {
   /**
    * render is called after format.  Actually draw the things.
    */
+  /** The stave modifiers VexFlow 5 gives a box of their own (see vexBox) */
+  static readonly boxedStaveModifiers = [VF.Clef, VF.KeySignature, VF.TimeSignature, StaveSection];
   /**
-   * The measure's box from VexFlow's geometry: the stave (widened left by the padding), its clef, key
-   * and time signatures and other stave modifiers, the notes with all their modifiers, beams, tuplets,
-   * a multi-measure rest and the dynamics.  The same parts as the measure's SVG group.  null if
-   * VexFlow gives no box for the stave (specs/053-vexflow-5, research D8).
+   * The measure's box from VexFlow's geometry: the staff lines (widened left by the padding), its clef,
+   * key and time signatures and rehearsal mark, the notes with all their modifiers, beams, tuplets, a
+   * multi-measure rest and the dynamics.  null if VexFlow gives no box for the stave
+   * (specs/053-vexflow-5, research D8).
+   * - The stave's own box is its layout band, which reaches 4 line spaces above the top line and below
+   *   the bottom line, so only the lines are used, as the SVG group measured.
+   * - Of the stave modifiers, only those VexFlow 5 works out a box for are used: clef, key and time
+   *   signatures and rehearsal marks (StaveSection).  Barline, Repetition, StaveTempo, StaveText and
+   *   Volta have no getBoundingBox of their own, and Element's gives the right x but a y near the top of
+   *   the page.  Barlines are drawn on the staff lines anyway, and the text of the others is left out.
+   * - A part with no height adds nothing, so another empty box can't stretch the measure.
    */
   vexBox(): SvgBox | null {
     if (!this.stave) {
@@ -722,22 +731,32 @@ export class VxMeasure implements VxMeasureIf {
     if (!staveBox) {
       return null;
     }
+    const top = this.stave.getTopLineTopY();
+    const bottom = this.stave.getBottomLineBottomY();
+    if (Number.isFinite(top) && Number.isFinite(bottom) && bottom >= top) {
+      staveBox.y = top + page.box.y;
+      staveBox.height = bottom - top;
+    }
     // the padding left of the stave is part of the measure
     const padLeft = staveBox.x - (this.smoMeasure.svg.staffX + page.box.x);
     if (padLeft > 0) {
       staveBox.x -= padLeft;
       staveBox.width += padLeft;
     }
-    const boxes: (SvgBox | null)[] = [staveBox];
-    this.stave.getModifiers().forEach((mod) => boxes.push(vexBox(mod, page)));
-    this.vexNotes.forEach((note) => boxes.push(vexBox(note, page)));
-    this.vexBeamGroups.forEach((beam) => boxes.push(vexBox(beam, page)));
-    this.vexTuplets.forEach((tuplet) => boxes.push(vexBox(tuplet, page)));
+    const parts: (SvgBox | null)[] = [];
+    this.stave.getModifiers().forEach((mod) => {
+      if (VxMeasure.boxedStaveModifiers.some((ctor) => mod instanceof ctor)) {
+        parts.push(vexBox(mod, page));
+      }
+    });
+    this.vexNotes.forEach((note) => parts.push(vexBox(note, page)));
+    this.vexBeamGroups.forEach((beam) => parts.push(vexBox(beam, page)));
+    this.vexTuplets.forEach((tuplet) => parts.push(vexBox(tuplet, page)));
     if (this.multimeasureRest) {
-      boxes.push(vexBox(this.multimeasureRest, page));
+      parts.push(vexBox(this.multimeasureRest, page));
     }
-    this.modifiersToBox.forEach((mod) => boxes.push(mod.logicalBox));
-    return unionBoxes(boxes);
+    this.modifiersToBox.forEach((mod) => parts.push(mod.logicalBox));
+    return unionBoxes([staveBox, ...parts.filter((box) => box && box.height > 0)]);
   }
   render() {
     if (this.smoMeasure.svg.hideEmptyMeasure) {
