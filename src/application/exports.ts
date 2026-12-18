@@ -3,7 +3,7 @@
 // ui application components
 // vexflow interface
 import { TextFormatter } from '../common/textformatter';
-import { VexFlow } from '../common/vex';
+import { VexFlow, getBoxFallbacks } from '../common/vex';
 import { parseMidi } from '../common/midi-parser';
 import { SuiApplication } from './application';
 import { SuiEventHandler } from './eventHandler';
@@ -354,7 +354,7 @@ SuiPitchComposite,
   SuiXhrLoader,PromiseHelpers,
   // Rendering components
   SuiPiano, layoutDebug, SuiScoreView,SuiScroller, SvgHelpers, SuiMapper, SuiScoreRender,
-  SuiScoreViewOperations, TextFormatter, VexFlow,
+  SuiScoreViewOperations, TextFormatter, VexFlow, getBoxFallbacks,
 
   // Audio components
   SuiAudioPlayer, SuiOscillator, SuiSampleMedia, SuiSampler, SuiReverb,

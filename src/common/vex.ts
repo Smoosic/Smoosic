@@ -272,6 +272,10 @@ export function createStave(params: SmoVexStaveParams) {
   return stave;
 }
 
+/** Turn off the transparent mouse rectangle VexFlow 5 draws over notes and tuplets (see createStaveNote) */
+function noPointerRect(element: unknown) {
+  (element as any).shouldDrawPointerRect = false;
+}
 export function getVexTuplets(params: SmoVexTupletParams) {
   const vexTuplet = new VF.Tuplet(params.vexNotes, {
     numNotes: params.numNotes,
@@ -280,6 +284,7 @@ export function getVexTuplets(params: SmoVexTupletParams) {
     bracketed: params.bracketed,
     location: params.location
   });
+  noPointerRect(vexTuplet);
   return vexTuplet;
 }
 export function getVexNoteParameters(params: CreateVexNoteParams): { noteParams: StaveNoteStruct, duration: string } {
@@ -303,6 +308,9 @@ export function getVexNoteParameters(params: CreateVexNoteParams): { noteParams:
  */
 export function createStaveNote(noteParams: StaveNoteStruct, isCue: boolean = false): StaveNote {
   const note = new VF.StaveNote(noteParams);
+  // VexFlow 5 covers each note with a transparent rectangle that takes mouse events.  Smoosic finds
+  // what is under the mouse itself, and the rectangles cover grace notes, so they are turned off.
+  noPointerRect(note);
   if (isCue) {
     const size = VF.Font.convertSizeToPointValue(note.getFontSize());
     note.setFontSize(`${size * defaultCueScale / vexNoteScale}pt`);
@@ -434,6 +442,109 @@ export function glyphPixels() {
   return 96 * (defaultNoteScale / (resolution * 72));
 }
 
+// ---- Boxes from VexFlow's geometry (specs/053-vexflow-5, research D8 and D9; issue #58) ----
+// Music drawn as font text has the wrong height when its SVG is measured, so the boxes Smoosic uses
+// for selection, the cursor and layout come from VexFlow's own geometry.  VexFlow works in the page's
+// coordinates; Smoosic's boxes are absolute, with the page's offset added (as SvgPageMap.offsetBbox).
+
+/** A page, for its offset from the top of the first page */
+export interface BoxPage { box: SvgBox }
+/** VexFlow's box for an element, in page coordinates, or null if it has none (or can't say) */
+function vexBounds(element: unknown): { x: number, y: number, w: number, h: number } | null {
+  try {
+    const bb = (element as any)?.getBoundingBox?.();
+    if (!bb) {
+      return null;
+    }
+    const rv = { x: bb.getX(), y: bb.getY(), w: bb.getW(), h: bb.getH() };
+    return [rv.x, rv.y, rv.w, rv.h].every((v) => Number.isFinite(v)) ? rv : null;
+  } catch (e) {
+    return null;
+  }
+}
+/**
+ * The box VexFlow gives for an element it drew, in Smoosic's absolute coordinates.  null if VexFlow
+ * has no box for it.  Never throws.
+ */
+export function vexBox(element: unknown, page: BoxPage): SvgBox | null {
+  const bb = vexBounds(element);
+  return bb ? { x: bb.x + page.box.x, y: bb.y + page.box.y, width: bb.w, height: bb.h } : null;
+}
+/** The smallest box that holds all the boxes, or null if there are none */
+export function unionBoxes(boxes: (SvgBox | null | undefined)[]): SvgBox | null {
+  const present = boxes.filter((bb) => bb) as SvgBox[];
+  if (present.length === 0) {
+    return null;
+  }
+  const x = Math.min(...present.map((bb) => bb.x));
+  const y = Math.min(...present.map((bb) => bb.y));
+  const right = Math.max(...present.map((bb) => bb.x + bb.width));
+  const bottom = Math.max(...present.map((bb) => bb.y + bb.height));
+  return { x, y, width: right - x, height: bottom - y };
+}
+/**
+ * A note's box for selection and the cursor: its noteheads, stem and flag, and every modifier except
+ * the text ones (annotations such as lyrics, and chord symbols), which have boxes of their own.
+ * Works for grace notes too.  Other notes (tab notes, glyph notes) use VexFlow's box for the note.
+ */
+export function vexNoteBox(note: unknown, page: BoxPage): SvgBox | null {
+  if (!(note instanceof VF.StaveNote)) {
+    return vexBox(note, page);
+  }
+  let boxes: (SvgBox | null)[];
+  try {
+    boxes = [vexBox({ getBoundingBox: () => note.getBoundingBox(false) }, page)];
+  } catch (e) {
+    return null;
+  }
+  const textCategories = [VF.Annotation.CATEGORY, VF.ChordSymbol.CATEGORY];
+  note.getModifiers().forEach((modifier) => {
+    if (!textCategories.includes(modifier.getCategory())) {
+      boxes.push(vexBox(modifier, page));
+    }
+  });
+  return boxes[0] ? unionBoxes(boxes) : null;
+}
+
+/**
+ * What drew each Smoosic object: the VexFlow elements (anything with getBoundingBox), or a box already
+ * in absolute coordinates for something Smoosic drew itself, and a shift applied after drawing.  Kept
+ * in a WeakMap so nothing is added to the score's objects, and nothing can end up in a saved file.
+ */
+export type DrawnBySource = unknown | { box: SvgBox };
+const drawnBy: WeakMap<object, { sources: DrawnBySource[], dx: number, dy: number }> = new WeakMap();
+/** Record what drew a score object (replacing what drew it before), and any shift applied after */
+export function setDrawnBy(smoObject: object, sources: DrawnBySource[], dx: number = 0, dy: number = 0) {
+  drawnBy.set(smoObject, { sources, dx, dy });
+}
+/** The box of what drew a score object, or null if nothing is recorded or nothing has a box */
+export function drawnBox(smoObject: object, page: BoxPage): SvgBox | null {
+  const entry = drawnBy.get(smoObject);
+  if (!entry) {
+    return null;
+  }
+  const box = unionBoxes(entry.sources.map((source) => {
+    const absolute = (source as { box?: SvgBox })?.box;
+    if (absolute && typeof (absolute.x) === 'number' && !(source as any).getBoundingBox) {
+      return absolute;
+    }
+    return vexBox(source, page);
+  }));
+  return box ? { x: box.x + entry.dx, y: box.y + entry.dy, width: box.width, height: box.height } : null;
+}
+/** Elements whose box had to be measured from the SVG because VexFlow gave none (FR-008) */
+const boxFallbacks: { kind: string, id: string }[] = [];
+export function recordBoxFallback(kind: string, id: string) {
+  boxFallbacks.push({ kind, id });
+}
+export function clearBoxFallbacks() {
+  boxFallbacks.splice(0);
+}
+/** The elements measured from the SVG since the last full render, for the layout debug and checks */
+export function getBoxFallbacks(): { kind: string, id: string }[] {
+  return boxFallbacks.slice();
+}
+
 /** The music fonts Smoosic offers */
 export const musicFonts = ['Bravura', 'Gonville', 'Petaluma', 'Leland'];
 /**
@@ -555,6 +666,62 @@ export class SmoVexAnnotation extends VF.Annotation {
     } finally {
       this.reportWidth = reportWidth;
     }
+  }
+}
+/**
+ * A pedal marking that draws when its "Ped." text is wider than the space to the next note.
+ * VexFlow 5's drawBracketed throws ("notes must be in order of ascending x positions") when the text
+ * ends past the next note; vexflow_smoosic left the check out ("Just go with it"), and the text and
+ * bracket overlap a little.  This is VexFlow 5's drawBracketed without the throw, a bridge until
+ * VexFlow has the change (specs/053-vexflow-5, upstream.md).
+ */
+export class SmoVexPedalMarking extends VF.PedalMarking {
+  override drawBracketed(): void {
+    const self = this as any;
+    const ctx = this.checkContext();
+    let isPedalDepressed = false;
+    let prevX = 0;
+    let prevY = 0;
+    let textWidth = 0;
+    const notes: StaveNote[] = self.notes;
+    const baselines = new Map(notes.map((note) => [note.checkStave(), 0]));
+    for (const stave of baselines.keys()) baselines.set(stave, this.getYForStave(stave));
+    notes.forEach((note, index) => {
+      // each note starts or ends the pedal, in turn
+      isPedalDepressed = !isPedalDepressed;
+      const x = note.getAbsoluteX();
+      const y = baselines.get(note.checkStave())!;
+      // a release and depress on one note is the same note twice
+      const nextNoteIsSame = notes[index + 1] === note;
+      const prevNoteIsSame = notes[index - 1] === note;
+      let xShift = 0;
+      if (isPedalDepressed) {
+        xShift = prevNoteIsSame ? 5 : 0;
+        if (self.type === VF.PedalMarking.type.MIXED && !prevNoteIsSame) {
+          // start with the text rather than a bracket
+          textWidth = ctx.measureText(self.depressText).width;
+          ctx.fillText(self.depressText, x, y);
+          xShift = textWidth + self.renderOptions.textMarginRight;
+        } else {
+          ctx.beginPath();
+          ctx.moveTo(x, y - self.renderOptions.bracketHeight);
+          ctx.lineTo(x + xShift, y);
+          ctx.stroke();
+          ctx.closePath();
+        }
+      } else {
+        // the end bracket, from where the last part ended
+        const noteEndX = self.releaseX(note);
+        ctx.beginPath();
+        ctx.moveTo(prevX, prevY);
+        ctx.lineTo(nextNoteIsSame ? x - 5 : noteEndX - 5, y);
+        ctx.lineTo(nextNoteIsSame ? x : noteEndX - 5, y - self.renderOptions.bracketHeight);
+        ctx.stroke();
+        ctx.closePath();
+      }
+      prevX = x + xShift;
+      prevY = y;
+    });
   }
 }
 /** Create an annotation that can leave its width out of note spacing (setAnnotationReportWidth) */

@@ -76,23 +76,23 @@
 **Goal**: boxes from VexFlow, so selection works with font-drawn music (FR-005 to FR-009, issue #58).
 **Independent test**: the Demos selection check (T022) passes in each font.
 
-- [ ] T017 [US2] In src/common/vex.ts, add `vexBox(element, context)` and `vexNoteBox(note, context)` per contracts/vex-adapter.md:
+- [X] T017 [US2] In src/common/vex.ts, add `vexBox(element, context)` and `vexNoteBox(note, context)` per contracts/vex-adapter.md:
   - add the page offset;
   - return `null` on a missing box or an error;
   - a note's box leaves out `Annotation` and `ChordSymbol` (research D9).
-- [ ] T018 [US2] Keep the VexFlow objects so they can be asked for their boxes later (data-model.md):
+- [X] T018 [US2] Keep the VexFlow objects so they can be asked for their boxes later (data-model.md):
   - in src/render/vex/vxNote.ts, a map from lyric, annotation and chord symbol modifier id to the VexFlow object;
   - in src/render/vex/vxSystem.ts, a map from staff modifier id to the VexFlow objects it drew;
   - clear both when the measure or system is drawn again.
-- [ ] T019 [US2] In src/render/sui/svgHelpers.ts `updateArtifactBox` and src/render/sui/mapper.ts `_setModifierBoxes`:
+- [X] T019 [US2] In src/render/sui/svgHelpers.ts `updateArtifactBox` and src/render/sui/mapper.ts `_setModifierBoxes`:
   - use `vexNoteBox` for notes and grace notes, and `vexBox` for lyrics and other note text;
   - fall back to `offsetBbox` and record an entry in `boxFallbacks`;
   - keep the annotation translate shift.
-- [ ] T020 [US2] In src/render/sui/scoreRender.ts `measureRenderedElements`:
+- [X] T020 [US2] In src/render/sui/scoreRender.ts `measureRenderedElements`:
   - the measure box is the stave box, widened by `padLeft` and merged with its notes' and modifiers' boxes;
   - staff modifier boxes come from `vexBox` of their VexFlow objects, with the `slurOffset` shift;
   - fall back to SVG measuring as in T019 (research D8).
-- [ ] T021 [US2] Add `boxFallbacks` to the layout debug output (src/render/sui/layoutDebug or where `layoutDebug` lives). Clear it at each full render.
+- [X] T021 [US2] Add `boxFallbacks` to the layout debug output (src/render/sui/layoutDebug or where `layoutDebug` lives). Clear it at each full render.
 - [ ] T022 [US2] In ../Demos, on branch `vex5`, add a logic check, 'selection in each music font', for each of the 4 fonts:
   - draw a test score with notes, chords, grace notes, lyrics, a chord symbol, a dragged annotation, a slur, a hairpin and a tab staff;
   - click the middle of each element's box and check that it's selected;

@@ -360,6 +360,22 @@ export class SuiEventHandler implements ModalEventHandler {
         ids['vf-' + gg.attrs.id] = { selector: sel.selector, index };
       });
     });
+    // A grace note of a selected note whose box holds the point.  The boxes come from VexFlow's
+    // geometry; music drawn as font text isn't always the event's target (specs/053-vexflow-5).
+    if (typeof (ev?.clientX) === 'number') {
+      const scroll = this.view.tracker.scroller.scrollState;
+      const point = this.view.renderer.pageMap.clientToSvg(
+        SvgHelpers.boxPoints(ev.clientX + scroll.x, ev.clientY + scroll.y, 1, 1));
+      for (const sel of this.view.tracker.selections) {
+        const graceNotes = sel.note?.graceNotes ?? [];
+        for (let index = 0; index < graceNotes.length; ++index) {
+          const box = graceNotes[index].logicalBox;
+          if (box && SvgHelpers.doesBox1ContainBox2(box, point)) {
+            return { selector: sel.selector, index };
+          }
+        }
+      }
+    }
     let el: Element | null = ev?.target ?? null;
     while (el && el.tagName.toLowerCase() !== 'svg') {
       if (el.id && ids[el.id]) {

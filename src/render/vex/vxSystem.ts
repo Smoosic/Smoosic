@@ -21,7 +21,7 @@ import { SmoScoreText } from '../../smo/data/scoreText'
 import { SvgPage } from '../sui/svgPageMap';
 import { SuiScroller } from '../sui/scroller';
 import { VexFlow, Voice, Note, createHairpin, createSlur, createTie, PedalMarking, StaveNote,
-  Beam, Stem, StaveSection, StemmableNote, TabNote, renderVibratoLine
+ Beam, Stem, StaveSection, StemmableNote, TabNote, renderVibratoLine, setDrawnBy, DrawnBySource, SmoVexPedalMarking
  } from '../../common/vex';
 import { toVexVolta, vexOptions } from './smoAdapter';
 const VF = VexFlow;
@@ -351,6 +351,8 @@ export class VxSystem {
     //   return;
     // }
     let slurOffset = 0;
+    // what this line's part of the modifier is drawn by, for its box (specs/053-vexflow-5, research D8)
+    let drawnSources: DrawnBySource[] = [];
 
     // if it is split between lines, render one artifact for each line, with a common class for
     // both if it is removed.  Remove this line's artifact if it is still there.
@@ -393,6 +395,7 @@ export class VxSystem {
       };
       const hairpin = createHairpin(smoVexHairpinParams);
       hairpin.setContext(this.context.getContext()).setPosition(hp.position).draw();
+      drawnSources = [hairpin];
     } else if (modifier.ctor === 'SmoSlur') {
       const startNote: SmoNote = smoStart!.note as SmoNote;
       const slur = modifier as SmoSlur;
@@ -497,6 +500,7 @@ export class VxSystem {
       };
       const curve = createSlur(smoVexSlurParams);
       curve.setContext(this.context.getContext()).draw();
+      drawnSources = [curve];
     } else if (modifier.ctor === 'SmoPedalMarking') {
       const pedalMarking = modifier as SmoPedalMarking;
       const pedalAr: StaveNote[] = [];
@@ -524,7 +528,7 @@ export class VxSystem {
           pedalAr.push(vxEnd as StaveNote);
         }
       }
-      const vexPedal = new VF.PedalMarking(pedalAr);
+      const vexPedal = new SmoVexPedalMarking(pedalAr);
       if (pedalMarking.releaseText.length > 0 || pedalMarking.depressText.length > 0) {
         vexPedal.setCustomText(pedalMarking.depressText, pedalMarking.releaseText);
       }
@@ -552,6 +556,7 @@ export class VxSystem {
       }
       vexPedal.setContext(this.context.getContext());
       vexPedal.draw();
+      drawnSources = [vexPedal];
     }
     else if (modifier.ctor === 'SmoTie') {
       const ctie = modifier as SmoTie;
@@ -570,11 +575,12 @@ export class VxSystem {
         }
         const tie = createTie(smoVexTieParams);
         tie.setContext(this.context.getContext()).draw();
+        drawnSources = [tie];
       }
     } else if (modifier.ctor === 'SmoTabTie') {
-      this.renderTabTie(modifier as SmoTabTie, smoStart, smoEnd);
+      drawnSources = this.renderTabTie(modifier as SmoTabTie, smoStart, smoEnd);
     } else if (modifier.ctor === 'SmoVibrato') {
-      this.renderVibrato(modifier as SmoVibrato, vxStart, vxEnd, smoStart, smoEnd);
+      drawnSources = this.renderVibrato(modifier as SmoVibrato, vxStart, vxEnd, smoStart, smoEnd);
     } else if (modifier.ctor === 'SmoStaffTextBracket') {
       if (vxStart && !vxEnd) {
         vxEnd = vxStart;
@@ -587,6 +593,7 @@ export class VxSystem {
           start: vxStart, stop: vxEnd, text: smoBracket.text, superscript: smoBracket.superscript, position: smoBracket.position
         });
         bracket.setLine(smoBracket.line).setContext(this.context.getContext()).draw();
+        drawnSources = [bracket];
       }
     }
 
@@ -598,6 +605,7 @@ export class VxSystem {
       }
     }
     modifier.element = group;
+    setDrawnBy(modifier, drawnSources, slurOffset);
   }
 
   /**
@@ -607,7 +615,7 @@ export class VxSystem {
    * @param smoStart the first note of the tie drawn in this system
    * @param smoEnd the last note of the tie drawn in this system
    */
-  renderTabTie(tie: SmoTabTie, smoStart: SmoSelection, smoEnd: SmoSelection) {
+  renderTabTie(tie: SmoTabTie, smoStart: SmoSelection, smoEnd: SmoSelection): unknown[] {
     const startNote = smoStart.note && SmoSelector.sameNote(smoStart.selector, tie.startSelector) ?
       this.getVxTabNote(smoStart.note) : null;
     const endNote = smoEnd.note && SmoSelector.sameNote(smoEnd.selector, tie.endSelector) ?
@@ -615,7 +623,7 @@ export class VxSystem {
     const tabStart = startNote && startNote.getCategory() === VF.TabNote.CATEGORY ? startNote as TabNote : null;
     const tabEnd = endNote && endNote.getCategory() === VF.TabNote.CATEGORY ? endNote as TabNote : null;
     if (!tabStart && !tabEnd) {
-      return;
+      return [];
     }
     const counts: number[] = [];
     if (tabStart) {
@@ -641,6 +649,7 @@ export class VxSystem {
     }
     const context = this.context.getContext();
     vexTie.setContext(context).draw();
+    return [vexTie];
     // a tap's 'T' is an annotation on the first tab note (VxNote.addTapMark)
   }
 
@@ -653,7 +662,9 @@ export class VxSystem {
    * @param smoStart the first note of the vibrato drawn in this system
    * @param smoEnd the last note of the vibrato drawn in this system
    */
-  renderVibrato(vibrato: SmoVibrato, vxStart: Note | null, vxEnd: Note | null, smoStart: SmoSelection, smoEnd: SmoSelection) {
+  renderVibrato(vibrato: SmoVibrato, vxStart: Note | null, vxEnd: Note | null, smoStart: SmoSelection, smoEnd: SmoSelection): DrawnBySource[] {
+    // the boxes of the lines drawn, absolute, since the line is drawn by Smoosic rather than VexFlow
+    const drawn: DrawnBySource[] = [];
     const startsHere = SmoSelector.sameNote(smoStart.selector, vibrato.startSelector);
     const endsHere = SmoSelector.sameNote(smoEnd.selector, vibrato.endSelector);
     const context = this.context.getContext();
@@ -667,7 +678,9 @@ export class VxSystem {
       const startX = startsHere && start ? start.getAbsoluteX() : stave.getTieStartX();
       const stopX = endsHere && stop ? stop.getAbsoluteX() + 12 : stave.getTieEndX() - 10;
       const width = Math.max(stopX - startX, 8);
-      renderVibratoLine(context, startX, stave.getYForTopText(1) - above, {
+      const lineY = stave.getYForTopText(1) - above;
+      drawn.push({ box: { x: startX + this.context.box.x, y: lineY - 4 + this.context.box.y, width, height: 10 } });
+      renderVibratoLine(context, startX, lineY, {
         harsh: vibrato.harsh, vibratoWidth: width, waveHeight: 6, waveWidth: 4, waveGirth: 2
       });
     };
@@ -689,6 +702,7 @@ export class VxSystem {
       const stemsUp = tabNotes.some((nn) => nn.renderOptions?.drawStem && nn.getStemDirection() === VF.Stem.UP);
       draw(tabStart ?? tabEnd, tabEnd ?? tabStart, stemsUp ? vexGlyph.dimensions['stem'].height : 0);
     }
+    return drawn;
   }
 
   renderEndings(scroller: SuiScroller) {

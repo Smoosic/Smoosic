@@ -17,7 +17,7 @@ import { VexFlow, Stave,StemmableNote, Note, Beam, Tuplet, Voice,
   Accidental, Annotation, 
    getOrnamentGlyph,
   addChordGlyph, StaveNote, PedalMarking,
-  TabNote, setAnnotationReportWidth, createAnnotation} from '../../common/vex';
+  TabNote, setAnnotationReportWidth, createAnnotation, setDrawnBy} from '../../common/vex';
 
 const VF = VexFlow;
 
@@ -179,7 +179,8 @@ export class VxNote {
       return;
     }
     const vexL: Annotation = new VF.Annotation(text); // .setReportWidth(lyric.adjustNoteWidth);
-    vexL.setAttribute('id', lyric.attrs.id); //
+    vexL.setAttribute('id', lyric.attrs.id);
+    setDrawnBy(lyric, [vexL]);  // its box comes from VexFlow (specs/053-vexflow-5)
 
     // If we adjusted this note for the lyric, adjust the lyric as well.
     vexL.setFont(lyric.fontInfo.family, lyric.fontInfo.size, lyric.fontInfo.weight);
@@ -219,6 +220,7 @@ export class VxNote {
     if (!onTab) {
       // the id maps the annotation on the music stave to the score; the copy on the tab has none
       vexL.setAttribute('id', annotation.attrs.id);
+      setDrawnBy(annotation, [vexL]);
     }
     vexL.setFont(annotation.fontInfo.family, annotation.fontInfo.size, annotation.fontInfo.weight,
       annotation.fontInfo.style
@@ -235,6 +237,7 @@ export class VxNote {
   addChordChangeToNote(vexNote: Note, lyric: SmoLyric) {
     const cs = new VF.ChordSymbol();
     cs.setAttribute('id', lyric.attrs.id);
+    setDrawnBy(lyric, [cs]);
     const blocks = getVexChordBlocks(lyric);
     blocks.forEach((block) => {
       if (block.glyph) {

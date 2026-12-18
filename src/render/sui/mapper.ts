@@ -15,6 +15,7 @@ import { SmoScore, SmoModifier } from '../../smo/data/score';
 import { SvgPageMap } from './svgPageMap';
 import { VxMeasure } from '../vex/vxMeasure';
 import {SuiScoreRender} from "./scoreRender";
+import { vexNoteBox, drawnBox, recordBoxFallback } from '../../common/vex';
 
 /**
  * Decide if this layout is horizontal or vertical
@@ -373,46 +374,68 @@ export abstract class SuiMapper {
   }
 
   // ### _setModifierBoxes
-  // Create the DOM modifiers for the lyrics and other modifiers
+  // Find the boxes of the notes, their lyrics and other modifiers.  The boxes come from VexFlow's
+  // geometry, which is right for music drawn as font text; the SVG is measured only where VexFlow has
+  // no box, and that is recorded (specs/053-vexflow-5, research D8 and D9).
   _setModifierBoxes(measure: SmoMeasure) {
     const context = this.renderer.pageMap.getRenderer(measure.svg.logicalBox);
     measure.voices.forEach((voice: SmoVoice) => {
       voice.notes.forEach((smoNote: SmoNote) =>  {
         if (context) {
           const el = context.svg.getElementById(smoNote.renderId as string);
-           if (el) {
+          const noteBox = smoNote.vexNote ? vexNoteBox(smoNote.vexNote, context) : null;
+          if (noteBox) {
+            smoNote.logicalBox = noteBox;
+          } else if (el) {
             SvgHelpers.updateArtifactBox(context, (el as any), smoNote);
+            recordBoxFallback('note', smoNote.attrs.id);
+          }
+           if (el) {
             // TODO: fix this, only works on the first line.
             smoNote.getModifiers('SmoLyric').forEach((lyrict: SmoNoteModifierBase) => {
               const lyric: SmoLyric = lyrict as SmoLyric;
               if (lyric.getText().length || lyric.isHyphenated()) {
+                const lyricBox = drawnBox(lyric, context);
                 const lyricElement = context.svg.getElementById('vf-' + lyric.attrs.id) as SVGSVGElement;
-                if (lyricElement) {
+                if (lyricBox) {
+                  lyric.logicalBox = lyricBox;
+                } else if (lyricElement) {
                   SvgHelpers.updateArtifactBox(context, lyricElement, lyric as any);
-                  // getBBox() is measured in the element's own coordinate system, i.e. before
-                  // its own `transform` attribute is applied -- so for an annotation (whose
-                  // rendered position is offset live via `transform="translate(translateX -translateY)"`,
-                  // VxSystem._updateAnnotationOffsets) the box above is still the untranslated
-                  // position. Shift it by the same translation so logicalBox (used for hit-testing/
-                  // outlining, e.g. the annotation drag tool) matches where the annotation actually renders.
-                  if (lyric.parser === SmoLyric.parsers.annotation && lyric.logicalBox) {
-                    lyric.logicalBox = SvgHelpers.boxPoints(
-                      lyric.logicalBox.x + lyric.translateX, lyric.logicalBox.y - lyric.translateY,
-                      lyric.logicalBox.width, lyric.logicalBox.height);
-                  }
+                  recordBoxFallback('lyric', lyric.attrs.id);
+                }
+                // Both VexFlow's box and getBBox() are where VexFlow drew the annotation, before its
+                // `transform="translate(translateX -translateY)"` moves it (VxSystem._updateAnnotationOffsets).
+                // Shift it by the same translation so logicalBox (used for hit-testing/outlining, e.g.
+                // the annotation drag tool) matches where the annotation actually renders.
+                if ((lyricBox || lyricElement) && lyric.parser === SmoLyric.parsers.annotation && lyric.logicalBox) {
+                  lyric.logicalBox = SvgHelpers.boxPoints(
+                    lyric.logicalBox.x + lyric.translateX, lyric.logicalBox.y - lyric.translateY,
+                    lyric.logicalBox.width, lyric.logicalBox.height);
                 }
               }
             });
           }
           smoNote.graceNotes.forEach((g) => {
-            if (g.element) {
+            const graceBox = g.vexGraceNote ? vexNoteBox(g.vexGraceNote, context) : null;
+            if (graceBox) {
+              g.logicalBox = graceBox;
+              return;
             }
             var gel = context.svg.getElementById('vf-' + g.renderId) as SVGSVGElement;
-            SvgHelpers.updateArtifactBox(context, gel, g);
+            if (gel) {
+              SvgHelpers.updateArtifactBox(context, gel, g);
+              recordBoxFallback('grace note', g.attrs.id);
+            }
           });
           smoNote.textModifiers.forEach((modifier) => {
             if (modifier.logicalBox && modifier.element) {
-              SvgHelpers.updateArtifactBox(context, modifier.element, modifier as any);
+              const box = drawnBox(modifier, context);
+              if (box) {
+                modifier.logicalBox = box;
+              } else {
+                SvgHelpers.updateArtifactBox(context, modifier.element, modifier as any);
+                recordBoxFallback(modifier.ctor, modifier.attrs.id);
+              }
             }
           });
         }

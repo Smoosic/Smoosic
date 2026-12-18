@@ -16,7 +16,7 @@ import { SmoSelection } from '../../smo/xform/selections';
 import { SmoMeasure, MeasureTickmaps } from '../../smo/data/measure';
 import { SvgHelpers } from '../sui/svgHelpers';
 import { lineClass } from '../sui/layoutSnapshot';
-import { Clef, IsClef, ElementLike, Pitch } from '../../smo/data/common';
+import { Clef, IsClef, ElementLike, Pitch, SvgBox } from '../../smo/data/common';
 import { SvgPage } from '../sui/svgPageMap';
 import { SmoTabStave, SmoTabTie } from '../../smo/data/staffModifiers';
 import { toVexBarlineType, vexBarlineType, vexBarlinePosition, toVexBarlinePosition, toVexSymbol,
@@ -28,7 +28,7 @@ import { VexFlow, Stave,StemmableNote, Note, Beam, Tuplet, Voice,
   getVexNoteParameters, defaultNoteScale, defaultCueScale, getVexTuplets,
   createStave, createVoice, getOrnamentGlyph, getSlashGlyph, getRepeatBar, getMultimeasureRest,
   createTextNote, createStaveNote, TabStave, createTabStave, TabNotePosition, TabNoteStruct,
-  CreateVexNoteParams, TabNote, PedalMarking
+  CreateVexNoteParams, TabNote, PedalMarking, vexBox, unionBoxes, setDrawnBy
    } from '../../common/vex';
 
 import { VxMeasureIf, VexNoteModifierIf, VxNote } from './vxNote';
@@ -202,7 +202,7 @@ export class VxMeasure implements VxMeasureIf {
               tabNote.renderOptions.drawStemThroughStave = smoTabNote.flagThrough;
             }
           } else {
-            tabNote = new VF.StaveNote(noteParams);
+            tabNote = createStaveNote(noteParams);
           }
         }
       }
@@ -297,6 +297,8 @@ export class VxMeasure implements VxMeasureIf {
       maxh = Math.max(height, maxh);      
     }
     textObj.logicalBox = SvgHelpers.boxPoints(minx, y + this.context.box.y, x - minx, maxh);
+    // Smoosic draws the dynamic, so its box is the one worked out here (specs/053-vexflow-5)
+    setDrawnBy(textObj, [{ box: textObj.logicalBox }]);
     textObj.element = group;
     this.modifiersToBox.push(textObj);
     this.context.getContext().closeGroup();
@@ -707,6 +709,38 @@ export class VxMeasure implements VxMeasureIf {
   /**
    * render is called after format.  Actually draw the things.
    */
+  /**
+   * The measure's box from VexFlow's geometry: the stave (widened left by the padding), its clef, key
+   * and time signatures and other stave modifiers, the notes with all their modifiers, beams, tuplets,
+   * a multi-measure rest and the dynamics.  The same parts as the measure's SVG group.  null if
+   * VexFlow gives no box for the stave (specs/053-vexflow-5, research D8).
+   */
+  vexBox(): SvgBox | null {
+    if (!this.stave) {
+      return null;
+    }
+    const page = this.context;
+    const staveBox = vexBox(this.stave, page);
+    if (!staveBox) {
+      return null;
+    }
+    // the padding left of the stave is part of the measure
+    const padLeft = staveBox.x - (this.smoMeasure.svg.staffX + page.box.x);
+    if (padLeft > 0) {
+      staveBox.x -= padLeft;
+      staveBox.width += padLeft;
+    }
+    const boxes: (SvgBox | null)[] = [staveBox];
+    this.stave.getModifiers().forEach((mod) => boxes.push(vexBox(mod, page)));
+    this.vexNotes.forEach((note) => boxes.push(vexBox(note, page)));
+    this.vexBeamGroups.forEach((beam) => boxes.push(vexBox(beam, page)));
+    this.vexTuplets.forEach((tuplet) => boxes.push(vexBox(tuplet, page)));
+    if (this.multimeasureRest) {
+      boxes.push(vexBox(this.multimeasureRest, page));
+    }
+    this.modifiersToBox.forEach((mod) => boxes.push(mod.logicalBox));
+    return unionBoxes(boxes);
+  }
   render() {
     if (this.smoMeasure.svg.hideEmptyMeasure) {
       return;
