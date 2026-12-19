@@ -71,6 +71,10 @@ export class VxMeasure implements VxMeasureIf {
   voiceAr: Voice[] = [];
   tabVoice: Voice | null = null;
   formatter: Formatter | null = null;
+  /**
+   * The part is set to show as cues in the score (partInfo.cueInScore, for a solo part shown above
+   * its accompaniment), so every note in the measure is drawn as a cue note.  Never set in a part view.
+   */
   allCues: boolean = false;
   modifiersToBox: SmoNoteModifierBase[] = [];
   collisionMap: Record<number, SmoNote[]> = {};
@@ -178,6 +182,7 @@ export class VxMeasure implements VxMeasureIf {
     const stemTicks = SmoMusic.ticksToDuration[smoNote.stemTicks];
     let tabNote: StemmableNote | null = null;
     const noteHead = smoNote.isRest() ? 'r' : smoNote.noteHead;
+    const isCue = smoNote.isCue || this.allCues;
     const keys = SmoMusic.smoPitchesToVexKeys(smoNote.pitches, 0, noteHead);
     const smoNoteParams = {
       isTuplet: smoNote.isTuplet,
@@ -186,7 +191,7 @@ export class VxMeasure implements VxMeasureIf {
       stemTicks,
       keys,
       noteType: smoNote.noteType,
-      isCue: smoNote.isCue
+      isCue
     };
     const { noteParams, duration } = getVexNoteParameters(smoNoteParams);
     if (this.tabStave && this.smoTabStave) {
@@ -224,13 +229,13 @@ export class VxMeasure implements VxMeasureIf {
       }
       this.debug.setTimestamp(layoutDebug.codeRegions.PREFORMATA, new Date().valueOf() - timestamp);
       timestamp = new Date().valueOf();
-      vexNote = createStaveNote(noteParams, smoNote.isCue);
+      vexNote = createStaveNote(noteParams, isCue);
       if (voiceIx > 0 && this.isCollision(voiceIx, tickIndex)) {
         vexNote.setXShift(-10);
       }
       if (this.isWholeRest()) {
         noteParams.duration = 'wr';
-        vexNote = createStaveNote(noteParams, smoNote.isCue);
+        vexNote = createStaveNote(noteParams, isCue);
         vexNote.setCenterAlignment(true);
       }
       this.debug.setTimestamp(layoutDebug.codeRegions.PREFORMATB, new Date().valueOf() - timestamp);

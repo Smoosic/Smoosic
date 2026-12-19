@@ -156,6 +156,10 @@ const getId = (str: string) => {
         <toggle :domId="getId('includeNext')" :label="'Include Next Stave'" :initialValue="includeNext"
           :changeCb="(value: boolean) => { includeNext = value }" />
       </div>
+      <div class="col col-6">
+        <toggle :domId="getId('cueInScore')" :label="'Show as Cues in Score'" :initialValue="partInfo.cueInScore"
+          :changeCb="(value: boolean) => writeBooleanValue('cueInScore', value)" />
+      </div>
     </div>
     <div class="row mb-2">
       <div class="col col-12">
