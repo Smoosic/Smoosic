@@ -113,6 +113,10 @@ export declare class SuiInlineText {
     _addBlockAt(position: number, block: SuiInlineBlock): void;
     removeBlockAt(position: number): void;
     addTextBlockAt(position: number, params: SuiInlineBlock): void;
+    /**
+     * A block that draws one chord symbol glyph.  VexFlow 5 draws music glyphs as text in the music font,
+     * so the block keeps the glyph's code point, its size, and its height from the glyph table.
+     */
     _getGlyphBlock(params: SuiInlineBlock): SuiInlineBlock;
     addGlyphBlockAt(position: number, params: SuiInlineBlock): void;
     isSuperscript(block: SuiInlineBlock): boolean;

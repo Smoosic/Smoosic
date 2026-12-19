@@ -17,44 +17,11 @@ import { VexFlow, Stave,StemmableNote, Note, Beam, Tuplet, Voice,
   Accidental, Annotation, 
    getOrnamentGlyph,
   addChordGlyph, StaveNote, PedalMarking,
-  TabNote} from '../../common/vex';
+  TabNote, setAnnotationReportWidth, createAnnotation, setDrawnBy, textLineSource, createChordSymbol,
+  SmoVexOrnament} from '../../common/vex';
 
 const VF = VexFlow;
 
-/**
- * Two corrections to VexFlow's ornament drawing:
- * - VexFlow centers an ornament's accidentals on the point where it starts drawing the ornament, not on
- *   the ornament, so they show up to its left.  This moves them over the middle of the ornament.
- * - A delayed ornament goes halfway to the next note.  VexFlow measures the next note from the start of
- *   the stave rather than from where the notes start, so after a clef or time signature the ornament
- *   lands before its note.  This measures from where the notes start.
- * @internal
- */
-class SmoVexOrnament extends VF.Ornament {
-  private accidentalsCentered = false;
-  draw(): void {
-    const self = this as any;
-    if (self.delayed && self.delayXShift === undefined) {
-      const note = this.checkAttachedNote();
-      const stave = note.checkStave();
-      const startX = note.getModifierStartXY(this.getPosition(), this.checkIndex()).x;
-      const nextContext = VF.TickContext.getNextContext(note.getTickContext());
-      const nextX = nextContext ? stave.getNoteStartX() + nextContext.getX() : stave.getX() + stave.getWidth();
-      self.delayXShift = self.glyph.getMetrics().width / 2 + (nextX - startX) * 0.5;
-    }
-    if (!this.accidentalsCentered && (self.accidentalUpper || self.accidentalLower)) {
-      const glyph = self.glyph;
-      const center = this.getXShift() + glyph.originShift.x + glyph.getMetrics().width / 2;
-      [self.accidentalUpper, self.accidentalLower].forEach((accidental) => {
-        if (accidental) {
-          accidental.originShift.x += center;
-        }
-      });
-      this.accidentalsCentered = true;
-    }
-    super.draw();
-  }
-}
 /**
  * @category SuiRender
  */
@@ -103,10 +70,8 @@ export class VxNote {
         if (!this.noteData.vxMeasure.isWholeRest()) {
           this.noteData.staveNote.addModifier(new VF.Dot(), j);
           if (this.noteData.tabNote) {
+            // vex5: T030 VexFlow 5 places dots on tab notes in Dot.format; check the position
             const tabDot = new VF.Dot();
-            if (this.noteData.tabNote.getCategory() === VF.TabNote.CATEGORY && j === 0) {
-              tabDot.setDotShiftY(this.noteData.tabNote.glyphProps.dot_shiftY);
-            }
             this.noteData.tabNote.addModifier(tabDot, 0);
           }
         }
@@ -183,6 +148,8 @@ export class VxNote {
     o.forEach((ll) => {
       if (!SmoOrnament.textNoteOrnaments[ll.ornament]) {
         const ornamentCode = getOrnamentGlyph(ll.ornament);
+        // VexFlow 5 centres the accidentals and places a delayed ornament itself, so VexFlow 4's
+        // corrections for those are gone; SmoVexOrnament clears an up stem (specs/053-vexflow-5)
         const mod = new SmoVexOrnament(ornamentCode);
         if (ll.offset === SmoOrnament.offsets.after) {
           mod.setDelayed(true);
@@ -213,7 +180,8 @@ export class VxNote {
       return;
     }
     const vexL: Annotation = new VF.Annotation(text); // .setReportWidth(lyric.adjustNoteWidth);
-    vexL.setAttribute('id', lyric.attrs.id); //
+    vexL.setAttribute('id', lyric.attrs.id);
+    setDrawnBy(lyric, [textLineSource(vexL)]);  // its box comes from VexFlow (specs/053-vexflow-5)
 
     // If we adjusted this note for the lyric, adjust the lyric as well.
     vexL.setFont(lyric.fontInfo.family, lyric.fontInfo.size, lyric.fontInfo.weight);
@@ -241,7 +209,7 @@ export class VxNote {
    */
   get tabStemUp(): boolean {
     const tabNote = this.fretTabNote as any;
-    return tabNote !== null && tabNote.render_options?.draw_stem === true && tabNote.getStemDirection() === VF.Stem.UP;
+    return tabNote !== null && tabNote.renderOptions?.drawStem === true && tabNote.getStemDirection() === VF.Stem.UP;
   }
   addAnnotationToNote(vexNote: Note, annotation: SmoLyric, onTab: boolean = false) {
     const classString = onTab ? 'annotation tab-annotation' : 'annotation annotation-' + annotation.verse;
@@ -249,10 +217,11 @@ export class VxNote {
     if (annotation.skipRender || !text.length) {
       return;
     }
-    const vexL: Annotation = new VF.Annotation(text);
+    const vexL: Annotation = createAnnotation(text);
     if (!onTab) {
       // the id maps the annotation on the music stave to the score; the copy on the tab has none
       vexL.setAttribute('id', annotation.attrs.id);
+      setDrawnBy(annotation, [textLineSource(vexL)]);
     }
     vexL.setFont(annotation.fontInfo.family, annotation.fontInfo.size, annotation.fontInfo.weight,
       annotation.fontInfo.style
@@ -262,13 +231,15 @@ export class VxNote {
     } else {
       vexL.setVerticalJustification(annotation.verticalJustify);
     }
-    vexL.setReportWidth(false);  // ignore width for formatting
+    setAnnotationReportWidth(vexL, false);  // ignore width for formatting
     vexNote.addModifier(vexL);
     vexL.addClass(classString);
   }
   addChordChangeToNote(vexNote: Note, lyric: SmoLyric) {
-    const cs = new VF.ChordSymbol();
+    // the font is set first: each block takes the chord's font when it is added
+    const cs = createChordSymbol(lyric.fontInfo.family, lyric.fontInfo.size);
     cs.setAttribute('id', lyric.attrs.id);
+    setDrawnBy(lyric, [cs]);
     const blocks = getVexChordBlocks(lyric);
     blocks.forEach((block) => {
       if (block.glyph) {
@@ -280,7 +251,7 @@ export class VxNote {
         cs.addGlyphOrText(block.text ?? '', block);
       }
     });
-    cs.setFont(lyric.fontInfo.family, lyric.fontInfo.size).setReportWidth(lyric.adjustNoteWidth);
+    cs.setReportWidth(lyric.adjustNoteWidth);
     vexNote.addModifier(cs, 0);
     const classString = 'chord chord-' + lyric.verse;
     cs.addClass(classString);
@@ -419,7 +390,7 @@ export class VxNote {
       type: step.type === SmoBend.bendTypes.DOWN ? VF.Bend.DOWN : VF.Bend.UP,
       text: step.text
     }));
-    tabNote.addModifier(new VF.Bend('', false, phrase), 0);
+    tabNote.addModifier(new VF.Bend(phrase), 0);
   }
 
   /**
@@ -430,9 +401,9 @@ export class VxNote {
     if (!tabNote || !this.noteData.tapStart) {
       return;
     }
-    const tap = new VF.Annotation('T');
+    const tap = createAnnotation('T');
     tap.setVerticalJustification(this.tabStemUp ? VF.Annotation.VerticalJustify.BOTTOM : VF.Annotation.VerticalJustify.TOP);
-    tap.setReportWidth(false);
+    setAnnotationReportWidth(tap, false);
     tap.addClass('tab-tap');
     tabNote.addModifier(tap, 0);
   }

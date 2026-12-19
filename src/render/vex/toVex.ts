@@ -21,10 +21,10 @@ import {SmoTuplet} from "../../smo/data/tuplet";
 
 const VF = VexFlow;
 export const fontStacks: Record<string, string[]> =     {
-  Bravura: ['"Bravura"', '"Gonville"', '"Custom"'],
-  Gonville: ['"Gonville"', '"Bravura"', '"Custom"'],
-  Petaluma: ['"Petaluma"', '"Bravura"', '"Gonville"', '"Custom"'],
-  Leland: ['"Leland"', '"Bravura"', '"Gonville"', '"Custom"'] 
+  Bravura: ['"Bravura"', '"Gonville"'],
+  Gonville: ['"Gonville"', '"Bravura"'],
+  Petaluma: ['"Petaluma"', '"Bravura"', '"Gonville"'],
+  Leland: ['"Leland"', '"Bravura"', '"Gonville"']
 }
 interface LyricAdjust {
   verse: number, lyric: SmoLyric, 
@@ -88,10 +88,10 @@ function smoNoteToStaveNote(smoNote: SmoNote) {
     type: smoNote.noteType
   };
   if (smoNote.flagState !== SmoNote.flagStates.auto) {
-    sn.stem_direction = smoNote.flagState === SmoNote.flagStates.up ? 1 : -1;
-    sn.auto_stem = false; 
+    sn.stemDirection = smoNote.flagState === SmoNote.flagStates.up ? 1 : -1;
+    sn.autoStem = false;
   } else {
-    sn.auto_stem = true;
+    sn.autoStem = true;
   }
   sn.keys = smoNoteToVexKeys(smoNote);
   return sn;
@@ -146,20 +146,24 @@ function createMeasureModifiers(smoMeasure: SmoMeasure, strs: string[]) {
     strs.push(`${vxStave}.setTempo(JSON.parse('${tempoString}'), -1 * ${tempo.yOffset});`);
   }
 }
-export function renderVoltas(smoScore: SmoScore, startMeasure: number, endMeasure: number, strs: string[]) {
-  const voltas = smoScore.staves[0].getVoltaMap(startMeasure, endMeasure);
-  for (var i = 0; i < voltas.length; ++i) {
-    const ending = voltas[i];
-    for (var j = ending.startBar; j <= ending.endBar; ++j) {
-      const smoMeasure = smoScore.staves[0].measures[j];
+/**
+ * The setVoltaType calls for each measure of the top staff that an ending covers, by measure index.
+ * VexFlow 5 draws a volta with its stave (Volta.draw takes its x shift from the stave's modifiers), so
+ * the calls go before the stave is drawn.  The ending's end offset (xOffsetEnd) is Smoosic's own
+ * (SmoVexVolta), so an exported bracket runs to the end of the stave.
+ */
+function voltaCalls(smoScore: SmoScore): Record<number, string[]> {
+  const rv: Record<number, string[]> = {};
+  const staff = smoScore.staves[0];
+  staff.getVoltasCrossing(0, staff.measures.length - 1).forEach((ending) => {
+    for (let j = ending.startBar; j <= ending.endBar && j < staff.measures.length; ++j) {
+      const smoMeasure = staff.measures[j];
       const vtype = toVexVolta(ending, smoMeasure.measureNumber.measureIndex);
-      const vx = smoMeasure.staffX + ending.xOffsetStart;
-      const vxStave = 'stave' + smoMeasure.id;
-      const endingName = ending.attrs.id + smoMeasure.id;
-      strs.push(`const ${endingName} = new VF.Volta(${vtype}, '${ending.number.toString()}', ${vx}, ${ending.yOffset});`);
-      strs.push(`${endingName}.setContext(context).draw(${vxStave}, -1 * ${ending.xOffsetEnd});`);
+      rv[j] = rv[j] ?? [];
+      rv[j].push(`stave${smoMeasure.id}.setVoltaType(${vtype}, '${ending.number.toString()}', ${ending.yOffset});`);
     }
-  }
+  });
+  return rv;
 }
 function renderModifier(modifier: StaffModifierBase, startNote: SmoNote | null, endNote: SmoNote | null, strs: string[]) {
   const modifierName = getId();
@@ -169,11 +173,9 @@ function renderModifier(modifier: StaffModifierBase, startNote: SmoNote | null, 
   if (modifier.ctor === 'SmoStaffHairpin' && startNote && endNote) {
     const hp = modifier as SmoStaffHairpin;    
     const vxStart = startNote.attrs.id;
-    const vxEnd = startNote.attrs.id;
-    const hpParams = { first_note: vxStart, last_note: vxEnd };
-    strs.push(`const ${modifierName} = new VF.StaveHairpin({ first_note: ${vxStart}, last_note: ${vxEnd},
-       firstNote: ${vxStart}, lastNote: ${vxEnd} });`);
-    strs.push(`${modifierName}.setRenderOptions({ height: ${hp.height}, y_shift: ${hp.yOffset}, left_shift_px: ${hp.xOffsetLeft},right_shift_px: ${hp.xOffsetRight} });`);
+    const vxEnd = endNote.attrs.id;
+    strs.push(`const ${modifierName} = new VF.StaveHairpin({ firstNote: ${vxStart}, lastNote: ${vxEnd} });`);
+    strs.push(`${modifierName}.setRenderOptions({ height: ${hp.height}, yShift: ${hp.yOffset}, leftShiftPx: ${hp.xOffsetLeft}, rightShiftPx: ${hp.xOffsetRight} });`);
     strs.push(`${modifierName}.setContext(context).setPosition(${hp.position}).draw();`);
   } else if (modifier.ctor === 'SmoSlur') {
     const slur = modifier as SmoSlur;    
@@ -211,8 +213,7 @@ function renderModifier(modifier: StaffModifierBase, startNote: SmoNote | null, 
         // this when it changes.
         const fromLines = ctie.lines.map((ll) => ll.from);
         const toLines = ctie.lines.map((ll) => ll.to);
-        strs.push(`const ${modifierName} = new VF.StaveTie({ first_note: ${vxStart}, last_note: ${vxEnd}, 
-          firstNote: ${vxStart}, lastNote: ${vxEnd}, first_indices: [${fromLines}], last_indices: [${toLines}]});`);
+        strs.push(`const ${modifierName} = new VF.StaveTie({ firstNote: ${vxStart}, lastNote: ${vxEnd}, firstIndexes: [${fromLines}], lastIndexes: [${toLines}] });`);
         strs.push(`${modifierName}.setContext(context).draw();`);
       }
     }
@@ -295,7 +296,7 @@ function createStaveNote(renderInfo: VexNoteRenderInfo, key: string, row: number
   const ctorInfo = smoNoteToStaveNote(smoNote);
   const ctorString = JSON.stringify(ctorInfo);
   if (smoNote.noteType === '/') {
-    strs.push(`const ${id} = new VF.GlyphNote(new VF.Glyph('repeatBarSlash', 40), { duration: '${ctorInfo.duration}' });`)
+    strs.push(`const ${id} = new VF.GlyphNote(VF.Glyphs.repeatBarSlash, { duration: '${ctorInfo.duration}' });`)
   } else {
       strs.push(`const ${id} = new VF.StaveNote(JSON.parse('${ctorString}'))`);
   }
@@ -411,7 +412,7 @@ function createStaveNote(renderInfo: VexNoteRenderInfo, key: string, row: number
   });
   return id;
 }
-function createColumn(groups: Record<string, VexStaveGroupMusic>, strs: string[]) {
+function createColumn(groups: Record<string, VexStaveGroupMusic>, strs: string[], voltas: Record<number, string[]>) {
   const groupKeys = Object.keys(groups);
   let maxXAdj = 0;
   groupKeys.forEach((groupKey) => {
@@ -441,7 +442,7 @@ function createColumn(groups: Record<string, VexStaveGroupMusic>, strs: string[]
       (widthMeasure.svg.maxColumnStartX + widthMeasure.svg.adjRight + widthMeasure.format.padLeft) - 10);
     strs.push(`${music.formatter}.format(${joinVoiceStr}, ${staffWidth});`);
     music.measures.forEach((smoMeasure) => {
-      createMeasure(smoMeasure, music.heightOffset, strs);
+      createMeasure(smoMeasure, music.heightOffset, strs, voltas);
     });
   });
 }
@@ -487,8 +488,8 @@ function createTuplets(smoMeasure: SmoMeasure, strs: string[]) {
         const direction = smoMeasure.getStemDirectionForTuplet(parentTuplet) === SmoNote.flagStates.up ?
             VF.Tuplet.LOCATION_TOP : VF.Tuplet.LOCATION_BOTTOM;
         const tpParams: TupletOptions = {
-          num_notes: parentTuplet.numNotes,
-          notes_occupied: parentTuplet.notesOccupied,
+          numNotes: parentTuplet.numNotes,
+          notesOccupied: parentTuplet.notesOccupied,
           ratioed: parentTuplet.ratioed,
           bracketed: parentTuplet.bracketed,
           location: direction
@@ -506,7 +507,7 @@ function createTuplets(smoMeasure: SmoMeasure, strs: string[]) {
     }
   });
 }
-function createMeasure(smoMeasure: SmoMeasure, heightOffset: number, strs: string[]) {
+function createMeasure(smoMeasure: SmoMeasure, heightOffset: number, strs: string[], voltas: Record<number, string[]>) {
   const ssid = 'stave' + smoMeasure.id;
   const staffY = smoMeasure.svg.staffY + heightOffset;
   const staffWidth = Math.round(smoMeasure.svg.staffWidth);
@@ -537,6 +538,9 @@ function createMeasure(smoMeasure: SmoMeasure, heightOffset: number, strs: strin
       strs.push(`${ksid}.cancelKey('${canceledKey}');`);
     }
     strs.push(`${ksid}.addToStave(${ssid});`);
+  }
+  if (smoMeasure.measureNumber.staffId === 0) {
+    (voltas[smoMeasure.measureNumber.measureIndex] ?? []).forEach((call) => strs.push(call));
   }
   strs.push(`${ssid}.setContext(context);`);
   strs.push(`${ssid}.draw();`);
@@ -578,6 +582,7 @@ export class SmoToVex {
     let startMeasure = -1;
     let endMeasure = -1;
     const strs: string[] = [];
+    const voltas = voltaCalls(smoScore);
     const pageHeight = smoScore.layoutManager?.getGlobalLayout().pageHeight ?? 1056;
     const pageWidth = smoScore.layoutManager?.getGlobalLayout().pageWidth ?? 816;
     const pageLength = smoScore.staves[0].measures[smoScore.staves[0].measures.length - 1].svg.pageIndex + 1;
@@ -588,7 +593,7 @@ export class SmoToVex {
     strs.push('function main() {');
     strs.push('// create the div and svg element for the music');
     strs.push(`const div = document.getElementById('${div}');`);
-    strs.push('const VF = Vex.Flow;');
+    strs.push('const VF = VexFlow;');
     strs.push(`const renderer = new VF.Renderer(div, VF.Renderer.Backends.SVG);`);
     const zoomScale = (smoScore.layoutManager?.getZoomScale() ?? 1.0);
     const svgScale = (smoScore.layoutManager?.getGlobalLayout().svgScale ?? 1.0);
@@ -608,7 +613,8 @@ export class SmoToVex {
     const font = smoScore.fonts.find((x) => x.purpose === SmoScore.fontPurposes.ENGRAVING);
     if (font) {
       const fs = fontStacks[font.family].join(',');
-      strs.push(`VF.setMusicFont(${fs});`);
+      // VexFlow 5 chooses its music font with setFonts; the full vexflow bundle has Bravura, Gonville and Petaluma
+      strs.push(`VF.setFonts(${fs});`);
     }
     const measureCount = smoScore.staves[0].measures.length;
     const lyricAdj: string[] = [];
@@ -667,7 +673,7 @@ export class SmoToVex {
           strs.push(`${fmtid}.joinVoices([${vn}]);`);
         });
         if (smoMeasure.svg.rowInSystem === smoScore.staves.length - 1) {
-          createColumn(groupMap, strs);
+          createColumn(groupMap, strs, voltas);
           const mapKeys = Object.keys(groupMap);
           mapKeys.forEach((mapKey) => {
             const tmpGroup = groupMap[mapKey];
@@ -703,7 +709,6 @@ export class SmoToVex {
     smoScore.staves.forEach((staff) => {
       renderModifiers(smoScore, staff, startMeasure, endMeasure, strs);
     });
-    renderVoltas(smoScore, startMeasure, endMeasure, strs);
     if (lyricAdj.length) {
       strs.push('// ');
       strs.push('// Align lyrics on different measures, once they are rendered.');

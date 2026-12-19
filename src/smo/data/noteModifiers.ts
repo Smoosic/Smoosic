@@ -11,7 +11,6 @@ import { SmoAttrs, Ticks, Pitch, getId, SmoObjectParams, Transposable, SvgBox, S
 import { smoSerialize } from '../../common/serializationHelpers';
 import { SmoMusic } from './music';
 import { defaultNoteScale, FontInfo, getChordSymbolGlyphFromCode } from '../../common/vex';
-import {GraceNote} from "vexflow_smoosic";
 
 /**
  * A note modifier is anything that is mapped to the note, but not part of the
@@ -228,7 +227,8 @@ export class SmoGraceNote extends SmoNoteModifierBase implements Transposable {
   noteType: string = 'n';
   beamState: number = SmoGraceNote.beamStates.auto;
   renderId: string | null = null;
-  vexGraceNote: GraceNote | null = null;//todo: this is added here to help with EntryCaret
+  /** display only: the VexFlow grace note that drew this one, set by the renderer, read by the note entry caret */
+  vexGraceNote: unknown = null;
   hasTabNote: boolean = false;
 
   tickCount() {

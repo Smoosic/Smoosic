@@ -21,7 +21,8 @@ import { SmoScoreText } from '../../smo/data/scoreText'
 import { SvgPage } from '../sui/svgPageMap';
 import { SuiScroller } from '../sui/scroller';
 import { VexFlow, Voice, Note, createHairpin, createSlur, createTie, PedalMarking, StaveNote,
-  Beam, Stem, StaveSection, VexTextMetrics, StemmableNote, TabNote
+ Beam, Stem, StaveSection, StemmableNote, TabNote, renderVibratoLine, setDrawnBy, DrawnBySource, SmoVexPedalMarking,
+  SmoVexVolta
  } from '../../common/vex';
 import { toVexVolta, vexOptions } from './smoAdapter';
 const VF = VexFlow;
@@ -351,6 +352,8 @@ export class VxSystem {
     //   return;
     // }
     let slurOffset = 0;
+    // what this line's part of the modifier is drawn by, for its box (specs/053-vexflow-5, research D8)
+    let drawnSources: DrawnBySource[] = [];
 
     // if it is split between lines, render one artifact for each line, with a common class for
     // both if it is removed.  Remove this line's artifact if it is still there.
@@ -393,6 +396,7 @@ export class VxSystem {
       };
       const hairpin = createHairpin(smoVexHairpinParams);
       hairpin.setContext(this.context.getContext()).setPosition(hp.position).draw();
+      drawnSources = [hairpin];
     } else if (modifier.ctor === 'SmoSlur') {
       const startNote: SmoNote = smoStart!.note as SmoNote;
       const slur = modifier as SmoSlur;
@@ -497,6 +501,7 @@ export class VxSystem {
       };
       const curve = createSlur(smoVexSlurParams);
       curve.setContext(this.context.getContext()).draw();
+      drawnSources = [curve];
     } else if (modifier.ctor === 'SmoPedalMarking') {
       const pedalMarking = modifier as SmoPedalMarking;
       const pedalAr: StaveNote[] = [];
@@ -524,7 +529,7 @@ export class VxSystem {
           pedalAr.push(vxEnd as StaveNote);
         }
       }
-      const vexPedal = new VF.PedalMarking(pedalAr);
+      const vexPedal = new SmoVexPedalMarking(pedalAr);
       if (pedalMarking.releaseText.length > 0 || pedalMarking.depressText.length > 0) {
         vexPedal.setCustomText(pedalMarking.depressText, pedalMarking.releaseText);
       }
@@ -552,6 +557,7 @@ export class VxSystem {
       }
       vexPedal.setContext(this.context.getContext());
       vexPedal.draw();
+      drawnSources = [vexPedal];
     }
     else if (modifier.ctor === 'SmoTie') {
       const ctie = modifier as SmoTie;
@@ -570,11 +576,12 @@ export class VxSystem {
         }
         const tie = createTie(smoVexTieParams);
         tie.setContext(this.context.getContext()).draw();
+        drawnSources = [tie];
       }
     } else if (modifier.ctor === 'SmoTabTie') {
-      this.renderTabTie(modifier as SmoTabTie, smoStart, smoEnd);
+      drawnSources = this.renderTabTie(modifier as SmoTabTie, smoStart, smoEnd);
     } else if (modifier.ctor === 'SmoVibrato') {
-      this.renderVibrato(modifier as SmoVibrato, vxStart, vxEnd, smoStart, smoEnd);
+      drawnSources = this.renderVibrato(modifier as SmoVibrato, vxStart, vxEnd, smoStart, smoEnd);
     } else if (modifier.ctor === 'SmoStaffTextBracket') {
       if (vxStart && !vxEnd) {
         vxEnd = vxStart;
@@ -587,6 +594,7 @@ export class VxSystem {
           start: vxStart, stop: vxEnd, text: smoBracket.text, superscript: smoBracket.superscript, position: smoBracket.position
         });
         bracket.setLine(smoBracket.line).setContext(this.context.getContext()).draw();
+        drawnSources = [bracket];
       }
     }
 
@@ -598,6 +606,7 @@ export class VxSystem {
       }
     }
     modifier.element = group;
+    setDrawnBy(modifier, drawnSources, slurOffset);
   }
 
   /**
@@ -607,7 +616,7 @@ export class VxSystem {
    * @param smoStart the first note of the tie drawn in this system
    * @param smoEnd the last note of the tie drawn in this system
    */
-  renderTabTie(tie: SmoTabTie, smoStart: SmoSelection, smoEnd: SmoSelection) {
+  renderTabTie(tie: SmoTabTie, smoStart: SmoSelection, smoEnd: SmoSelection): unknown[] {
     const startNote = smoStart.note && SmoSelector.sameNote(smoStart.selector, tie.startSelector) ?
       this.getVxTabNote(smoStart.note) : null;
     const endNote = smoEnd.note && SmoSelector.sameNote(smoEnd.selector, tie.endSelector) ?
@@ -615,7 +624,7 @@ export class VxSystem {
     const tabStart = startNote && startNote.getCategory() === VF.TabNote.CATEGORY ? startNote as TabNote : null;
     const tabEnd = endNote && endNote.getCategory() === VF.TabNote.CATEGORY ? endNote as TabNote : null;
     if (!tabStart && !tabEnd) {
-      return;
+      return [];
     }
     const counts: number[] = [];
     if (tabStart) {
@@ -625,7 +634,7 @@ export class VxSystem {
       counts.push(tabEnd.getPositions().length);
     }
     const indices = Array.from({ length: Math.max(1, Math.min(...counts)) }, (_, ix) => ix);
-    const notes = { first_note: tabStart, last_note: tabEnd, first_indices: indices, last_indices: indices };
+    const notes = { firstNote: tabStart, lastNote: tabEnd, firstIndexes: indices, lastIndexes: indices };
     const kind = tie.kind;
     let vexTie;
     if (kind === 'slideUp') {
@@ -641,6 +650,7 @@ export class VxSystem {
     }
     const context = this.context.getContext();
     vexTie.setContext(context).draw();
+    return [vexTie];
     // a tap's 'T' is an annotation on the first tab note (VxNote.addTapMark)
   }
 
@@ -653,7 +663,9 @@ export class VxSystem {
    * @param smoStart the first note of the vibrato drawn in this system
    * @param smoEnd the last note of the vibrato drawn in this system
    */
-  renderVibrato(vibrato: SmoVibrato, vxStart: Note | null, vxEnd: Note | null, smoStart: SmoSelection, smoEnd: SmoSelection) {
+  renderVibrato(vibrato: SmoVibrato, vxStart: Note | null, vxEnd: Note | null, smoStart: SmoSelection, smoEnd: SmoSelection): DrawnBySource[] {
+    // the boxes of the lines drawn, absolute, since the line is drawn by Smoosic rather than VexFlow
+    const drawn: DrawnBySource[] = [];
     const startsHere = SmoSelector.sameNote(smoStart.selector, vibrato.startSelector);
     const endsHere = SmoSelector.sameNote(smoEnd.selector, vibrato.endSelector);
     const context = this.context.getContext();
@@ -667,8 +679,10 @@ export class VxSystem {
       const startX = startsHere && start ? start.getAbsoluteX() : stave.getTieStartX();
       const stopX = endsHere && stop ? stop.getAbsoluteX() + 12 : stave.getTieEndX() - 10;
       const width = Math.max(stopX - startX, 8);
-      VF.Vibrato.renderVibrato(context, startX, stave.getYForTopText(1) - above, {
-        harsh: vibrato.harsh, vibrato_width: width, wave_height: 6, wave_width: 4, wave_girth: 2
+      const lineY = stave.getYForTopText(1) - above;
+      drawn.push({ box: { x: startX + this.context.box.x, y: lineY - 4 + this.context.box.y, width, height: 10 } });
+      renderVibratoLine(context, startX, lineY, {
+        harsh: vibrato.harsh, vibratoWidth: width, waveHeight: 6, waveWidth: 4, waveGirth: 2
       });
     };
     if (this.isMusicStaveHidden(smoStart.selector)) {
@@ -686,9 +700,10 @@ export class VxSystem {
     if (tabStart || tabEnd) {
       // over the tab stave, and over its stems when they point up
       const tabNotes = [tabStart, tabEnd].filter((nn) => nn !== null) as any[];
-      const stemsUp = tabNotes.some((nn) => nn.render_options?.draw_stem && nn.getStemDirection() === VF.Stem.UP);
+      const stemsUp = tabNotes.some((nn) => nn.renderOptions?.drawStem && nn.getStemDirection() === VF.Stem.UP);
       draw(tabStart ?? tabEnd, tabEnd ?? tabStart, stemsUp ? vexGlyph.dimensions['stem'].height : 0);
     }
+    return drawn;
   }
 
   renderEndings(scroller: SuiScroller) {
@@ -697,12 +712,18 @@ export class VxSystem {
     if (this.staves.length < 1) {
       return;
     }
-    const voltas = this.staves[0].getVoltaMap(this.minMeasureIndex, this.maxMeasureIndex);
+    // An ending that crosses a system break is drawn in part by each system it crosses.  Drawing this
+    // system replaces only this system's part.
+    const voltas = this.staves[0].getVoltasCrossing(this.minMeasureIndex, this.maxMeasureIndex);
+    const thisLine = lineClass(this.lineIndex);
     voltas.forEach((ending) => {
-      ending.elements.forEach((element: ElementLike) => {
-        RemoveElementLike(element);
+      ending.elements = ending.elements.filter((element: ElementLike) => {
+        const inThisSystem = !!element && (element as Element).classList?.contains(thisLine);
+        if (inThisSystem) {
+          RemoveElementLike(element);
+        }
+        return !inThisSystem;
       });
-      ending.elements = [];
     });
     for (j = 0; j < this.smoMeasures.length; ++j) {
       let pushed = false;
@@ -723,8 +744,11 @@ export class VxSystem {
           group.classList.add(lineClass(this.lineIndex));
           ending.elements.push(group);
           const vtype = toVexVolta(ending, smoMeasure.measureNumber.measureIndex);
-          const vxVolta = new VF.Volta(vtype, ending.number.toString(), smoMeasure.staffX + ending.xOffsetStart, ending.yOffset);
-          vxVolta.setContext(this.context.getContext()).draw(vxMeasure.stave, -1 * ending.xOffsetEnd);
+          const vxVolta = new SmoVexVolta(vtype, ending.number.toString(), smoMeasure.staffX + ending.xOffsetStart, ending.yOffset);
+          // VexFlow 4 drew a volta at an x offset from the stave; SmoVexVolta keeps that (specs/053-vexflow-5)
+          vxVolta.xOffset = -1 * ending.xOffsetEnd;
+          vxVolta.setStave(vxMeasure.stave);
+          vxVolta.setContext(this.context.getContext()).draw();
           this.context.getContext().closeGroup();
           const height = parseInt(vxVolta.getFontSize(), 10) * 2;
           const width = smoMeasure.staffWidth;
@@ -754,9 +778,9 @@ export class VxSystem {
   }
 
   /**
-   * Computes SmoRehearsalMark.logicalBox for the first-row measures of this system, replicating
-   * VexFlow's StaveSection.draw() geometry (stave.setSection in vxMeasure.ts), so mouse hit-testing
-   * matches where the rehearsal mark glyph is actually drawn. See specs/025-rehearsal-mark-dialog.
+   * Computes SmoRehearsalMark.logicalBox for the first-row measures of this system from the box of the
+   * StaveSection VexFlow drew (stave.setSection in vxMeasure.ts), so mouse hit-testing matches where
+   * the rehearsal mark is drawn. See specs/025-rehearsal-mark-dialog and specs/053-vexflow-5.
    */
   renderRehearsalMarks() {
     for (let j = 0; j < this.smoMeasures.length; ++j) {
@@ -771,15 +795,14 @@ export class VxSystem {
         continue;
       }
       const stave = vxMeasure.stave;
-      const formatter = VexTextMetrics.create(StaveSection.TEXT_FONT);
-      const textY = formatter.getYForStringInPx(rmText);
-      const padding = 2;
-      const width = formatter.getWidthForTextInPx(rmText) + 2 * padding;
-      const height = textY.height + 2 * padding;
-      const headroom = -1 * textY.yMin;
+      // VexFlow 5's StaveSection reports its own box, including the rectangle's padding
+      const section = stave.getModifiers(undefined, StaveSection.CATEGORY)[0];
+      if (!section) {
+        continue;
+      }
+      const bb = section.getBoundingBox();
       // Stave coordinates are relative to this page's svg; logicalBox is absolute, as offsetBbox produces.
-      const y = stave.getYForTopText(1.5) + this.context.box.y;
-      rm.logicalBox = { x: stave.getX() + this.context.box.x, y: y - height + headroom, width, height };
+      rm.logicalBox = { x: bb.getX() + this.context.box.x, y: bb.getY() + this.context.box.y, width: bb.getW(), height: bb.getH() };
     }
   }
 

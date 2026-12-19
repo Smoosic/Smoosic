@@ -2,6 +2,10 @@
   "name": "smoosic",
   "version": "2.0.6",
   "devDependencies": {
+    "@vexflow-fonts/bravura": "^1.0.2",
+    "@vexflow-fonts/gonville": "^1.0.0",
+    "@vexflow-fonts/leland": "^1.0.1",
+    "@vexflow-fonts/petaluma": "^1.0.1",
     "copy-webpack-plugin": "^12.0.2",
     "jquery": "^3.6.0",
     "smoschema": "github:Smoosic/SmoSchema",
@@ -28,7 +32,7 @@
     "ts-loader": "^9.2.5",
     "typedoc": "^0.28.14",
     "typescript": "^5.9.3",
-    "vexflow_smoosic": "4.2.17",
+    "vexflow": "5.12.0",
     "vue": "^3.5.25",
     "vue-loader": "^17.4.2",
     "xmldom": "^0.6.0"
@@ -86,6 +90,7 @@
     "test:midi-voices": "ts-node -P tests/tsconfig.json tests/midiVoices.ts",
     "test:enharmonic-key": "ts-node -P tests/tsconfig.json tests/enharmonicKey.ts",
     "test:sample-loader": "ts-node -P tests/tsconfig.json tests/sampleLoader.ts",
+    "test:vex5-names": "ts-node -P tests/tsconfig.json tests/vex5Names.ts",
     "test:demos": "npm --prefix ../Demos run check:local",
     "convert:library": "ts-node -P tests/tsconfig.json tools/convertLibrary.ts",
     "server": "node ./build/index.js",

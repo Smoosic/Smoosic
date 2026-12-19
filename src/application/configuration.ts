@@ -16,12 +16,12 @@ import { SuiAudioAnimationParams, defaultAudioAnimationHandler, defaultClearAudi
   from "../render/audio/musicCursor";
 
 export type SmoMode = 'library' | 'application' | 'translate';
-export type ConfigurationStringOption = 'language' | 'libraryUrl' | 'remoteScore';
+export type ConfigurationStringOption = 'language' | 'libraryUrl' | 'remoteScore' | 'musicFontPath';
 
 export type ConfigurationNumberOption = 'demonPollTime' | 'idleRedrawTime';
 
 export var ConfigurationStringOptions: ConfigurationStringOption[] = [
-  'language', 'libraryUrl', 'remoteScore'];
+  'language', 'libraryUrl', 'remoteScore', 'musicFontPath'];
 
 export var ConfigurationNumberOptions: ConfigurationNumberOption[] = ['demonPollTime', 'idleRedrawTime'];
 
@@ -47,6 +47,7 @@ export interface SmoConfigurationParams {
   leftControls?: string | HTMLElement;
   topControls?: string | HTMLElement;
   libraryUrl?: string;
+  musicFontPath?: string; // the folder the VexFlow music font files are served from
   demonPollTime: number; // how often we poll the score to see if it changed
   idleRedrawTime: number;
   ribbonLayout?: RibbonLayout;
@@ -66,6 +67,7 @@ export interface SmoConfigurationParams {
  * @param leftControls - the location of the vertical button control, applies if mode is 'application'
  * @param topControls - the location of the horizontal button control, applies if mode is 'application'
  * @param libraryUrl - loader URL for Smo libraries, applies if application mode
+ * @param musicFontPath - the folder the VexFlow music font files are served from (default ../styles/fonts/vexflow/)
  * @param demonPollTime - how often we poll the score to see if it's changed
  * @param idleRedrawTime - how often the entire score re-renders
  * @category SuiApplication
@@ -79,6 +81,7 @@ export interface SmoConfigurationParams {
   leftControls?: string | HTMLElement;
   topControls?: string | HTMLElement;
   libraryUrl?: string;
+  musicFontPath?: string; // the folder the VexFlow music font files are served from
   demonPollTime: number = 0; // how often we poll the score to see if it changed
   idleRedrawTime: number = 0;
   keys?: KeyBindingConfiguration;
@@ -95,6 +98,7 @@ export interface SmoConfigurationParams {
       topControls: 'controls-top',
       domContainer: '',
       libraryUrl: 'https://smoosic.github.io/SmoScores/links/smoLibrary.json',
+      musicFontPath: '../styles/fonts/vexflow/',
       demonPollTime: 50, // how often we poll the score to see if it changed
       idleRedrawTime: 1000, // maximum time between score modification and render
       ribbonLayout: defaultRibbonLayout.ribbons,

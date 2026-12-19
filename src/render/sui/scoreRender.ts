@@ -27,7 +27,7 @@ import { SmoRenderConfiguration, SuiNavigation } from './configuration';
 import { createTopDomContainer } from '../../common/htmlHelpers';
 import { UndoBuffer } from '../../smo/xform/undo';
 import { SvgPageMap, SvgPage } from './svgPageMap';
-import { VexFlow } from '../../common/vex';
+import { VexFlow, drawnBox, recordBoxFallback, clearBoxFallbacks } from '../../common/vex';
 import { Note } from '../../common/vex';
 import { SplendidGrandPiano, Soundfont, Reverb } from "smplr";
 // import {   AudioWorkletNode,
@@ -344,16 +344,26 @@ export class SuiScoreRender {
    */
   measureRenderedElements(vxSystem: VxSystem, measures: SmoMeasure[], modifiers: StaffModifierBase[], printing: boolean) {
     const pageContext =  vxSystem.context;
+    // Boxes come from VexFlow's geometry, which is right for music drawn as font text.  The SVG is
+    // measured only where VexFlow has no box, and that is recorded (specs/053-vexflow-5, research D8).
     measures.forEach((smoMeasure) => {
       const element = smoMeasure.svg.element;
-      if (element) {        
-        smoMeasure.setBox(pageContext.offsetBbox(element), 'vxMeasure bounding box');
-      }
       const vxMeasure = vxSystem.getVxMeasure(smoMeasure);
+      const measureBox = vxMeasure ? vxMeasure.vexBox() : null;
+      if (measureBox) {
+        smoMeasure.setBox(measureBox, 'vxMeasure bounding box');
+      } else if (element) {
+        smoMeasure.setBox(pageContext.offsetBbox(element), 'vxMeasure bounding box');
+        recordBoxFallback('measure', smoMeasure.id);
+      }
       if (vxMeasure) {
         vxMeasure.modifiersToBox.forEach((modifier) => {
-          if (modifier.element) {
+          const box = drawnBox(modifier, pageContext);
+          if (box) {
+            modifier.logicalBox = box;
+          } else if (modifier.element) {
             modifier.logicalBox = pageContext.offsetBbox(modifier.element);
+            recordBoxFallback(modifier.ctor, modifier.attrs.id);
           }
         });
         // unit test codes don't have tracker.
@@ -366,8 +376,12 @@ export class SuiScoreRender {
       }
     });
     modifiers.forEach((modifier) => {
-      if (modifier.element) {
+      const box = drawnBox(modifier, pageContext);
+      if (box) {
+        modifier.logicalBox = box;
+      } else if (modifier.element) {
         modifier.logicalBox = pageContext.offsetBbox(modifier.element);
+        recordBoxFallback(modifier.ctor, modifier.attrs.id);
       }
     });
   }
@@ -675,7 +689,7 @@ export class SuiScoreRender {
     if (ix < 0) {
       return vexNote;
     }
-    return note.graceNotes[ix].vexGraceNote ?? vexNote;
+    return (note.graceNotes[ix].vexGraceNote as Note | null) ?? vexNote;
   }
  // ### _renderModifiers
   // ### Description:
@@ -1017,6 +1031,10 @@ export class SuiScoreRender {
       return;
     }
     const score = this.score;
+    if (full) {
+      // the record of boxes measured from the SVG is for the latest full drawing
+      clearBoxFallbacks();
+    }
     edits.forEach((change) => {
       if (change.measure) {
         SmoBeamer.applyBeams(change.measure);

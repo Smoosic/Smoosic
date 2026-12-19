@@ -1,7 +1,6 @@
 import { SmoNoteModifierBase, SmoArticulation, SmoLyric, SmoGraceNote, SmoMicrotone, SmoOrnament, SmoDynamicText, SmoArpeggio, SmoArticulationParametersSer, GraceNoteParamsSer, SmoOrnamentParamsSer, SmoMicrotoneParamsSer, SmoClefChangeParamsSer, SmoClefChange, SmoLyricParamsSer, SmoDynamicTextSer, SmoTabNote, SmoTabNoteParamsSer, SmoTabNoteParams, SmoFretText, SmoFretTextParamsSer, SmoFretTextEntry, SmoBend, SmoBendParamsSer, SmoBendStep, SmoFingering, SmoFingeringParamsSer, SmoFingeringEntry } from './noteModifiers';
 import { Ticks, Pitch, SmoAttrs, Transposable, SvgBox } from './common';
 import { FontInfo } from '../../common/vex';
-import { Note } from "vexflow_smoosic";
 /**
  * One sound within a note, worked out for playback and MIDI export, never saved.
  * Each played note starts when the one before it ends.
@@ -325,7 +324,8 @@ export declare class SmoNote implements Transposable {
     renderId: string | null;
     keySignature: string;
     logicalBox: SvgBox | null;
-    vexNote: Note | null;
+    /** display only: the VexFlow note that drew this note, set by the renderer (src/render/vex) */
+    vexNote: unknown;
     audioData: SmoAudioData;
     isCue: boolean;
     hasTabNote: boolean;

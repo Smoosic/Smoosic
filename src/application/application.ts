@@ -33,7 +33,7 @@ import { getDomContainer } from '../common/htmlHelpers';
 import { SuiHelp } from '../ui/help';
 import { SuiNavigationDom } from '../ui/navigation';
 import { SuiNavigation } from '../render/sui/configuration';
-import { VexFlow } from '../common/vex';
+import { VexFlow, setMusicFontPath } from '../common/vex';
 import { TextFormatter } from '../common/textformatter';
 declare var $: any;
 
@@ -132,6 +132,10 @@ export class SuiApplication {
 
     const application = new SuiApplication(config);
     SuiApplication.registerFonts();
+    // VexFlow 5 draws music with fonts Smoosic serves itself (specs/053-vexflow-5)
+    if (config.musicFontPath) {
+      setMusicFontPath(config.musicFontPath);
+    }
     return application.initialize();
   }
   constructor(config: SmoConfiguration) {

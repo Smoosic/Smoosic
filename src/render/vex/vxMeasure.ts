@@ -16,7 +16,7 @@ import { SmoSelection } from '../../smo/xform/selections';
 import { SmoMeasure, MeasureTickmaps } from '../../smo/data/measure';
 import { SvgHelpers } from '../sui/svgHelpers';
 import { lineClass } from '../sui/layoutSnapshot';
-import { Clef, IsClef, ElementLike, Pitch } from '../../smo/data/common';
+import { Clef, IsClef, ElementLike, Pitch, SvgBox } from '../../smo/data/common';
 import { SvgPage } from '../sui/svgPageMap';
 import { SmoTabStave, SmoTabTie } from '../../smo/data/staffModifiers';
 import { toVexBarlineType, vexBarlineType, vexBarlinePosition, toVexBarlinePosition, toVexSymbol,
@@ -27,8 +27,8 @@ import { VexFlow, Stave,StemmableNote, Note, Beam, Tuplet, Voice,
   createStaveText, renderDynamics, applyStemDirection,
   getVexNoteParameters, defaultNoteScale, defaultCueScale, getVexTuplets,
   createStave, createVoice, getOrnamentGlyph, getSlashGlyph, getRepeatBar, getMultimeasureRest,
-  createTextNote, TabStave, createTabStave, TabNotePosition, TabNoteStruct,
-  CreateVexNoteParams, TabNote, PedalMarking
+  createTextNote, createStaveNote, TabStave, createTabStave, TabNotePosition, TabNoteStruct,
+  CreateVexNoteParams, TabNote, PedalMarking, vexBox, unionBoxes, setDrawnBy, StaveSection
    } from '../../common/vex';
 
 import { VxMeasureIf, VexNoteModifierIf, VxNote } from './vxNote';
@@ -197,12 +197,12 @@ export class VxMeasure implements VxMeasureIf {
           if (!smoNote.isRest()) {
             tabNote = new VF.TabNote({ positions, duration: duration });
             if (this.smoTabStave.showStems) {
-              tabNote.render_options.draw_stem = true;
-              tabNote.render_options.draw_dots = true;
-              tabNote.render_options.draw_stem_through_stave = smoTabNote.flagThrough;
+              tabNote.renderOptions.drawStem = true;
+              tabNote.renderOptions.drawDots = true;
+              tabNote.renderOptions.drawStemThroughStave = smoTabNote.flagThrough;
             }
           } else {
-            tabNote = new VF.StaveNote(noteParams);
+            tabNote = createStaveNote(noteParams);
           }
         }
       }
@@ -220,17 +220,17 @@ export class VxMeasure implements VxMeasureIf {
       }
       applyStemDirection(smoVexStemParams, noteParams);
       if (smoTabNote && tabNote) {
-        tabNote.setStemDirection(noteParams.stem_direction);
+        tabNote.setStemDirection(noteParams.stemDirection);
       }
       this.debug.setTimestamp(layoutDebug.codeRegions.PREFORMATA, new Date().valueOf() - timestamp);
       timestamp = new Date().valueOf();
-      vexNote = new VF.StaveNote(noteParams);
+      vexNote = createStaveNote(noteParams, smoNote.isCue);
       if (voiceIx > 0 && this.isCollision(voiceIx, tickIndex)) {
         vexNote.setXShift(-10);
       }
       if (this.isWholeRest()) {
         noteParams.duration = 'wr';
-        vexNote = new VF.StaveNote(noteParams);
+        vexNote = createStaveNote(noteParams, smoNote.isCue);
         vexNote.setCenterAlignment(true);
       }
       this.debug.setTimestamp(layoutDebug.codeRegions.PREFORMATB, new Date().valueOf() - timestamp);
@@ -287,7 +287,7 @@ export class VxMeasure implements VxMeasureIf {
     // const duration = SmoMusic.closestVexDuration(smoNote.tickCount);
     for (var i = 0; i < textObj.text.length; i += 1 ) {
       const ch = textObj.text[i];
-      const { width , height } = renderDynamics(this.context.getContext(), VF.TextDynamics.GLYPHS[ch].code,
+      const { width , height } = renderDynamics(this.context.getContext(), VF.TextDynamics.GLYPHS[ch],
         textObj.fontSize, x, y);
       if (ch === 'f') {
         x += width * 0.6;
@@ -297,6 +297,8 @@ export class VxMeasure implements VxMeasureIf {
       maxh = Math.max(height, maxh);      
     }
     textObj.logicalBox = SvgHelpers.boxPoints(minx, y + this.context.box.y, x - minx, maxh);
+    // Smoosic draws the dynamic, so its box is the one worked out here (specs/053-vexflow-5)
+    setDrawnBy(textObj, [{ box: textObj.logicalBox }]);
     textObj.element = group;
     this.modifiersToBox.push(textObj);
     this.context.getContext().closeGroup();
@@ -497,12 +499,10 @@ export class VxMeasure implements VxMeasureIf {
         shiftX: tm.adjustX + offset, shiftY: tm.adjustY, justification: toVexTextJustification(tm)
       }
       );
+      // the measure text's own font.  (The stave's last modifier isn't always this text in VexFlow 5,
+      // so the font is set on the text itself, before it's added.)
+      staveText.setFont(tm.fontInfo);
       this.stave?.addModifier(staveText);
-
-      // hack - we can't create staveText directly so this is the only way I could set the font
-      const ar = this.stave!.getModifiers();
-      const vm = ar[ar.length - 1];
-      vm.setFont(tm.fontInfo);
     });
     if (this.smoMeasure.svg.rowInSystem === 0) {
       const rmText = this.smoMeasure.getRehearsalMarkText();
@@ -707,6 +707,56 @@ export class VxMeasure implements VxMeasureIf {
   /**
    * render is called after format.  Actually draw the things.
    */
+  /** The stave modifiers VexFlow 5 gives a box of their own (see vexBox) */
+  static readonly boxedStaveModifiers = [VF.Clef, VF.KeySignature, VF.TimeSignature, StaveSection];
+  /**
+   * The measure's box from VexFlow's geometry: the staff lines (widened left by the padding), its clef,
+   * key and time signatures and rehearsal mark, the notes with all their modifiers, beams, tuplets and
+   * the dynamics.  null if VexFlow gives no box for the stave
+   * (specs/053-vexflow-5, research D8).
+   * - The stave's own box is its layout band, which reaches 4 line spaces above the top line and below
+   *   the bottom line, so only the lines are used, as the SVG group measured.
+   * - Of the stave modifiers, only those VexFlow 5 works out a box for are used: clef, key and time
+   *   signatures and rehearsal marks (StaveSection).  Barline, Repetition, StaveTempo, StaveText and
+   *   Volta have no getBoundingBox of their own, and Element's gives the right x but a y near the top of
+   *   the page.  Barlines are drawn on the staff lines anyway, and the text of the others is left out.
+   * - A multi-measure rest is left out for the same reason: MultiMeasureRest has no getBoundingBox, and
+   *   Element's is at x 0 above the page.  Its bar is on the staff lines and its number just above them.
+   * - A part with no height adds nothing, so another empty box can't stretch the measure.
+   */
+  vexBox(): SvgBox | null {
+    if (!this.stave) {
+      return null;
+    }
+    const page = this.context;
+    const staveBox = vexBox(this.stave, page);
+    if (!staveBox) {
+      return null;
+    }
+    const top = this.stave.getTopLineTopY();
+    const bottom = this.stave.getBottomLineBottomY();
+    if (Number.isFinite(top) && Number.isFinite(bottom) && bottom >= top) {
+      staveBox.y = top + page.box.y;
+      staveBox.height = bottom - top;
+    }
+    // the padding left of the stave is part of the measure
+    const padLeft = staveBox.x - (this.smoMeasure.svg.staffX + page.box.x);
+    if (padLeft > 0) {
+      staveBox.x -= padLeft;
+      staveBox.width += padLeft;
+    }
+    const parts: (SvgBox | null)[] = [];
+    this.stave.getModifiers().forEach((mod) => {
+      if (VxMeasure.boxedStaveModifiers.some((ctor) => mod instanceof ctor)) {
+        parts.push(vexBox(mod, page));
+      }
+    });
+    this.vexNotes.forEach((note) => parts.push(vexBox(note, page)));
+    this.vexBeamGroups.forEach((beam) => parts.push(vexBox(beam, page)));
+    this.vexTuplets.forEach((tuplet) => parts.push(vexBox(tuplet, page)));
+    this.modifiersToBox.forEach((mod) => parts.push(mod.logicalBox));
+    return unionBoxes([staveBox, ...parts.filter((box) => box && box.height > 0)]);
+  }
   render() {
     if (this.smoMeasure.svg.hideEmptyMeasure) {
       return;

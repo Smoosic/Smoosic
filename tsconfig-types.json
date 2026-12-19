@@ -6,6 +6,8 @@
     "sourceMap": false,                              /* Generates corresponding '.map' file. */
     "outDir": "./build",                            /* Redirect output structure to the directory. */
     "strict": true,                                 /* Enable all strict type-checking options. */
+    /* 'node' resolution ignores package "exports", so point the VexFlow 5 core entry at its types */
+    "paths": { "vexflow/core": ["./node_modules/vexflow/build/types/entry/vexflow-core.d.ts"] },
     "declaration": true,
     "declarationDir": "types",
     "declarationMap": false,

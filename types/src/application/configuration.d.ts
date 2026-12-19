@@ -5,7 +5,7 @@ import { RibbonLayout } from "../ui/common";
 import { ButtonDefinition } from "../ui/buttons/button";
 import { SuiAudioAnimationParams } from "../render/audio/musicCursor";
 export type SmoMode = 'library' | 'application' | 'translate';
-export type ConfigurationStringOption = 'language' | 'libraryUrl' | 'remoteScore';
+export type ConfigurationStringOption = 'language' | 'libraryUrl' | 'remoteScore' | 'musicFontPath';
 export type ConfigurationNumberOption = 'demonPollTime' | 'idleRedrawTime';
 export declare var ConfigurationStringOptions: ConfigurationStringOption[];
 export declare var ConfigurationNumberOptions: ConfigurationNumberOption[];
@@ -31,6 +31,7 @@ export interface SmoConfigurationParams {
     leftControls?: string | HTMLElement;
     topControls?: string | HTMLElement;
     libraryUrl?: string;
+    musicFontPath?: string;
     demonPollTime: number;
     idleRedrawTime: number;
     ribbonLayout?: RibbonLayout;
@@ -49,6 +50,7 @@ export interface SmoConfigurationParams {
  * @param leftControls - the location of the vertical button control, applies if mode is 'application'
  * @param topControls - the location of the horizontal button control, applies if mode is 'application'
  * @param libraryUrl - loader URL for Smo libraries, applies if application mode
+ * @param musicFontPath - the folder the VexFlow music font files are served from (default ../styles/fonts/vexflow/)
  * @param demonPollTime - how often we poll the score to see if it's changed
  * @param idleRedrawTime - how often the entire score re-renders
  * @category SuiApplication
@@ -62,6 +64,7 @@ export declare class SmoConfiguration implements SmoUiConfiguration {
     leftControls?: string | HTMLElement;
     topControls?: string | HTMLElement;
     libraryUrl?: string;
+    musicFontPath?: string;
     demonPollTime: number;
     idleRedrawTime: number;
     keys?: KeyBindingConfiguration;
