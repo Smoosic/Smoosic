@@ -3,7 +3,6 @@ import { onMounted, ref, Ref } from 'vue';
 import { DraggableSession, draggableSession } from '../../composable/draggable';
 import { SuiHelp } from '../../help';
 import draggableComp from './draggableComp.vue';
-import { Draggable } from 'smoosic';
 declare var $: any;
 interface Props3 {
   domId: string,

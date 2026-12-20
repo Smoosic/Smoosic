@@ -545,6 +545,10 @@ export declare class SmoMeasure implements SmoMeasureParams, TickMappable {
     getEndBarline(): SmoBarline;
     getStartBarline(): SmoBarline;
     addNthEnding(ending: SmoVolta): void;
+    /**
+     * Remove an ending if this measure has it: one that starts in the same measure, and ends in the same one or
+     * has the same number.  Every staff has the ending, so the staff it was picked in doesn't matter.
+     */
     removeNthEnding(ending: SmoVolta): void;
     getNthEndings(): SmoVolta[];
     setKeySignature(sig: string): void;

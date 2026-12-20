@@ -93,7 +93,6 @@ export interface SmoVexStaveParams {
     y: number;
     padLeft: number;
     id: string;
-    staffX: number;
     staffY: number;
     staffWidth: number;
     forceClef: boolean;
@@ -104,7 +103,6 @@ export interface SmoVexStaveParams {
     startX: number;
     adjX: number;
     lines: number;
-    context: any;
 }
 export declare function createTabStave(box: SvgBox, spacing: number, numLines: number): TabStave;
 /**

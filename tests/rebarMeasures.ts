@@ -11,7 +11,7 @@ import { SmoMeasure } from '../src/smo/data/measure';
 import { SmoNote } from '../src/smo/data/note';
 import { SmoSystemStaff } from '../src/smo/data/systemStaff';
 import { SmoTimeSignature, SmoBarline } from '../src/smo/data/measureModifiers';
-import { SmoSlur, SmoTie, SmoStaffHairpin, SmoInstrument } from '../src/smo/data/staffModifiers';
+import { SmoSlur, SmoTie, SmoStaffHairpin, SmoStaffTextBracket, SmoInstrument } from '../src/smo/data/staffModifiers';
 import { SmoLyric, SmoDynamicText, SmoArticulation, noteModifierDynamicCtorInit } from '../src/smo/data/noteModifiers';
 import { measureModifierDynamicCtorInit } from '../src/smo/data/measureModifiers';
 import { staffModifierDynamicCtorInit } from '../src/smo/data/staffModifiers';
@@ -378,6 +378,11 @@ const tripletOn = (score: SmoScore, m: number, tick: number, voice: number = 0) 
   slur.endSelector = sel(0, 5, 3);
   slur.associatedStaff = 0;
   score.staves[0].addStaffModifier(slur);
+  // from the range to after it, and over it
+  const out = new SmoSlur({ ...SmoSlur.defaults, startSelector: sel(0, 3, 3), endSelector: sel(0, 4, 1) });
+  const over = new SmoStaffHairpin({ ...SmoStaffHairpin.defaults, startSelector: sel(0, 1, 0), endSelector: sel(0, 5, 0) });
+  const bracket = new SmoStaffTextBracket({ ...SmoStaffTextBracket.defaults, startSelector: sel(0, 5, 0), endSelector: sel(0, 5, 3) });
+  [out, over, bracket].forEach((modifier) => score.staves[0].addStaffModifier(modifier));
   const result = SmoOperation.rebarMeasures(score, 2, 3, ts([3, 4]));
   const measures = score.staves[0].measures;
   check('B15 measures 3 and 4 become three measures; six measures become seven', result.added === 1 && measures.length === 7);
@@ -388,6 +393,13 @@ const tripletOn = (score: SmoScore, m: number, tick: number, voice: number = 0) 
   const mod = score.staves[0].modifiers.find((m) => m.attrs.id === slur.attrs.id)!;
   check('B15 a modifier after the range moves later', mod.startSelector.measure === 5 && mod.endSelector.measure === 6,
     JSON.stringify([mod.startSelector, mod.endSelector]));
+  // quarter 7 of the range is note 1 of its third measure
+  check('B15 a slur from the range to a measure after it keeps its notes', SmoSelector.eq(out.startSelector, sel(0, 4, 1))
+    && SmoSelector.eq(out.endSelector, sel(0, 5, 1)), JSON.stringify([out.startSelector, out.endSelector]));
+  check('B15 a hairpin over the range keeps its notes', SmoSelector.eq(over.startSelector, sel(0, 1, 0))
+    && SmoSelector.eq(over.endSelector, sel(0, 6, 0)), JSON.stringify([over.startSelector, over.endSelector]));
+  check('B15 a text bracket after the range moves later', score.staves[0].textBrackets[0].startSelector.measure === 6
+    && score.staves[0].textBrackets[0].endSelector.measure === 6, JSON.stringify(score.staves[0].textBrackets[0].startSelector));
   check('B15 the range was re-barred', joined(score, 0, 0, 2, 4) === expected([...run(Q, 8, 8), [Q, 'r']]), joined(score, 0, 0, 2, 4));
   check('B15 measure numbers are in order', measures.every((m, i) => m.measureNumber.measureIndex === i));
 }

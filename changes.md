@@ -1,6 +1,42 @@
 <sub>[Github site](https://github.com/smoosic) | [change notes](https://smoosic.github.io//Smoosic/changes.html) | [application](https://smoosic.github.io//Smoosic/release/html/smoosic.html)<sub> 
 
 
+## 12-17-2026
+Bugs in moving staves, drawing and building.
+
+* **A tab stave** can be on any staff of a system group. Before, drawing stopped ("No stave attached to instance", or "Voices should have same total note duration") when it was on another staff than the first of its group.
+* **API change.** New: `VxMeasure.formatTabNotes`.
+* **Moving a staff** up or down, and removing one, gives everything on the staves the right staff number: slurs, ties, hairpins, vibratos, text brackets, pedal markings with their releases, tab staves and instruments. Before, some kept an old number, so they were drawn on another staff or not at all.
+  * A system group of the staves of one part moves with the part.
+* **Removing a staff** moves the system groups below it up. A group that the staff was in gets smaller, and goes if only one staff is left in it.
+* **A part** shows its tab stave and the releases of its pedal markings when it isn't the first staff of the score.
+* **API change.** New: `SmoSystemStaff.renumberStaffReferences`.
+* **Filling measures with rests** takes the titles and other score text off the page before it draws them again. Before, each time left another copy on the page.
+* **Notes in octave 0** have stems and beams. Before, their octave was lost when they were drawn, and the beams had no place on the page.
+* **Measures with left padding** no longer leave an invisible rectangle on the page each time they are drawn.
+* **The build** no longer fails now and then because the help dialog imports from `smoosic` (TS2307).
+
+## 12-16-2026
+Adding or deleting a measure moves slurs and endings to the right place.
+
+* **Slurs, ties, hairpins and text brackets.** The displayed score has its own copy of each one. Before, a paste or an undo put the stored one in the displayed score, again each time. After that, adding a measure before a slur moved the stored slur several measures, and deleting one could lose it.
+* **Endings** stay over the same measures when a measure is added or deleted before them.
+  * A measure added inside an ending makes it longer. Deleting its last measure makes it shorter. An ending still goes when the measure it starts in is deleted.
+* **Text brackets** move with their notes when a measure is added or deleted before them. A bracket goes when the measure it starts or ends in is deleted, as slurs do.
+* **A measure added inside** a slur, tie, hairpin or text bracket makes it longer, so both ends stay on their notes. Before, it ended in the new measure, or a measure too early.
+  * The places inside a pedal marking where the pedal is released move with their notes too.
+* **Instrument changes** stay at the same measure of the music when a measure is added or deleted before them.
+  * A new measure has the instrument of the measure it copies its clef and key from.
+  * If the measure an instrument starts in is deleted, the instrument starts in the next one. It goes with its last measure.
+* **Measure formats** (padding, stretch, line and page breaks) stay with their measure when a measure is added or deleted before it, in the score and in each part. Before, the score looked right until it was saved and loaded, and then the formats were on other measures.
+  * A new measure has no format of its own. Before, it had the format of the next measure until the score was loaded again.
+* **API change.** New: `measureMapForAddDelete` in `common`, and `SmoFormattingManager.updateForAddDelete`. `SmoSystemStaff.addMeasure` takes the index of the measure the new one was made from.
+* **Removing an ending** removes it from every staff. Before, it was removed only from the staff it was picked in, and came back when another staff was shown as a part.
+* **Changing the instrument** of some measures in the middle of a staff leaves the measures after them as they were. Before, the new instrument went on to the end of the staff.
+* **Renumbered measures** keep their numbers when a measure is added or deleted before them. Before, the number went up or down by one and stayed at the old place in the score.
+  * The number of the first measure is the one the score starts with, so it stays at the start.
+  * If a renumbered measure is deleted, the next one takes its number, unless it has a number of its own.
+
 ## 12-18-2026
 Smoosic draws music with VexFlow 5 (GitHub issues #91 and #58).
 

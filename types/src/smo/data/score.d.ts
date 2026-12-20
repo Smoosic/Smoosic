@@ -314,11 +314,15 @@ export declare class SmoScore {
      */
     static getEmptyScore(scoreDefaults: SmoScoreParams): SmoScore;
     /**
-     * We have deleted a measure, update the renumber index to
-     * shuffle back.
-     * @param indexToDelete
+     * Keep the numbers of renumbered measures with them, and number the measures again.  Call it when a
+     * measure has been added to the staves or deleted from them.
+     *
+     * The number of the first measure is the one the score starts with, so it stays at the start.  If a
+     * renumbered measure is deleted, the next one has its number, unless that has a number of its own.
+     * @param measureIndex the measure that was added or deleted
+     * @param toAdd true if it was added
      */
-    updateRenumberForAddDelete(indexToDelete: number, toAdd: boolean): void;
+    updateRenumberForAddDelete(measureIndex: number, toAdd: boolean): void;
     updateRenumberingMap(measureIndex: number, localIndex: number): void;
     /**
      * Iteratively number the staves, like when adding a measure
@@ -457,6 +461,10 @@ export declare class SmoScore {
      * delete any system groups that apply to deleted staves
      */
     updateSystemGroups(): void;
+    /**
+     * Remove the staff at the given index.  The staves after it move up, and so does everything that refers
+     * to them.  A system group gets smaller if the staff was in it, and goes when only one staff is left.
+     */
     removeStaff(index: number): void;
     getStaffInstrument(selector: SmoSelector): SmoInstrument;
     /**

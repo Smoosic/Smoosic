@@ -23,7 +23,6 @@ import { SvgHelpers } from '../../render/sui/svgHelpers';
 import { TickMap } from '../xform/tickMap';
 import { MeasureNumber, SvgBox, SmoAttrs, Pitch, PitchLetter, Clef, 
   TickAccidental, AccidentalArray, getId } from './common';
-import { SmoSelector } from '../xform/selections';
 import { FontInfo } from '../../common/vex';
 import { SmoTabStave } from './staffModifiers';
 import { SmoFretPosition } from './noteModifiers';
@@ -1819,23 +1818,18 @@ export class SmoMeasure implements SmoMeasureParams, TickMappable {
     this.modifiers = mods;
   }
 
+  /**
+   * Remove an ending if this measure has it: one that starts in the same measure, and ends in the same one or
+   * has the same number.  Every staff has the ending, so the staff it was picked in doesn't matter.
+   */
   removeNthEnding(ending: SmoVolta) {
-    const mods: SmoMeasureModifierBase[] = [];
-    this.modifiers.forEach((modifier) => {
-      if (modifier.ctor === 'SmoVolta') {
-        const volta = modifier as SmoVolta;
-        if (ending.startSelector === null || ending.endSelector === null || volta.startSelector === null || volta.endSelector === null) {
-          return;
-        }
-        if (!SmoSelector.sameMeasure(ending.startSelector, volta.startSelector) || !SmoSelector.sameMeasure(ending.endSelector, volta.endSelector)
-        && ending.number !== volta.number) {
-          mods.push(modifier);
-        }
-      } else {
-        mods.push(modifier);
+    this.modifiers = this.modifiers.filter((modifier) => {
+      if (modifier.ctor !== 'SmoVolta') {
+        return true;
       }
+      const volta = modifier as SmoVolta;
+      return volta.startBar !== ending.startBar || (volta.endBar !== ending.endBar && volta.number !== ending.number);
     });
-    this.modifiers = mods;
   }
 
   getNthEndings(): SmoVolta[] {

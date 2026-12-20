@@ -554,7 +554,6 @@ export class VxMeasure implements VxMeasureIf {
       y: staffY,
       padLeft: this.smoMeasure.format.padLeft,
       id: this.smoMeasure.id,
-      staffX: this.smoMeasure.staffX - startX,
       staffY: this.smoMeasure.staffY,
       staffWidth: this.smoMeasure.staffWidth,
       forceClef: this.smoMeasure.svg.forceClef,
@@ -564,8 +563,7 @@ export class VxMeasure implements VxMeasureIf {
       canceledKey,
       startX: this.smoMeasure.svg.maxColumnStartX,
       adjX: this.smoMeasure.svg.adjX,
-      lines: this.smoMeasure.lines,
-      context: this.context.getContext()
+      lines: this.smoMeasure.lines
     }
     this.stave = createStave(smoVexStaveParams);
     if (this.smoMeasure.svg.forceTimeSignature) {
@@ -672,15 +670,25 @@ export class VxMeasure implements VxMeasureIf {
       return;
     }
     const timestamp = new Date().valueOf();
-    const staffWidth = this.smoMeasure.staffWidth -
-      (this.smoMeasure.svg.maxColumnStartX + this.smoMeasure.svg.adjRight + this.smoMeasure.format.padLeft) - 10;
     this.dbgLeftX = this.smoMeasure.staffX +  this.smoMeasure.format.padLeft + this.smoMeasure.svg.adjX;
-    this.dbgWidth = staffWidth;
-    this.formatter.format(voices, staffWidth);
-    if (this.tabVoice && this.tabNotes.length) {
-      this.formatter.format([this.tabVoice], staffWidth);
-    }
+    this.dbgWidth = this.notesWidth;
+    this.formatter.format(voices, this.notesWidth);
     this.debug.setTimestamp(layoutDebug.codeRegions.FORMAT, new Date().valueOf() - timestamp);
+  }
+  /**
+   * Calculate the X positions of the notes on the tab stave, if there is one.  Unlike {@link format},
+   * this is done for every measure, not once for all justified staves: each tab stave has notes of its own.
+   */
+  formatTabNotes() {
+    if (!this.formatter || !this.tabVoice || !this.tabNotes.length || this.smoMeasure.svg.multimeasureLength > 0) {
+      return;
+    }
+    this.formatter.format([this.tabVoice], this.notesWidth);
+  }
+  /** The width of the part of the measure that has the notes */
+  private get notesWidth(): number {
+    return this.smoMeasure.staffWidth -
+      (this.smoMeasure.svg.maxColumnStartX + this.smoMeasure.svg.adjRight + this.smoMeasure.format.padLeft) - 10;
   }
   /**
    * VexFlow places text below a note as if the stave had 5 lines 10 pixels apart, which puts it

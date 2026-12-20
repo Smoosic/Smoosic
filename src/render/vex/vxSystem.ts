@@ -880,9 +880,6 @@ export class VxSystem {
           }
           smoGroupMap[justifyGroup].voices =
             smoGroupMap[justifyGroup].voices.concat(vv.voiceAr);
-          if (vv.tabVoice) {
-            smoGroupMap[justifyGroup].voices.concat(vv.tabVoice);
-          }
         }
       });
     }
@@ -893,6 +890,7 @@ export class VxSystem {
     if (lastStaff) {
       vxMeasures.forEach((vv) => {
         if (!vv.rendered) {
+          vv.formatTabNotes();
           vv.render();
         }
       });

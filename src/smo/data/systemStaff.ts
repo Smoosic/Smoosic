@@ -6,12 +6,12 @@
  * @module /smo/data/systemStaff
  * **/
 import { SmoObjectParams, SmoAttrs, MeasureNumber, getId, 
-   Pitch, ElementLike } from './common';
+   Pitch, ElementLike, measureMapForAddDelete } from './common';
 import { SmoMusic } from './music';
 import { SmoMeasure, SmoMeasureParamsSer } from './measure';
 import { SmoMeasureFormat, SmoRehearsalMark, SmoRehearsalMarkParams, SmoTempoParams, SmoVolta, SmoBarline } from './measureModifiers';
 import { SmoInstrumentParams, StaffModifierBase, SmoInstrument, SmoInstrumentMeasure, SmoInstrumentStringParams, SmoInstrumentNumParams, 
-  SmoTie, SmoStaffTextBracket, SmoStaffTextBracketParamsSer, 
+  SmoTie, SmoPedalMarking, SmoStaffTextBracket, SmoStaffTextBracketParamsSer, 
   StaffModifierBaseSer, SmoTabStave, SmoStaffHairpin, TieLine,
   SmoInstrumentBooleanParams } from './staffModifiers';
 import { SmoPartInfo, SmoPartInfoParamsSer } from './partInfo';
@@ -448,62 +448,38 @@ export class SmoSystemStaff implements SmoObjectParams {
     return rv;
   }
   /**
-   * We have created a score with staff mappings.  Update the selectors in staff modifiers so that
-   * 'from' in the staff slot is 'to'
+   * We have created a score with staff mappings.  Everything on this staff that refers to staff
+   * 'from' refers to staff 'to' now.
    */
   mapStaffFromTo(from: number, to: number) {
     if (from === to) {
       return;
     }
-    this.modifiers.forEach((mod) => {
-      if (mod.startSelector.staff === from) {
-        mod.startSelector.staff = to;
-      }
-      if (mod.endSelector.staff === from) {
-        mod.endSelector.staff = to;
-      }
-      mod.associatedStaff = to; // this.staffId will remap to 'to' value
-    });
-    this.textBrackets.forEach((mod: SmoStaffTextBracket) => {
-      if (mod.startSelector.staff === from) {
-        mod.startSelector.staff = to;
-      }
-      if (mod.endSelector.staff === from) {
-        mod.endSelector.staff = to;
-      }
-      mod.associatedStaff = to; // this.staffId will remap to 'to' value
-    });
+    this.renumberStaffReferences((staff) => staff === from ? to : staff);
   }
   /**
    * A staff was inserted above this one, or removed.  Everything on this staff that refers to a staff
-   * number at or beyond `fromIndex` moves by `delta`: modifiers, text brackets, tab staves and
-   * instrument selectors.
+   * number at or beyond `fromIndex` moves by `delta`.
    * @param fromIndex the staff numbers that are this large or larger move
    * @param delta how far they move
    */
   shiftStaffReferences(fromIndex: number, delta: number) {
-    const shift = (selector: SmoSelector) => {
-      if (selector.staff >= fromIndex) {
-        selector.staff += delta;
-      }
-    };
-    const shiftModifier = (mod: StaffModifierBase | SmoStaffTextBracket) => {
-      shift(mod.startSelector);
-      shift(mod.endSelector);
-      if (mod.associatedStaff >= fromIndex) {
-        mod.associatedStaff += delta;
-      }
-    };
-    this.modifiers.forEach(shiftModifier);
-    this.textBrackets.forEach(shiftModifier);
-    this.tabStaves.forEach((ts) => {
-      shift(ts.startSelector);
-      shift(ts.endSelector);
+    this.renumberStaffReferences((staff) => staff >= fromIndex ? staff + delta : staff);
+  }
+  /**
+   * Change the staff numbers in everything on this staff that refers to a staff: modifiers (with the
+   * releases of a pedal marking), text brackets, tab staves and instrument selectors.  Each one gets new
+   * selectors, because one selector can be used for both ends.
+   * @param renumber gives the new number for a staff number
+   */
+  renumberStaffReferences(renumber: (staff: number) => number) {
+    const moved = (selector: SmoSelector) => ({ ...selector, staff: renumber(selector.staff) });
+    const instruments = Object.keys(this.measureInstrumentMap).map((key) => this.measureInstrumentMap[parseInt(key, 10)]);
+    [...this.renderableModifiers, ...this.tabStaves, ...instruments].forEach((mod) => {
+      SmoSystemStaff.moveModifier(mod, moved);
     });
-    Object.keys(this.measureInstrumentMap).forEach((key) => {
-      const instrument = this.measureInstrumentMap[parseInt(key, 10)];
-      shift(instrument.startSelector);
-      shift(instrument.endSelector);
+    this.renderableModifiers.forEach((mod) => {
+      mod.associatedStaff = renumber(mod.associatedStaff);
     });
   }
   updateMeasureFormatsForPart() {
@@ -1022,42 +998,100 @@ export class SmoSystemStaff implements SmoObjectParams {
   }
 
   /**
-   * Sync the staff modifier indices between the full score and the score view, which may
-   * have fewer staves
-   * @param measureIndex 
-   * @param ostaff 
+   * Make the staff modifiers (slurs, hairpins and so on) that start in a measure the same as they are in
+   * the full score.  This staff is the one on display, and the score view may have fewer staves.
+   *
+   * This staff gets its own copies, with the same ids.  The two scores are edited separately, so a
+   * modifier that was in both would be moved twice when a measure is added or deleted before it.
+   * @param measureIndex the modifiers that start in this measure
+   * @param ostaff the same staff in the full score
    */
   syncStaffModifiers(measureIndex: number, ostaff: SmoSystemStaff) {
-    const mods: StaffModifierBase[] = [];
-    // remove any modifiers in the stored score that aren't in the view score
-    this.renderableModifiers.forEach((modifier) => {
-      if (modifier.startSelector.measure !== measureIndex) {
-        mods.push(modifier);
-      } else {
-        const omod = ostaff.renderableModifiers.find((mm) => mm.attrs.id === modifier.attrs.id);
-        if (omod) {
-          mods.push(omod);
-        }
+    const startsHere = (mod: StaffModifierBase) => mod.startSelector.measure === measureIndex;
+    const displayed = this.renderableModifiers.filter(startsHere);
+    const mods = this.renderableModifiers.filter((mod) => !startsHere(mod));
+    ostaff.renderableModifiers.filter(startsHere).forEach((modifier) => {
+      const copy = StaffModifierBase.cloneWithId(modifier);
+      SmoSystemStaff.placesOf(copy).forEach((selector) => { selector.staff = this.staffId; });
+      copy.associatedStaff = this.staffId;
+      // What is on the screen stays there until it is drawn again
+      const current = displayed.find((mod) => mod.attrs.id === modifier.attrs.id);
+      if (current) {
+        copy.logicalBox = current.logicalBox;
+        copy.element = current.element;
       }
-    });
-    const measureSelectors = ostaff.renderableModifiers.filter((mm) => mm.startSelector.measure === measureIndex);
-    // Add any new modifiers from a copy operation
-    measureSelectors.forEach((modifier) => {
-      const dup = mods.find((mm) =>
-        mm.startSelector.measure === modifier.startSelector.measure &&
-        mm.endSelector.measure === modifier.endSelector.measure &&
-        mm.ctor === modifier.ctor);
-      if (dup ?? null === null) {
-        const ser = StaffModifierBase.cloneWithId(modifier);
-        const des = StaffModifierBase.deserialize(ser);
-        des.attrs = JSON.parse(JSON.stringify(ser.attrs));
-        des.startSelector.staff = this.staffId;
-        des.endSelector.staff = this.staffId;
-        mods.push(des);
-      }
+      mods.push(copy);
     });
     this._setRenderableModifiers(mods);
-
+  }
+  /** Every place a staff modifier has: its ends, and the places inside a pedal marking where the pedal is released */
+  private static placesOf(mod: StaffModifierBase): SmoSelector[] {
+    const releases = mod.ctor === 'SmoPedalMarking' ? (mod as SmoPedalMarking).releases : [];
+    return [mod.startSelector, mod.endSelector].concat(releases);
+  }
+  /**
+   * Move every place a staff modifier has.  It gets new selectors, because one selector can be used for
+   * both ends, or in the displayed and the full score.
+   * @param moved gives the new selector for a selector
+   */
+  private static moveModifier(mod: StaffModifierBase, moved: (selector: SmoSelector) => SmoSelector) {
+    mod.startSelector = moved(mod.startSelector);
+    mod.endSelector = moved(mod.endSelector);
+    if (mod.ctor === 'SmoPedalMarking') {
+      const pedal = mod as SmoPedalMarking;
+      pedal.releases = pedal.releases.map(moved);
+    }
+  }
+  /**
+   * Change the measure numbers of a slur, hairpin, text bracket or other staff modifier.
+   * @param renumber gives the new number for a measure number
+   */
+  private static renumberModifier(mod: StaffModifierBase, renumber: (measureIndex: number) => number) {
+    SmoSystemStaff.moveModifier(mod, (selector) => ({ ...selector, measure: renumber(selector.measure) }));
+  }
+  /**
+   * Change the measures the instruments of this staff start in.  Call it when a measure has been added or
+   * deleted.  Each instrument goes on to the measure before the next one starts, the last one to the end.
+   *
+   * The instruments get new selectors, which are worked out from the measures they start in: the displayed
+   * and the full score can have the same instrument.
+   * @param newStart gives the new number for the measure an instrument starts in
+   */
+  private renumberInstruments(newStart: (start: number) => number) {
+    const instruments: Record<number, SmoInstrument> = {};
+    // In the order of the measures.  If two instruments come to start in the same one, the later stays.
+    SmoSystemStaff.getStaffInstrumentArray(this.measureInstrumentMap).forEach((entry) => {
+      const start = newStart(entry.measureIndex);
+      if (start < this.measures.length) {
+        instruments[start] = this.measureInstrumentMap[entry.measureIndex];
+      }
+    });
+    const starts = Object.keys(instruments).map((key) => parseInt(key, 10));
+    starts.forEach((start, ix) => {
+      const end = ix + 1 < starts.length ? starts[ix + 1] - 1 : this.measures.length - 1;
+      const instrument = instruments[start];
+      instrument.startSelector = { ...instrument.startSelector, measure: start };
+      instrument.endSelector = { ...instrument.endSelector, measure: end };
+    });
+    this.measureInstrumentMap = instruments;
+  }
+  /**
+   * Change the measure numbers of the endings (voltas) in this staff.  Call it when a measure is added or
+   * deleted: an ending is kept in the measure it starts in, but it has the numbers of its measures too.
+   * @param renumber gives the new number for a measure number
+   */
+  private renumberEndings(renumber: (measureIndex: number) => number) {
+    this.measures.forEach((measure) => {
+      measure.getNthEndings().forEach((ending) => {
+        ending.startBar = renumber(ending.startBar);
+        ending.endBar = renumber(ending.endBar);
+        [ending.startSelector, ending.endSelector].forEach((selector) => {
+          if (selector) {
+            selector.measure = renumber(selector.measure);
+          }
+        });
+      });
+    });
   }
   // ### deleteMeasure
   // delete the measure, and any staff modifiers that start/end there.
@@ -1074,31 +1108,23 @@ export class SmoSystemStaff implements SmoObjectParams {
     this.tabStaves.forEach((ts) => {
       ts.endSelector.measure = this.measures.length - 1;
     });
-    const sm: StaffModifierBase[] = [];
-    this.modifiers.forEach((mod) => {
-      // Bug: if we are deleting a measure before the selector, change the measure number.
-      if (mod.startSelector.measure !== index && mod.endSelector.measure !== index) {
-        if (index < mod.startSelector.measure) {
-          mod.startSelector.measure -= 1;
-        }
-        if (index < mod.endSelector.measure) {
-          mod.endSelector.measure -= 1;
-        }
-        sm.push(mod);
+    const renumber = (measureIndex: number) => measureIndex >= index && measureIndex > 0 ? measureIndex - 1 : measureIndex;
+    this.removeModifiersInMeasure(index);
+    this.renderableModifiers.forEach((mod) => {
+      if (mod.ctor === 'SmoPedalMarking') {
+        const pedal = mod as SmoPedalMarking;
+        pedal.releases = pedal.releases.filter((selector) => selector.measure !== index);
       }
-    });
-    const instMap: Record<number, SmoInstrument> = {};
-    SmoSystemStaff.getStaffInstrumentArray(this.measureInstrumentMap).forEach((mm) => {
-      if (mm.instrument.startSelector.measure > index || mm.instrument.startSelector.measure > this.measures.length - 1) {
-        mm.instrument.startSelector.measure -= 1;
-      }
-      if (mm.instrument.endSelector.measure > index || mm.instrument.endSelector.measure > this.measures.length - 1) {
-        mm.instrument.endSelector.measure -= 1;
-      }
-      instMap[mm.instrument.startSelector.measure] = new SmoInstrument(mm.instrument);
+      SmoSystemStaff.renumberModifier(mod, renumber);
     });
     this.measures = nm;
-    this.modifiers = sm;
+    // An ending that ends in the deleted measure now ends in the one before.  An ending that starts
+    // in it is gone with it.
+    this.renumberEndings(renumber);
+    // An instrument that starts in the deleted measure starts in the next one now.  If that has an
+    // instrument of its own, the instrument is gone.
+    this.renumberInstruments((start) => start > index ? start - 1 : start);
+    this.partInfo.measureFormatting = measureMapForAddDelete(this.partInfo.measureFormatting, index, false);
     this.numberMeasures();
   }
 
@@ -1153,27 +1179,33 @@ export class SmoSystemStaff implements SmoObjectParams {
     this.addMeasure(index, measure);
   }
 
-  // ## addMeasure
-  // ## Description:
-  // Add the measure at the specified index, splicing the array as required.
-  addMeasure(index: number, measure: SmoMeasure) {
+  /**
+   * Add the measure at the specified index, splicing the array as required.
+   * @param index
+   * @param measure
+   * @param prototypeIndex the measure that `measure` has its settings from.  It has the instrument of that
+   * measure.  By default, it is the measure that is at index now (or the last one, if there is none),
+   * as in {@link SmoScore.addMeasure}.
+   */
+  addMeasure(index: number, measure: SmoMeasure, prototypeIndex?: number) {
     if (index === 0 && this.measures.length) {
       measure.setMeasureNumber(this.measures[0].measureNumber);
     }
+    const renumber = (measureIndex: number) => measureIndex >= index ? measureIndex + 1 : measureIndex;
+    // A measure added inside a slur, an ending and so on makes it longer: each end stays where it was
+    // in the music.
+    this.renumberEndings(renumber);
     if (index >= this.measures.length) {
       this.measures.push(measure);
     } else {
       this.measures.splice(index, 0, measure);
     }
-    const modifiers = this.modifiers.filter((mod) => mod.startSelector.measure >= index);
-    modifiers.forEach((mod) => {
-      if (mod.startSelector.measure < this.measures.length) {
-        mod.startSelector.measure += 1;
-      }
-      if (mod.endSelector.measure < this.measures.length) {
-        mod.endSelector.measure += 1;
-      }
+    this.renderableModifiers.forEach((mod) => {
+      SmoSystemStaff.renumberModifier(mod, renumber);
     });
+    const likePrevious = typeof (prototypeIndex) === 'number' && prototypeIndex < index;
+    this.renumberInstruments((start) => start > index || (start === index && likePrevious) ? start + 1 : start);
+    this.partInfo.measureFormatting = measureMapForAddDelete(this.partInfo.measureFormatting, index, true);
     // If there is a tab stave, it should extend the length of the stave.
     this.tabStaves.forEach((ts) => {
         ts.endSelector.measure = this.measures.length - 1;

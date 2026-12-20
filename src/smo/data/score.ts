@@ -921,24 +921,34 @@ export class SmoScore {
     return score;
   }
   /**
-   * We have deleted a measure, update the renumber index to
-   * shuffle back.
-   * @param indexToDelete 
+   * Keep the numbers of renumbered measures with them, and number the measures again.  Call it when a
+   * measure has been added to the staves or deleted from them.
+   *
+   * The number of the first measure is the one the score starts with, so it stays at the start.  If a
+   * renumbered measure is deleted, the next one has its number, unless that has a number of its own.
+   * @param measureIndex the measure that was added or deleted
+   * @param toAdd true if it was added
    */
-  updateRenumberForAddDelete(indexToDelete: number, toAdd: boolean) {
-    if (!toAdd && indexToDelete === 0) {
-      return;
-    }
-    const maxIndex = this.staves[0].measures.length - 1;
-    const increment = toAdd ? 1 : -1;
-    for (var i = indexToDelete; i < maxIndex; ++i) {
-      if (typeof (this.renumberingMap[i]) === 'number') {
-        this.renumberingMap[i] = this.renumberingMap[i] + increment;
+  updateRenumberForAddDelete(measureIndex: number, toAdd: boolean) {
+    const renumberingMap: Record<number, number> = {};
+    // In the order of the measures, so if two numbers come to the same measure, the later stays
+    Object.keys(this.renumberingMap).forEach((key) => {
+      const ix = parseInt(key, 10);
+      let newIx = ix;
+      if (toAdd && ix > 0 && ix >= measureIndex) {
+        newIx = ix + 1;
+      } else if (!toAdd && ix > measureIndex) {
+        newIx = ix - 1;
       }
-    }
-    if (typeof (this.renumberingMap[maxIndex]) === 'number' && !toAdd) {
-      delete this.renumberingMap[maxIndex];
-    }
+      if (newIx < this.staves[0].measures.length) {
+        renumberingMap[newIx] = this.renumberingMap[ix];
+      }
+    });
+    this.renumberingMap = renumberingMap;
+    this.staves.forEach((staff) => {
+      staff.renumberingMap = renumberingMap;
+    });
+    this.numberStaves();
   }
 
   updateRenumberingMap(measureIndex: number, localIndex: number) {
@@ -1131,12 +1141,13 @@ export class SmoScore {
    * The defaults per staff may be different depending on the clef, key of the staff.
   */
   addDefaultMeasureWithNotes(measureIndex: number, parameters: SmoMeasureParams) {
-    this.updateRenumberForAddDelete(measureIndex, true);
     this.staves.forEach((staff) => {
       const defaultMeasure =
         SmoMeasure.getDefaultMeasureWithNotes(parameters);
       staff.addMeasure(measureIndex, defaultMeasure);
     });
+    this.formattingManager?.updateForAddDelete(measureIndex, true);
+    this.updateRenumberForAddDelete(measureIndex, true);
   }
   getLocalMeasureIndex(measureIndex: number) {
     let maxKey = -1;
@@ -1157,9 +1168,13 @@ export class SmoScore {
    * delete the measure at the supplied index in all the staves
   */
   deleteMeasure(measureIndex: number) {
+    if (this.staves[0].measures.length < 2) {
+      return; // the last measure is not deleted, so nothing moves
+    }
     this.staves.forEach((staff) => {
       staff.deleteMeasure(measureIndex);
     });
+    this.formattingManager?.updateForAddDelete(measureIndex, false);
     // adjust offset if text was attached to any missing measures after the deleted one.
     this.textGroups.forEach((tg: SmoTextGroup) => {
       if (tg.attachToSelector && (tg.selector as SmoSelector).measure >= measureIndex && (tg.selector as SmoSelector).measure > 0) {
@@ -1226,8 +1241,11 @@ export class SmoScore {
       if (nmeasure.voices.length <= nmeasure.getActiveVoice()) {
         nmeasure.setActiveVoice(0);
       }
-      staff.addMeasure(measureIndex, nmeasure);
+      // It doesn't copy the format: a page break, for instance, belongs to the measure it was set on
+      nmeasure.format = new SmoMeasureFormat(SmoMeasureFormat.defaults);
+      staff.addMeasure(measureIndex, nmeasure, prototypeIndex);
     }
+    this.formattingManager?.updateForAddDelete(measureIndex, true);
     // Update offsets for score modifiers that have a selector
     this.textGroups.forEach((tg: SmoTextGroup) => {
       if (typeof (tg.selector) === 'undefined') {
@@ -1238,7 +1256,6 @@ export class SmoScore {
       }
     });
     this.updateRenumberForAddDelete(measureIndex, true);
-    this.numberStaves();
   }
 
   /**
@@ -1536,18 +1553,23 @@ export class SmoScore {
     });
     this.systemGroups = grpToKeep;
   }
-  // ### removeStaff
-  // Remove stave at the given index
+  /**
+   * Remove the staff at the given index.  The staves after it move up, and so does everything that refers
+   * to them.  A system group gets smaller if the staff was in it, and goes when only one staff is left.
+   */
   removeStaff(index: number) {
-    const staves: SmoSystemStaff[] = [];
-    let ix = 0;
-    this.staves.forEach((staff) => {
-      if (ix !== index) {
-        staves.push(staff);
-      }
-      ix += 1;
+    this.staves = this.staves.filter((_, ix) => ix !== index);
+    this.systemGroups = this.systemGroups.filter((grp) => {
+      const start = grp.startSelector.staff;
+      const end = grp.endSelector.staff;
+      return index < start || index > end || end - start > 1;
     });
-    this.staves = staves;
+    this.systemGroups.forEach((grp) => {
+      if (grp.endSelector.staff === index) {
+        grp.endSelector.staff -= 1;
+      }
+    });
+    this.shiftStaffReferences(index + 1, -1);
     this.numberStaves();
     this.updateSystemGroups();
   }
@@ -1579,9 +1601,9 @@ export class SmoScore {
     const tmpStaff = this.staves[index1];
     this.staves[index1] = this.staves[index2];
     this.staves[index2] = tmpStaff;
+    // Both at once: one after the other would give both staves the same number
     this.staves.forEach((staff) => {
-      staff.mapStaffFromTo(index1, index2);
-      staff.mapStaffFromTo(index2, index1);
+      staff.renumberStaffReferences((ix) => ix === index1 ? index2 : ix === index2 ? index1 : ix);
     });
     this.numberStaves();
   }

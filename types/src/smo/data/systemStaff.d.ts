@@ -167,18 +167,24 @@ export declare class SmoSystemStaff implements SmoObjectParams {
     static clearStaleSlurPitches(slur: StaffModifierBase, staffId: number, measures: SmoMeasure[]): void;
     static deserialize(jsonObj: SmoSystemStaffParamsSer, transposeInstruments: boolean): SmoSystemStaff;
     /**
-     * We have created a score with staff mappings.  Update the selectors in staff modifiers so that
-     * 'from' in the staff slot is 'to'
+     * We have created a score with staff mappings.  Everything on this staff that refers to staff
+     * 'from' refers to staff 'to' now.
      */
     mapStaffFromTo(from: number, to: number): void;
     /**
      * A staff was inserted above this one, or removed.  Everything on this staff that refers to a staff
-     * number at or beyond `fromIndex` moves by `delta`: modifiers, text brackets, tab staves and
-     * instrument selectors.
+     * number at or beyond `fromIndex` moves by `delta`.
      * @param fromIndex the staff numbers that are this large or larger move
      * @param delta how far they move
      */
     shiftStaffReferences(fromIndex: number, delta: number): void;
+    /**
+     * Change the staff numbers in everything on this staff that refers to a staff: modifiers (with the
+     * releases of a pedal marking), text brackets, tab staves and instrument selectors.  Each one gets new
+     * selectors, because one selector can be used for both ends.
+     * @param renumber gives the new number for a staff number
+     */
+    renumberStaffReferences(renumber: (staff: number) => number): void;
     updateMeasureFormatsForPart(): void;
     /**
      * Get the active instrument at the given measure
@@ -268,16 +274,55 @@ export declare class SmoSystemStaff implements SmoObjectParams {
     addTempo(tempo: SmoTempoParams, index: number): void;
     removeRehearsalMark(index: number): void;
     /**
-     * Sync the staff modifier indices between the full score and the score view, which may
-     * have fewer staves
-     * @param measureIndex
-     * @param ostaff
+     * Make the staff modifiers (slurs, hairpins and so on) that start in a measure the same as they are in
+     * the full score.  This staff is the one on display, and the score view may have fewer staves.
+     *
+     * This staff gets its own copies, with the same ids.  The two scores are edited separately, so a
+     * modifier that was in both would be moved twice when a measure is added or deleted before it.
+     * @param measureIndex the modifiers that start in this measure
+     * @param ostaff the same staff in the full score
      */
     syncStaffModifiers(measureIndex: number, ostaff: SmoSystemStaff): void;
+    /** Every place a staff modifier has: its ends, and the places inside a pedal marking where the pedal is released */
+    private static placesOf;
+    /**
+     * Move every place a staff modifier has.  It gets new selectors, because one selector can be used for
+     * both ends, or in the displayed and the full score.
+     * @param moved gives the new selector for a selector
+     */
+    private static moveModifier;
+    /**
+     * Change the measure numbers of a slur, hairpin, text bracket or other staff modifier.
+     * @param renumber gives the new number for a measure number
+     */
+    private static renumberModifier;
+    /**
+     * Change the measures the instruments of this staff start in.  Call it when a measure has been added or
+     * deleted.  Each instrument goes on to the measure before the next one starts, the last one to the end.
+     *
+     * The instruments get new selectors, which are worked out from the measures they start in: the displayed
+     * and the full score can have the same instrument.
+     * @param newStart gives the new number for the measure an instrument starts in
+     */
+    private renumberInstruments;
+    /**
+     * Change the measure numbers of the endings (voltas) in this staff.  Call it when a measure is added or
+     * deleted: an ending is kept in the measure it starts in, but it has the numbers of its measures too.
+     * @param renumber gives the new number for a measure number
+     */
+    private renumberEndings;
     deleteMeasure(index: number): void;
     addKeySignature(measureIndex: number, key: string): void;
     _updateKeySignatures(): void;
     numberMeasures(): void;
     addDefaultMeasure(index: number, params: SmoMeasure): void;
-    addMeasure(index: number, measure: SmoMeasure): void;
+    /**
+     * Add the measure at the specified index, splicing the array as required.
+     * @param index
+     * @param measure
+     * @param prototypeIndex the measure that `measure` has its settings from.  It has the instrument of that
+     * measure.  By default, it is the measure that is at index now (or the last one, if there is none),
+     * as in {@link SmoScore.addMeasure}.
+     */
+    addMeasure(index: number, measure: SmoMeasure, prototypeIndex?: number): void;
 }
