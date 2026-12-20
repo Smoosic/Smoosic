@@ -77,6 +77,9 @@ export class SuiEventHandler implements ModalEventHandler {
   navigation: SuiNavigation
   noteEntryCaret: NoteEntryCaret;
   noteEntryMediator: NoteEntryMediator;
+  // A drop on the note entry caret has changed the pitches, and the click the browser sends after
+  // that mouse-up has not come yet.
+  private clickEndsDrop: boolean = false;
 
   constructor(params: EventHandlerParams) {
     SuiEventHandler.instance = this;
@@ -387,6 +390,14 @@ export class SuiEventHandler implements ModalEventHandler {
   }
 
   async mouseClick(ev: any) {
+    // The click after a drop ends the drag; it is not a click on what is under the pointer.  By the
+    // time it is looked at the caret may have moved on (auto advance), and the click would select
+    // the dropped note again.  The svg takes no pointer events with VexFlow 5, so the press is on
+    // the page's own element, which no redraw removes, and this click always comes.
+    if (this.clickEndsDrop) {
+      this.clickEndsDrop = false;
+      return;
+    }
     const dataCopy = SuiTracker.serializeEvent(ev);
     await this.view.renderer.updatePromise();
     const grace = this.clickedGraceNote(ev);
@@ -412,11 +423,13 @@ export class SuiEventHandler implements ModalEventHandler {
 
   mouseUp(ev: any) {
     if (this.noteEntryCaret && this.noteEntryCaret.containsPoint(ev)) {
-      this.noteEntryCaret.handleMouseUp(ev);
+      this.clickEndsDrop = this.noteEntryCaret.handleMouseUp(ev);
     }
   }
 
   async mouseDown(ev: any) {
+    // a new press: if the click of an earlier drop never came, it is not coming now
+    this.clickEndsDrop = false;
     if (this.noteEntryCaret && this.noteEntryCaret.containsPoint(ev)) {
       this.noteEntryCaret.handleMouseDown(ev);
     }

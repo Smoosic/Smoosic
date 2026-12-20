@@ -1,6 +1,12 @@
 <sub>[Github site](https://github.com/smoosic) | [change notes](https://smoosic.github.io//Smoosic/changes.html) | [application](https://smoosic.github.io//Smoosic/release/html/smoosic.html)<sub> 
 
 
+## 12-20-2026
+Dragging a pitch on the note entry caret no longer selects the dragged note again.
+
+* **Fixed.** With auto advance on, dragging a pitch to another line moved the cursor to the next note and then straight back to the dragged note. Since VexFlow 5 the score's svg takes no pointer events, so the press lands on the page's own element and the browser always sends a click after the drop. That click selected the note under the pointer. The click that follows a drop is now ignored.
+* **Grace notes.** After a grace note is dragged, its outline is drawn where the grace note now is.
+
 ## 12-17-2026
 Bugs in moving staves, drawing and building.
 
