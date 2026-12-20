@@ -1,6 +1,11 @@
 <sub>[Github site](https://github.com/smoosic) | [change notes](https://smoosic.github.io//Smoosic/changes.html) | [application](https://smoosic.github.io//Smoosic/release/html/smoosic.html)<sub> 
 
 
+## 12-20-2026
+The note entry caret goes to the grace note that is selected.
+
+* **Fixed.** When a click or an arrow key selected a grace note, its outline was drawn but the caret stayed where it was until the score was next drawn. Until then the grace note could not be dragged to another pitch, and a click on an empty line next to it ended grace note mode instead of adding a pitch to it. The caret now moves to the selected grace note at once.
+
 ## 12-17-2026
 Bugs in moving staves, drawing and building.
 
