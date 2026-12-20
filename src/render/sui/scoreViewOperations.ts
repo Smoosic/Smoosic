@@ -1711,6 +1711,9 @@ export class SuiScoreViewOperations extends SuiScoreView {
         grace2.pitches = pitches;
       }
       grace1.pitches = pitches;
+      // redraw, then select the grace note again, so its outline is drawn where the grace note now is
+      await this._finishGraceEdit(measureSelections, graceNotes[0].selection.selector, [index]);
+      return;
     } else if( selections.length === 1) {
       const selected = selections[0];
       SmoOperation.setPitch(selected, pitches);

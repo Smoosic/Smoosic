@@ -5,6 +5,10 @@
 The note entry caret goes to the grace note that is selected.
 
 * **Fixed.** When a click or an arrow key selected a grace note, its outline was drawn but the caret stayed where it was until the score was next drawn. Until then the grace note could not be dragged to another pitch, and a click on an empty line next to it ended grace note mode instead of adding a pitch to it. The caret now moves to the selected grace note at once.
+Dragging a pitch on the note entry caret no longer selects the dragged note again.
+
+* **Fixed.** With auto advance on, dragging a pitch to another line moved the cursor to the next note and then straight back to the dragged note. Since VexFlow 5 the score's svg takes no pointer events, so the press lands on the page's own element and the browser always sends a click after the drop. That click selected the note under the pointer. The click that follows a drop is now ignored.
+* **Grace notes.** After a grace note is dragged, its outline is drawn where the grace note now is.
 
 ## 12-17-2026
 Bugs in moving staves, drawing and building.

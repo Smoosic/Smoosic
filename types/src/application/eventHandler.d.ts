@@ -63,6 +63,7 @@ export declare class SuiEventHandler implements ModalEventHandler {
     navigation: SuiNavigation;
     noteEntryCaret: NoteEntryCaret;
     noteEntryMediator: NoteEntryMediator;
+    private clickEndsDrop;
     constructor(params: EventHandlerParams);
     private handleScrollEventDefer;
     handleScrollEvent(): void;

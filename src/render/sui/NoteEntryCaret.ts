@@ -251,12 +251,15 @@ export class NoteEntryCaret {
 		}
 	}
 
-	public handleMouseUp(ev: any): void {
+	/**
+	 * @returns true if this mouse-up was a drop: a pitch was dragged to another staff line
+	 */
+	public handleMouseUp(ev: any): boolean {
 		this.staffLineOnMouseUp = this.currentStaffLine;
 
-		if (this.staffLineOnMouseDown === null || this.staffLineOnMouseUp === null) return;
+		if (this.staffLineOnMouseDown === null || this.staffLineOnMouseUp === null) return false;
 
-		if (this.staffLineOnMouseDown === this.staffLineOnMouseUp) return;
+		if (this.staffLineOnMouseDown === this.staffLineOnMouseUp) return false;
 
 		if (this.occupiedStaffLines.includes(this.staffLineOnMouseDown) && !this.occupiedStaffLines.includes(this.staffLineOnMouseUp)) {
 			//drag and drop detected - update staff lines
@@ -268,7 +271,9 @@ export class NoteEntryCaret {
 
 			//notify via callback
 			this.delegate?.onPitchesChanged(newPitches);
+			return true;
 		}
+		return false;
 	}
 
 	public handleMouseClick(ev: any): void {
