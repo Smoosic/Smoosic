@@ -93,7 +93,10 @@ export declare class NoteEntryCaret {
     private static _neighborBounds;
     handleMouseDown(ev: any): void;
     handleMouseMove(ev: any): void;
-    handleMouseUp(ev: any): void;
+    /**
+     * @returns true if this mouse-up was a drop: a pitch was dragged to another staff line
+     */
+    handleMouseUp(ev: any): boolean;
     handleMouseClick(ev: any): void;
     private _calculateDisplacedHeadPosition;
     private _unsetPreviousSelection;
@@ -122,6 +125,12 @@ export declare class NoteEntryCaret {
     private _unrenderPitchPreview;
     renderPitchHighlight(pitchIndex: number, highlightType?: PitchHighlightType): void;
     private _highlightNoteHead;
+    /**
+     * Color the glyph of a notehead's SVG group.  VexFlow 4 drew a notehead as a <path>, colored by fill
+     * and stroke; VexFlow 5 draws it as music-font <text>, colored by fill alone (a stroke would thicken
+     * the glyph).  Returns false if the group has no glyph.
+     */
+    private static _colorNoteHead;
     /**
      * Unrenders both pitch selection and drag-init highlights
      */
