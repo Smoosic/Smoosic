@@ -271,9 +271,9 @@ export class SuiTracker extends SuiMapper implements TrackerKeyHandler {
     this.modifierIndex = -1;
     if (tabs.length) {
       this._highlightModifier();
-    } else {
-      this.deferHighlight();
     }
+    // the note entry caret goes onto the selected grace note, or back onto the note
+    this.deferHighlight();
     return tabs.length > 0;
   }
   /**
