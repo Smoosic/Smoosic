@@ -296,7 +296,7 @@ function createStaveNote(renderInfo: VexNoteRenderInfo, key: string, row: number
   const ctorInfo = smoNoteToStaveNote(smoNote);
   const ctorString = JSON.stringify(ctorInfo);
   if (smoNote.noteType === '/') {
-    strs.push(`const ${id} = new VF.GlyphNote(VF.Glyphs.repeatBarSlash, { duration: '${ctorInfo.duration}' });`)
+    strs.push(`const ${id} = new VF.GlyphNote(VF.Glyphs.repeatBarSlash, { duration: '${ctorInfo.duration}' }, { line: 2 });`)
   } else {
       strs.push(`const ${id} = new VF.StaveNote(JSON.parse('${ctorString}'))`);
   }
