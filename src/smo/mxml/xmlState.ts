@@ -72,13 +72,13 @@ export interface XmlWedgeInfo {
  * @category serialization
  */
 export interface XmlWedgeState {
-  type: string, start: number
+  type: string, start: number, startMeasure: number
 }
 /**
  * @category serialization
  */
 export interface XmlHairpinInfo {
-  type: string, start: number, end: number
+  type: string, start: number, end: number, startMeasure: number
 }
 /**
  * @category serialization
@@ -192,7 +192,7 @@ export class XmlState {
   formattingManager = new SmoFormattingManager(SmoFormattingManager.defaults);
 
   completedTupletStates: XmlCompletedTupletState[] = [];
-  tupletStatesInProgress: Record<number, XmlTupletState> = {};
+  tupletStatesInProgress: Record<string, XmlTupletState> = {};
 
   tickCursor: number = 0;
   tempo: SmoTempo = new SmoTempo(SmoTempo.defaults);
@@ -244,6 +244,8 @@ export class XmlState {
       this.measureNumber = oldMeasure + 1;
     }
     this.tupletStatesInProgress = {};
+    // voices are numbered in each measure in the order they appear, as the measure's voices are
+    this.staffVoiceHash = {};
     this.tickCursor = 0;
     this.tempo = SmoMeasureModifierBase.deserialize(this.tempo.serialize());
     this.tempo.display = false;
@@ -329,12 +331,14 @@ export class XmlState {
         this.hairpins.push({
           type: this.wedges.type,
           start: this.wedges.start,
-          end: this.tickCursor + this.globalCursor
+          end: this.tickCursor + this.globalCursor,
+          startMeasure: this.wedges.startMeasure
         });
         this.wedges = {} as XmlWedgeState;
       } else {
         this.wedges.type = wedgeInfo.type;
         this.wedges.start = this.tickCursor + this.globalCursor;
+        this.wedges.startMeasure = this.measureIndex;
       }
     }
   }
@@ -345,34 +349,50 @@ export class XmlState {
   // we use the first one in the measure element for both
   backtrackHairpins(smoStaff: SmoSystemStaff, staffId: number) {
     this.hairpins.forEach((hairpin) => {
-      let hpMeasureIndex = this.measureIndex;
-      let hpMeasure = smoStaff.measures[hpMeasureIndex];
-      let startTick = hpMeasure.voices[0].notes.length - 1;
-      let hpTickCount = this.globalCursor; // All ticks read so far
-      const endSelector = {
-        staff: staffId - 1, measure: hpMeasureIndex, voice: 0,
-        tick: -1, pitches: []
-      };
-      while (hpMeasureIndex >= 0 && hpTickCount > hairpin.start) {
-        if (endSelector.tick < 0 && hpTickCount <= hairpin.end) {
-          endSelector.tick = startTick;
+      // the notes of voice 0, back to the measure the hairpin starts in, and the tick each begins on.
+      // globalCursor is the end of this measure.
+      const notes: { measure: number, tick: number, onset: number }[] = [];
+      let measureEnd = this.globalCursor;
+      for (let mx = this.measureIndex; mx >= 0 && mx >= hairpin.startMeasure; --mx) {
+        const voiceNotes = smoStaff.measures[mx]?.voices[0]?.notes;
+        if (!voiceNotes) {
+          break;
         }
-        hpTickCount -= hpMeasure.voices[0].notes[startTick].ticks.numerator;
-        if (hpTickCount > hairpin.start) {
-          startTick -= 1;
-          if (startTick < 0) {
-            hpMeasureIndex -= 1;
-            hpMeasure = smoStaff.measures[hpMeasureIndex];
-            startTick = hpMeasure.voices[0].notes.length - 1;
-          }
-        }
+        const measureStart = measureEnd - voiceNotes.reduce((sum, note) => sum + note.tickCount, 0);
+        let onset = measureStart;
+        voiceNotes.forEach((note, tick) => {
+          notes.push({ measure: mx, tick, onset });
+          onset += note.tickCount;
+        });
+        measureEnd = measureStart;
       }
-
+      notes.sort((a, b) => a.measure === b.measure ? a.tick - b.tick : a.measure - b.measure);
+      if (notes.length === 0) {
+        return;
+      }
+      const epsilon = 0.5;
+      // The hairpin starts on the last note of its measure that begins at or before the start: a
+      // hairpin that starts after the last note of a measure starts on that note.
+      let startIx = 0;
+      notes.forEach((note, ix) => {
+        if (note.measure <= hairpin.startMeasure && note.onset <= hairpin.start + epsilon) {
+          startIx = ix;
+        }
+      });
+      // It ends on the last note that begins before the stop, never before it starts
+      let endIx = startIx;
+      notes.forEach((note, ix) => {
+        if (ix > startIx && note.onset < hairpin.end - epsilon) {
+          endIx = ix;
+        }
+      });
       const params = SmoStaffHairpin.defaults;
       params.startSelector = {
-        staff: staffId - 1, measure: hpMeasureIndex, voice: 0, tick: startTick, pitches: []
+        staff: staffId - 1, measure: notes[startIx].measure, voice: 0, tick: notes[startIx].tick, pitches: []
       };
-      params.endSelector = endSelector;
+      params.endSelector = {
+        staff: staffId - 1, measure: notes[endIx].measure, voice: 0, tick: notes[endIx].tick, pitches: []
+      };
       params.hairpinType = hairpin.type === 'crescendo' ? SmoStaffHairpin.types.CRESCENDO : SmoStaffHairpin.types.DECRESCENDO;
       const smoHp = new SmoStaffHairpin(params);
       smoStaff.modifiers.push(smoHp);
@@ -497,10 +517,14 @@ export class XmlState {
         });
       }
     }
+    // A barline is at the right of the measure unless it says otherwise.  Smoosic's start barline
+    // is a plain bar or a start repeat, so a left barline with only a style (Finale writes one
+    // with an ending) doesn't change the measure's end.
     const barline = XmlHelpers.getBarline(barlineNode);
+    const location = barlineNode.getAttribute('location') ?? 'right';
     if (barline === SmoBarline.barlines.startRepeat) {
       this.startBarline = barline;
-    } else {
+    } else if (location !== 'left') {
       this.endBarline = barline;
     }
   }
@@ -636,14 +660,16 @@ export class XmlState {
     // this.tickCursor;
     const tick = voice.notes.length - 1;
     tupletInfos.forEach((tupletInfo) => {
-      let tupletState: XmlTupletState | undefined = this.tupletStatesInProgress[tupletInfo.number];
+      // tuplet numbers are only unique in a voice: both staves of a piano can have tuplet 1
+      const key = `${staffIndex}-${voiceIndex}-${tupletInfo.number}`;
+      let tupletState: XmlTupletState | undefined = this.tupletStatesInProgress[key];
       if (tupletState == undefined) {
         tupletState = {
           start: null,
           end: null,
           data: null,
         };
-        this.tupletStatesInProgress[tupletInfo.number] = tupletState;
+        this.tupletStatesInProgress[key] = tupletState;
       }
       if (tupletInfo.type === 'start') {
         tupletState.start = {
@@ -661,7 +687,7 @@ export class XmlState {
           staffId: staffIndex,
           voiceId: voiceIndex
         });
-        delete this.tupletStatesInProgress[tupletInfo.number];
+        delete this.tupletStatesInProgress[key];
       }
     });
   }
@@ -669,7 +695,8 @@ export class XmlState {
     const tupletStates = this.findAndRemoveCompletedTupletStatesByStaffAndVoice(staffId, voiceId);
     const xmlTupletStateTrees = this.buildXmlTupletStateTrees(tupletStates);
     const notes: SmoNote[] = smoMeasure.voices[voiceId].notes;
-    smoMeasure.tupletTrees = this.buildSmoTupletTreesFromXmlTupletStateTrees(xmlTupletStateTrees, notes);
+    // each voice adds its own tuplets to the measure's
+    smoMeasure.tupletTrees.push(...this.buildSmoTupletTreesFromXmlTupletStateTrees(xmlTupletStateTrees, notes));
   }
   private findAndRemoveCompletedTupletStatesByStaffAndVoice(staffId: number, voiceId: number): XmlTupletState[] {
     const remainingXmlTupletStates: XmlCompletedTupletState[] = [];
@@ -721,6 +748,32 @@ export class XmlState {
    */
   buildSmoTupletTreesFromXmlTupletStateTrees(xmlTupletStateTrees: XmlTupletStateTreeNode[], notes: SmoNote[]): SmoTupletTree[] {
     const smoTupletTrees: SmoTupletTree[] = [];
+    // The time the notes from start to end take.  MusicXML durations in divisions that don't divide
+    // evenly come out a little off.  A total within a few ticks of a note value is that value (a
+    // tuplet can take a dotted value, too).
+    const tupletTotal = (startIndex: number, endIndex: number): number => {
+      let total = 0;
+      for (let i = startIndex; i <= endIndex; i++) {
+        total += notes[i].tickCount;
+      }
+      const rounded = Math.round(total);
+      const nearest = Object.keys(SmoMusic.ticksToDuration).map((key) => parseInt(key, 10))
+        .reduce((best, ticks) => Math.abs(ticks - rounded) < Math.abs(best - rounded) ? ticks : best);
+      return Math.abs(nearest - rounded) <= 4 ? nearest : rounded;
+    };
+    // Smoosic keeps tuplet notes in whole ticks, as a tuplet made in Smoosic does: each note the whole
+    // part of its ticks, and what is left over on the first note (1366, 1365, 1365).  Then the
+    // measure adds up to its time signature exactly.
+    const wholeTicks = (startIndex: number, endIndex: number) => {
+      const total = tupletTotal(startIndex, endIndex);
+      let sum = 0;
+      for (let i = startIndex; i <= endIndex; i++) {
+        const ticks = Math.floor(notes[i].tickCount + 1e-6);
+        notes[i].ticks = { numerator: ticks, denominator: 1, remainder: 0 };
+        sum += ticks;
+      }
+      notes[startIndex].ticks.numerator += total - sum;
+    };
     const traverseXmlTupletStateTree = (xmlTupletStateTreeNode: XmlTupletStateTreeNode): SmoTuplet => {
       const smoTupletParams = SmoTuplet.defaults;
       const xmlTupletState = xmlTupletStateTreeNode.tupletState;
@@ -731,11 +784,8 @@ export class XmlState {
       }
       smoTupletParams.startIndex = xmlTupletState.start!.tick;
       smoTupletParams.endIndex = xmlTupletState.end!.tick;
-      for (let i = smoTupletParams.startIndex; i <= smoTupletParams.endIndex; i++) {
-        smoTupletParams.totalTicks += Math.floor(notes[i].tickCount);
-      }
-      // Normalize to an allowed note length, because MusicXML durations do not add up
-      smoTupletParams.totalTicks = SmoMusic.closestSimpleDurationFromTicks(smoTupletParams.totalTicks);
+      // the time the tuplet takes is the time its notes take.  The defaults hold a total already.
+      smoTupletParams.totalTicks = tupletTotal(smoTupletParams.startIndex, smoTupletParams.endIndex);
       
       smoTupletParams.voice = xmlTupletState.start!.voice;
       const smoTuplet = new SmoTuplet(smoTupletParams);
@@ -749,6 +799,7 @@ export class XmlState {
 
     for (let i = 0; i < xmlTupletStateTrees.length; i++) {
       const xmlTupletStateTreeNode = xmlTupletStateTrees[i];
+      wholeTicks(xmlTupletStateTreeNode.tupletState.start!.tick, xmlTupletStateTreeNode.tupletState.end!.tick);
       const tuplet: SmoTuplet = traverseXmlTupletStateTree(xmlTupletStateTreeNode);
       smoTupletTrees.push(new SmoTupletTree({tuplet: tuplet}));
     }
