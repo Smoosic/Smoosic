@@ -250,7 +250,7 @@ export class SuiScoreViewOperations extends SuiScoreView {
    * @returns 
    */
   async loadRemoteScore(url: string): Promise<any> {
-    if (url.endsWith('xml') || url.endsWith('mxl')) {
+    if (/\.(xml|mxl|musicxml)$/i.test(url)) {
       return this.loadRemoteXml(url);
     } else {
       return this.loadRemoteJson(url);

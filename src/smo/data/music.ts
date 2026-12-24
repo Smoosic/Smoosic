@@ -1431,11 +1431,16 @@ export class SmoMusic {
     }
     return null;
   }
+  /**
+   * The undotted duration nearest to a number of ticks
+   * @param ticks
+   * @returns the duration, in ticks
+   */
   static closestSimpleDurationFromTicks(ticks: number): number {
     let closest = SmoMusic.durationsDescending[0];
     for (let i = 0; i < SmoMusic.durationsDescending.length; ++i) {
-      if (Math.abs(SmoMusic.durationsDescending[i] - ticks) < closest) {
-        closest = i;
+      if (Math.abs(SmoMusic.durationsDescending[i] - ticks) < Math.abs(closest - ticks)) {
+        closest = SmoMusic.durationsDescending[i];
       }
     }
     return closest;

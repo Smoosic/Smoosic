@@ -56,17 +56,37 @@ export class XmlToSmo {
     return ['title', 'subTitle', 'composer', 'copyright'];
   }
   /**
-   * Convert music XML file from parsed xml to a {@link SmoScore}
+   * Convert music XML file from parsed xml to a {@link SmoScore}.  If the file can't be read, the
+   * result is the default score; {@link read} says why instead.
    * @param xmlDoc 
    * @returns
    */
   static convert(xmlDoc: Document): SmoScore {
     try {
-      const scoreRoots = [...xmlDoc.getElementsByTagName('score-partwise')];
-      if (!scoreRoots.length) {
-        // no score node
-        return SmoScore.getDefaultScore(SmoScore.defaults, SmoMeasure.defaults);
-      }
+      return XmlToSmo.read(xmlDoc);
+    } catch (exc) {
+      console.warn(exc);
+      return SmoScore.getDefaultScore(SmoScore.defaults, SmoMeasure.defaults);
+    }
+  }
+  /**
+   * Convert music XML file from parsed xml to a {@link SmoScore}.
+   * @param xmlDoc
+   * @returns the score
+   * @throws an Error whose message can be shown to the user, if the file isn't a score Smoosic reads
+   */
+  static read(xmlDoc: Document): SmoScore {
+    if (xmlDoc.getElementsByTagName('parsererror').length) {
+      throw new Error('The file is not well-formed XML.');
+    }
+    if (xmlDoc.getElementsByTagName('score-timewise').length) {
+      throw new Error('The file is a timewise MusicXML score.  Smoosic reads partwise scores, which most programs write.');
+    }
+    const scoreRoots = [...xmlDoc.getElementsByTagName('score-partwise')];
+    if (!scoreRoots.length) {
+      throw new Error('The file is not a MusicXML score.');
+    }
+    try {
 
       const scoreRoot = scoreRoots[0];
       const rv: SmoScore = new SmoScore(SmoScore.defaults);
@@ -156,9 +176,9 @@ export class XmlToSmo {
 
       });
       return rv;
-    } catch (exc) {
+    } catch (exc: any) {
       console.warn(exc);
-      return SmoScore.getDefaultScore(SmoScore.defaults, SmoMeasure.defaults);
+      throw new Error('Smoosic could not read the MusicXML score: ' + (exc?.message ?? exc));
     }
   }
   /**
@@ -494,7 +514,11 @@ export class XmlToSmo {
     }
     const transposeNode = XmlHelpers.getChildrenFromPath(attributesNode, ['transpose']);
     if (transposeNode.length) {
-      const offset = XmlHelpers.getNumberFromElement(transposeNode[0], 'chromatic', 0);
+      // the sounding pitch is the written one moved by chromatic semitones and octave-change
+      // octaves: a tenor saxophone is -2 and -1
+      const chromatic = XmlHelpers.getNumberFromElement(transposeNode[0], 'chromatic', 0);
+      const octaves = XmlHelpers.getNumberFromElement(transposeNode[0], 'octave-change', 0);
+      const offset = chromatic + 12 * octaves;
       if (offset !== xmlState.instrument.keyOffset) {
         xmlState.instrument.keyOffset = -1 * offset;
         if (xmlState.instrumentMap[xmlState.measureIndex]) {
@@ -526,22 +550,7 @@ export class XmlToSmo {
           // staff numbers index from 1 in mxml
           clefNum = parseInt(clefAttrs.number, 10) - 1;
         }
-        const clefType = XmlHelpers.getTextFromElement(clefNode, 'sign', 'G');
-        const clefLine = XmlHelpers.getNumberFromElement(clefNode, 'line', 2);
-        // mxml supports a zillion clefs, just implement the basics.
-        if (clefType === 'F') {
-          clef = 'bass';
-        } else if (clefType === 'C') {
-          if (clefLine === 4) {
-            clef = 'alto';
-          } else if (clefLine === 3) {
-            clef = 'tenor';
-          } else if (clefLine === 1) {
-            clef = 'soprano';
-          }
-        } else if (clefType === 'percussion') {
-          clef = 'percussion';
-        }
+        clef = XmlToSmo.clefFromXml(clefNode);
         if (xmlState.clefInfo.length <= clefNum) {
           xmlState.clefInfo.push({ clef, staffId: clefNum });
         } else {
@@ -551,6 +560,32 @@ export class XmlToSmo {
     }
   }
 
+  /**
+   * /score-partwise/part/measure/attributes/clef
+   * The Smoosic clef for a clef element: the one whose sign, line and octave change it matches in
+   * SmoMusic.clefSigns, which the export writes from, so every clef reads back as it was written.
+   * A clef Smoosic doesn't have becomes the clef with the same sign and the nearest line.
+   * @param clefNode
+   * @returns the Smoosic clef name
+   */
+  static clefFromXml(clefNode: Element): string {
+    const sign = XmlHelpers.getTextFromElement(clefNode, 'sign', 'G');
+    const line = XmlHelpers.getNumberFromElement(clefNode, 'line', 0);
+    const octave = XmlHelpers.getNumberFromElement(clefNode, 'clef-octave-change', 0);
+    const clefs = Object.keys(SmoMusic.clefSigns);
+    const sameSign = clefs.filter((clef) => SmoMusic.clefSigns[clef].sign === sign);
+    if (sameSign.length === 0) {
+      return 'treble';
+    }
+    const distance = (clef: string) => {
+      const cs = SmoMusic.clefSigns[clef];
+      // a missing line means the sign's usual line: G 2, F 4, C 3
+      const usual = sign === 'G' ? 2 : (sign === 'F' ? 4 : 3);
+      const xmlLine = line || usual;
+      return Math.abs((cs.line ?? usual) - xmlLine) * 10 + Math.abs((cs.octave ?? 0) - octave);
+    };
+    return sameSign.reduce((best, clef) => distance(clef) < distance(best) ? clef : best);
+  }
   // ### wedge (hairpin)
   // /score-partwise/part/measure/direction/direction-type/wedge
   static wedge(directionElement: Element, xmlState: XmlState) {
@@ -653,8 +688,10 @@ export class XmlToSmo {
     const noteType = restNode.length ? 'r' : 'n';
     const durationData = XmlHelpers.ticksFromDuration(noteElement, divisions, 4096);
     const tickCount = durationData.tickCount;
-    //todo nenad: we probably need to handle dotted durations
-    const stemTicks = XmlHelpers.durationFromType(noteElement, 4096);
+    // the written value, type and dots.  A tuplet note keeps it as its stem ticks, as the notes of
+    // a tuplet made in Smoosic do; for other notes, SmoNote uses the duration.
+    const stemTicks = XmlHelpers.writtenTicksFromType(noteElement, tickCount);
+    const inTuplet = XmlHelpers.getTimeModificationType(noteElement) !== null;
     if (chordNode.length === 0) {
       xmlState.staffArray[staffIndex].voices[voiceIndex].ticksUsed += tickCount;
     }
@@ -686,6 +723,9 @@ export class XmlToSmo {
         noteData.flagState = flagState;
         noteData.clef = clefString;
         xmlState.previousNote = new SmoNote(noteData);
+        if (inTuplet && SmoMusic.ticksToDuration[stemTicks]) {
+          xmlState.previousNote.stemTicks = stemTicks;
+        }
         if (hideNote) {
           xmlState.previousNote.makeHidden(true);
         }
@@ -736,7 +776,7 @@ export class XmlToSmo {
         //todo nenad: check if we need to change something with 'alteration'
         xmlState.updateBeamState(beamState, durationData.alteration, voice, voiceIndex);
         xmlState.updateTupletStates(tupletInfos, voice,
-          staffIndex, voiceIndex);
+          staffIndex, smoVoiceIndex);
       }
       if (noteType === 'n') {
         XmlToSmo.readTabPosition(noteElement, xmlState.previousNote, pitchIndex);
@@ -749,9 +789,11 @@ export class XmlToSmo {
         // get it from note type
         xmlState.updateSlurStates(slurInfos);
         xmlState.updateTieStates(tieInfos);
+        const graceNode = XmlHelpers.getChildrenFromPath(noteElement, ['grace'])[0];
         xmlState.graceNotes.push(new SmoGraceNote({
           pitches: [pitch],
-          ticks: { numerator: tickCount, denominator: 1, remainder: 0 }
+          ticks: { numerator: tickCount, denominator: 1, remainder: 0 },
+          slash: graceNode?.getAttribute('slash') === 'yes'
         }));
       }
     }
@@ -803,7 +845,7 @@ export class XmlToSmo {
     if (xmlState.rehearsalMark.length) {
       xmlState.rehearsalMarks[xmlState.measureIndex] = xmlState.rehearsalMark;
     }
-    xmlState.staffArray.forEach((staffData) => {
+    xmlState.staffArray.forEach((staffData, staffIx) => {
       const clef = staffData.clefInfo.clef as Clef;
       const params: SmoMeasureParams = SmoMeasure.defaults;
       params.transposeIndex = xmlState.instrument.keyOffset;
@@ -828,8 +870,9 @@ export class XmlToSmo {
       endBarDefs.barline = xmlState.endBarline;
       smoMeasure.setBarline(new SmoBarline(startBarDefs));
       smoMeasure.setBarline(new SmoBarline(endBarDefs));
-      // voices not in array, put them in an array
-      Object.keys(staffData.voices).forEach((voiceKey) => {
+      // voices not in array, put them in an array, in the order the selectors number them
+      const voiceKeys = xmlState.staffVoiceHash[staffIx] ?? Object.keys(staffData.voices).map((key) => parseInt(key, 10));
+      voiceKeys.forEach((voiceKey) => {
         const voice = staffData.voices[voiceKey];
         voice.notes.forEach((note) => {
           if (!note.clef) {
@@ -838,7 +881,7 @@ export class XmlToSmo {
         });
         smoMeasure.voices.push(voice);
         const voiceId = smoMeasure.voices.length - 1;
-        xmlState.addTupletsToMeasure(smoMeasure, staffData.clefInfo.staffId, voiceId);
+        xmlState.addTupletsToMeasure(smoMeasure, staffIx, voiceId);
       });
       SmoTupletTree.syncTupletIds(smoMeasure.tupletTrees, smoMeasure.voices);
       if (smoMeasure.voices.length === 0) {

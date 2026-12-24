@@ -25,7 +25,9 @@ import { SuiSampleMedia } from '../../render/audio/samples';
 export interface SlurXml {
   startSelector: SmoSelector,
   endSelector: SmoSelector,
-  number: number
+  number: number,
+  /** the stop is written and the start is still to come, later in the measure */
+  stopped?: boolean
 }
 /**
  * Keep state of the xml document as we are generating it
@@ -48,6 +50,8 @@ export interface SmoState {
   tieds: SlurXml[],
   lyricState: Record<number, string>,
   measureTicks: number,
+  /** the time the current voice of the measure has taken so far, in divisions */
+  measureDuration: number,
   note?: SmoNote,
   beamState: number,
   beamTicks: number,
@@ -57,12 +61,152 @@ export interface SmoState {
 }
 
 /**
+ * A number as a fraction of two integers
+ * @category serialization
+ */
+export interface XmlFraction {
+  num: number,
+  den: number
+}
+/**
+ * How a note is written and how long it lasts.  The duration is exact: a note of a triplet lasts
+ * 2/3 of its written value, which is not a whole number of ticks.
+ * @category serialization
+ */
+export interface XmlNoteTiming {
+  /** the written value in ticks, with its dots: a dotted quarter is 6144 */
+  written: number,
+  /** the MusicXML type of the written value: 'quarter' */
+  type: string,
+  dots: number,
+  /** for a tuplet note, the time-modification: actual notes in the time of normal notes */
+  actualNotes: number,
+  normalNotes: number,
+  /** the MusicXML type the normal notes are counted in, when it isn't the note's own type */
+  normalType: string | null,
+  /** the duration in ticks, as a fraction */
+  duration: XmlFraction
+}
+
+/**
  * Convert {@link SmoScore} object into a music XML serialization
- * 
+ *
  * usage: `xdoc: XmlDocument = SmoToXml.convert(score)`
  * @category serialization
  */
 export class SmoToXml {
+  /** the name in the encoding element of an exported file */
+  static readonly software: string = 'Smoosic';
+  static gcd(a: number, b: number): number {
+    let x = Math.abs(a);
+    let y = Math.abs(b);
+    while (y) {
+      const t = y;
+      y = x % y;
+      x = t;
+    }
+    return x;
+  }
+  static lcm(a: number, b: number): number {
+    return (a / SmoToXml.gcd(a, b)) * b;
+  }
+  /**
+   * A number as a fraction in lowest terms, for tuplet ratios, which are fractions of small numbers
+   */
+  static toFraction(value: number, tolerance: number = 1e-6): XmlFraction {
+    for (let den = 1; den <= 256; ++den) {
+      const num = value * den;
+      if (Math.abs(num - Math.round(num)) < tolerance * den) {
+        return { num: Math.round(num), den };
+      }
+    }
+    return { num: Math.round(value * 256), den: 256 };
+  }
+  /**
+   * The time a tuplet takes, in its stem value: 2 for a triplet of eighths.  The tuplet's ticks are
+   * whole numbers, so one that takes 2/3 of a quarter has 2731.  Allow a couple of ticks, so that
+   * is 8 sixteenths in 3, not 2731 in 1024.
+   */
+  static tupletNormal(tuplet: SmoTuplet): XmlFraction {
+    return SmoToXml.toFraction(tuplet.totalTicks / tuplet.stemTicks, 2 / tuplet.stemTicks);
+  }
+  static reduceFraction(fraction: XmlFraction): XmlFraction {
+    const div = SmoToXml.gcd(fraction.num, fraction.den) || 1;
+    return { num: fraction.num / div, den: fraction.den / div };
+  }
+  /**
+   * The note value, with dots, nearest to a number of ticks
+   */
+  static nearestNoteValue(ticks: number): number {
+    return Object.keys(SmoMusic.ticksToDuration).map((key) => parseInt(key, 10))
+      .reduce((best, value) => Math.abs(value - ticks) < Math.abs(best - ticks) ? value : best);
+  }
+  /**
+   * How a note is written and how long it lasts.  A tuplet note's written value is its duration
+   * times the tuplet ratio, which also works for imported tuplet notes, whose durations are fractions.
+   * A tuplet holds numNotes notes in the time of totalTicks / stemTicks notes of its stem value.
+   * @param note
+   * @param measure
+   * @param voiceIx
+   * @param tickIx the index of the note in the voice
+   */
+  static noteTiming(note: SmoNote, measure: SmoMeasure, voiceIx: number, tickIx: number): XmlNoteTiming {
+    const tuplets: SmoTuplet[] = SmoTupletTree.getTupletHierarchyForNoteIndex(measure.tupletTrees, voiceIx, tickIx);
+    if (tuplets.length === 0) {
+      const ticks = Math.round(note.tickCount);
+      return {
+        written: ticks, type: XmlHelpers.closestStemType(ticks), dots: SmoMusic.smoTicksToVexDots(ticks),
+        actualNotes: 1, normalNotes: 1, normalType: null, duration: { num: ticks, den: 1 }
+      };
+    }
+    // the product of the ratios of the nested tuplets: actual notes in the time of normal notes.
+    // These are the numbers a reader shows (6 in the time of 4), so they are not reduced.
+    let actualNotes = 1;
+    let normalNotes = 1;
+    tuplets.forEach((tuplet) => {
+      const normal = SmoToXml.tupletNormal(tuplet);
+      actualNotes *= tuplet.numNotes * normal.den;
+      normalNotes *= normal.num;
+    });
+    const written = SmoToXml.nearestNoteValue(note.tickCount * actualNotes / normalNotes);
+    const type = XmlHelpers.closestStemType(written);
+    const innermost = tuplets[tuplets.length - 1];
+    const tupletType = XmlHelpers.ticksToNoteTypeMap[innermost.stemTicks] ?? null;
+    return {
+      written, type, dots: SmoMusic.smoTicksToVexDots(written),
+      actualNotes, normalNotes,
+      // the normal notes are counted in the tuplet's stem value; say so when the note's value differs
+      normalType: tupletType !== null && tupletType !== type && tuplets.length === 1 ? tupletType : null,
+      duration: SmoToXml.reduceFraction({ num: written * normalNotes, den: actualNotes })
+    };
+  }
+  /**
+   * The divisions of a quarter note for the score: the fewest that make every duration a whole
+   * number.  A score of eighth notes needs 2; triplet eighths need 3.
+   */
+  static computeDivisions(score: SmoScore): number {
+    let divisions = 1;
+    score.staves.forEach((staff) => {
+      staff.measures.forEach((measure) => {
+        measure.voices.forEach((voice, voiceIx) => {
+          voice.notes.forEach((note, tickIx) => {
+            const timing = SmoToXml.noteTiming(note, measure, voiceIx, tickIx);
+            // duration in quarters: num / (den * 4096)
+            const quarters = SmoToXml.reduceFraction({ num: timing.duration.num, den: timing.duration.den * 4096 });
+            divisions = SmoToXml.lcm(divisions, quarters.den);
+          });
+        });
+      });
+    });
+    // durations so odd that no reasonable number works: use the divisions Smoosic used before
+    return divisions > (1 << 20) ? 4096 : divisions;
+  }
+  /**
+   * A duration in ticks, in divisions
+   */
+  static durationInDivisions(duration: XmlFraction, divisions: number): number {
+    return Math.round((duration.num * divisions) / (duration.den * 4096));
+  }
   static get beamStates(): Record<string, number> {
     return {
       none: 1, start: 2, continue: 3, stop: 4
@@ -83,6 +227,7 @@ export class SmoToXml {
       partStaves: [],
       lyricState: {},
       measureTicks: 0,
+      measureDuration: 0,
       beamState: 0,
       beamTicks: 4096,
       currentTupletLevel: 0,
@@ -94,7 +239,6 @@ export class SmoToXml {
    * @returns 
    */
   static convert(score: SmoScore): XMLDocument {
-    let staffGroupIx = 0;
     let staffIx = 0;
     const nn = XmlHelpers.createTextElementChild;
     const dom = XmlHelpers.createRootElement();    
@@ -105,7 +249,7 @@ export class SmoToXml {
     const creator = nn(identification, 'creator', score.scoreInfo, 'composer');
     XmlHelpers.createAttributes(creator, { type: 'composer' });
     const encoding = nn(identification, 'encoding', null, '');
-    nn(encoding, 'software', { software: 'Some pre-release version of Smoosic' }, 'software');
+    nn(encoding, 'software', { software: SmoToXml.software }, 'software');
     const today = new Date();
     const dd = (n: number) => n < 10 ? '0' + n.toString() : n.toString()
     const dateString: string = today.getFullYear() + '-' + dd(today.getMonth() + 1) + '-' + dd(today.getDate());
@@ -143,10 +287,11 @@ export class SmoToXml {
     });
     const partList = nn(root, 'part-list', null, '');
     score.staves.forEach((staff) => {
-      score.systemGroups.forEach((sg) => {
+      // each group has its own number, so a reader can match its start and stop
+      score.systemGroups.forEach((sg, groupIx) => {
         if (sg.startSelector.staff === staff.staffId && sg.startSelector.staff < sg.endSelector.staff ) {
           const partGroup = nn(partList, 'part-group', null, '');
-          XmlHelpers.createAttributes(partGroup, { number: staffGroupIx, type: 'start' });
+          XmlHelpers.createAttributes(partGroup, { number: groupIx + 1, type: 'start' });
           const groupSymbol = nn(partGroup, 'group-symbol', null, '');
           let symbolText = 'line';
           if (sg.leftConnector === SmoSystemGroup.connectorTypes['brace']) {
@@ -159,7 +304,7 @@ export class SmoToXml {
           groupSymbol.textContent = symbolText;
         } else if (sg.endSelector.staff === staff.staffId && sg.startSelector.staff < sg.endSelector.staff ) {
           const partGroup = nn(partList, 'part-group', null, '');
-          XmlHelpers.createAttributes(partGroup, { number: staffGroupIx, type: 'stop' });
+          XmlHelpers.createAttributes(partGroup, { number: groupIx + 1, type: 'stop' });
         }
       });
       if (!staff.partInfo.stavesBefore) {
@@ -182,6 +327,7 @@ export class SmoToXml {
       }
     });
     const smoState: SmoState = SmoToXml.defaultState;
+    const divisions = SmoToXml.computeDivisions(score);
     for (staffIx = 0; staffIx < score.staves.length; ++staffIx) {
       smoState.partStaves = [];
       // If this is the second staff in a part, we've already output the music with the
@@ -190,7 +336,7 @@ export class SmoToXml {
         continue;
       }
       smoState.partStaves.push(score.staves[staffIx]);
-      if (smoState.partStaves[0].partInfo.stavesAfter > 0 && staffIx < score.staves.length + 1) {
+      if (smoState.partStaves[0].partInfo.stavesAfter > 0 && staffIx + 1 < score.staves.length) {
         smoState.partStaves.push(score.staves[staffIx + 1]);
       }      
       const part = nn(root, 'part', null, '');
@@ -199,6 +345,10 @@ export class SmoToXml {
       smoState.measureNumber = 1;
       smoState.tickCount = 0;
       smoState.transposeOffset = 0;
+      // A reader reads each part on its own, so each part starts with its divisions, key and time
+      smoState.divisions = divisions;
+      smoState.keySignature = '';
+      smoState.timeSignature = undefined;
       smoState.slurs = [];
       smoState.ties = [];
       smoState.tieds = [];
@@ -214,7 +364,7 @@ export class SmoToXml {
       }
     }
     
-    return smoSerialize.prettifyXml(dom);
+    return XmlHelpers.withDocumentType(smoSerialize.prettifyXml(dom));
   }  
   /**
    * /score-partwise/part/measure
@@ -225,22 +375,30 @@ export class SmoToXml {
   static measure(measureElement: Element, smoState: SmoState) {
     const nn = XmlHelpers.createTextElementChild;
     const measure = smoState.partStaves[smoState.staffPartIx].measures[smoState.measureIndex];
-    if (smoState.measureNumber === 1 && measure.isPickup()) {
-      smoState.measureNumber = 0;
+    const firstStaff = smoState.staffPartIx === 0;
+    const lastStaff = smoState.staffPartIx === smoState.partStaves.length - 1;
+    // The staves of a part share the measure element.  What belongs to the measure (its number,
+    // the system break, the left barline) is written with the first staff, the right barline
+    // after the last one.
+    if (firstStaff) {
+      if (smoState.measureNumber === 1 && measure.isPickup()) {
+        smoState.measureNumber = 0;
+      }
+      XmlHelpers.createAttributes(measureElement, { number: smoState.measureNumber });
+      if (measure.getForceSystemBreak()) {
+        const printElement = nn(measureElement, 'print', null, '');
+        XmlHelpers.createAttributes(printElement, { 'new-system': 'yes' });
+      }
+      SmoToXml.barline(measureElement, smoState, true);
     }
-    if (measure.getForceSystemBreak()) {
-      const printElement = nn(measureElement, 'print', null, '');
-      XmlHelpers.createAttributes(printElement, { 'new-system': 'yes' });
-    }
-    XmlHelpers.createAttributes(measureElement, { number: smoState.measureNumber });
     SmoToXml.attributes(measureElement, measure, smoState);
     smoState.voiceIndex = 1;
     smoState.beamState = SmoToXml.beamStates.none;
     smoState.beamTicks = 0;
-    SmoToXml.barline(measureElement, smoState, true);
     measure.voices.forEach((voice) => {
       smoState.voiceTickIndex = 0;
       smoState.voice = voice;
+      smoState.measureDuration = 0;
       voice.notes.forEach((note) => {
         smoState.note = note;
         // Start wedge before note starts
@@ -249,69 +407,79 @@ export class SmoToXml {
         // End wedge on next tick
         SmoToXml.direction(measureElement, smoState, false);
       });
-      // If this is the end of a voice, back up the time to align the voices
-      if (measure.voices.length > smoState.voiceIndex) {
+      // At the end of a voice, back up to the start of the measure for the next voice, or for the
+      // next staff of the part
+      const moreVoices = measure.voices.length > smoState.voiceIndex;
+      if (moreVoices || !lastStaff) {
+        const backupElement = nn(measureElement, 'backup', null, '');
+        nn(backupElement, 'duration', { duration: smoState.measureDuration }, 'duration');
+      }
+      if (moreVoices) {
         smoState.voiceIndex += 1;
-        const backupElement = nn(measureElement, 'backup', null, '');
-        nn(backupElement, 'duration', { duration: smoState.measureTicks }, 'duration');
-      } else {
-        if (smoState.partStaves.length > 1 && smoState.staffPartIx + 1 < smoState.partStaves.length) {
-        // If this is the end of a measure, and this is the first part in the staff, back it up for the second staff
-        const backupElement = nn(measureElement, 'backup', null, '');
-          nn(backupElement, 'duration', { duration: smoState.measureTicks }, 'duration');  
-          smoState.tickCount += smoState.measureTicks;
-        } else if (smoState.partStaves.length === 1) {
-          smoState.tickCount += smoState.measureTicks;
-        }
+      } else if (firstStaff) {
+        smoState.tickCount += smoState.measureTicks;
       }
       smoState.measureTicks = 0;
+      smoState.measureDuration = 0;
     });
-    SmoToXml.barline(measureElement, smoState, false);
+    if (lastStaff) {
+      SmoToXml.barline(measureElement, smoState, false);
+    }
   }
   /**
    * /score-partwise/part/measure/barline
+   * A barline element at the left or right of the measure, from the first staff of the part.  Its
+   * children are in the order the schema gives: bar-style, ending, repeat.
    * @param measureElement 
    * @param smoState 
-   * @param start 
+   * @param start true for the left barline
    */
   static barline(measureElement: Element, smoState: SmoState, start: boolean) {
     const nn = XmlHelpers.createTextElementChild;
-    let barlineElement: Element | null = null;
-    const staff = smoState.partStaves[smoState.staffPartIx];
+    const staff = smoState.partStaves[0];
     const measure = staff.measures[smoState.measureIndex];
+    const measureIndex = measure.measureNumber.measureIndex;
+    const voltas = staff.getVoltasForMeasure(measureIndex).filter((volta) => start ?
+      volta?.startSelector?.measure === measureIndex : volta?.endSelector?.measure === measureIndex);
+    const numbers = voltas.map((volta) => volta.number);
+    let style = '';
+    let repeat = '';
     if (start) {
-      if (measure!.getStartBarline().barline === SmoBarline.barlines.startRepeat) {
-        barlineElement = nn(measureElement, 'barline', null, '');
-        const repeatElement = nn(barlineElement, 'repeat', null, '');
-        XmlHelpers.createAttributes(repeatElement, { direction: 'forward' });
+      if (measure.getStartBarline().barline === SmoBarline.barlines.startRepeat) {
+        style = 'heavy-light';
+        repeat = 'forward';
+      }
+    } else {
+      const endBarline = measure.getEndBarline().barline;
+      if (endBarline === SmoBarline.barlines.endBar) {
+        style = 'light-heavy';
+      } else if (endBarline === SmoBarline.barlines.doubleBar) {
+        style = 'light-light';
+      } else if (endBarline === SmoBarline.barlines.endRepeat) {
+        style = 'light-heavy';
+        repeat = 'backward';
       }
     }
-    const voltas = staff.getVoltasForMeasure(measure!.measureNumber.measureIndex);
-    const numArray: number[] = [];
-    voltas.forEach((volta) => {
-      if ((start && volta?.startSelector?.measure === measure.measureNumber.measureIndex) || 
-          (!start && volta?.endSelector?.measure === measure.measureNumber.measureIndex)) {
-        numArray.push(volta.number);
-      }
-    });
-    if (!start && measure!.getEndBarline().barline === SmoBarline.barlines.endBar) {
-      barlineElement = barlineElement ?? nn(measureElement, 'barline', null, '');
-      nn(barlineElement, 'bar-style', { style: 'light-heavy'} , 'style');
-    } else if (!start && measure!.getEndBarline().barline === SmoBarline.barlines.doubleBar) {
-      barlineElement = barlineElement ?? nn(measureElement, 'barline', null, '');
-      nn(barlineElement, 'bar-style', { style: 'light-light'} , 'style');
+    if (!style && !repeat && numbers.length === 0) {
+      return;
     }
-    if (numArray.length) {
-      barlineElement = barlineElement ?? nn(measureElement, 'barline', null, '');
-      const numstr = numArray.join(',');
+    const barlineElement = nn(measureElement, 'barline', null, '');
+    XmlHelpers.createAttributes(barlineElement, { location: start ? 'left' : 'right' });
+    if (style) {
+      nn(barlineElement, 'bar-style', { style }, 'style');
+    }
+    if (numbers.length) {
+      const numstr = numbers.join(',');
       const endElement = nn(barlineElement, 'ending', null, '');
-      const endString = start ? 'start' : 'stop';
-      XmlHelpers.createAttributes(endElement, { type: endString, number: numstr });
+      XmlHelpers.createAttributes(endElement, { number: numstr, type: start ? 'start' : 'stop' });
+      if (start) {
+        // the text the ending shows, '1.' or '1, 2.'
+        endElement.textContent = numbers.join(', ') + '.';
+      }
     }
-    if (!start && measure!.getEndBarline().barline === SmoBarline.barlines.endRepeat) {
-      barlineElement = barlineElement ?? nn(measureElement, 'barline', null, '');
+    if (repeat) {
       const repeatElement = nn(barlineElement, 'repeat', null, '');
-      XmlHelpers.createAttributes(repeatElement, { direction: 'backward' });
+      XmlHelpers.createAttributes(repeatElement, { direction: repeat });
     }
   }
 
@@ -444,19 +612,16 @@ export class SmoToXml {
     const nn = XmlHelpers.createTextElementChild;
     const staff = smoState.partStaves[smoState.staffPartIx];
     const measure = staff.measures[smoState.measureIndex];
+    // MusicXML numbers slurs 1 to 6.  Take the lowest free number; if all are taken, a slur whose
+    // end was never reached gives up its number.
     const getNumberForSlur = ((slurs: SlurXml[]) => {
-      let rv = 1;
-      const hash: Record<number, boolean> = {};
-      slurs.forEach((ss) => {
-        hash[ss.number] = true;
-      });
-      while (rv < 100) {
-        if (typeof(hash[rv]) === 'undefined') {
-          break;
+      for (let rv = 1; rv <= 6; ++rv) {
+        if (slurs.findIndex((ss) => ss.number === rv) < 0) {
+          return rv;
         }
-        rv += 1;
       }
-      return rv;
+      const oldest = slurs.shift()!;
+      return oldest.number;
     });
     const selector: SmoSelector = {
       staff: staff.staffId,
@@ -466,7 +631,16 @@ export class SmoToXml {
       pitches: []
     };
     const starts = staff.getSlursStartingAt(selector) as SmoSlur[];
-    const ends = staff.getSlursEndingAt(selector) as SmoSlur[];
+    // a slur can end in the other staff of the part, and it belongs to the staff it starts in
+    const ends: SmoSlur[] = [];
+    smoState.partStaves.forEach((partStaff) => {
+      partStaff.modifiers.forEach((mod) => {
+        if (mod.attrs.type === 'SmoSlur' && SmoSelector.sameNote(mod.endSelector, selector) &&
+          ends.indexOf(mod as SmoSlur) < 0) {
+          ends.push(mod as SmoSlur);
+        }
+      });
+    });
     const remove: SlurXml[] = [];
     const newSlurs: SlurXml[] = [];
     ends.forEach((slur) => {
@@ -476,6 +650,13 @@ export class SmoToXml {
         remove.push(match);
         const slurElement = nn(notationsElement, 'slur', null, '');
         XmlHelpers.createAttributes(slurElement, { number: match.number, type: 'stop' });
+      } else {
+        // The slur ends before it starts in the document: it starts in a later staff of the part,
+        // in this measure.  A reader matches the start to the stop by its number.
+        const number = getNumberForSlur(smoState.slurs);
+        smoState.slurs.push({ startSelector: slur.startSelector, endSelector: slur.endSelector, number, stopped: true });
+        const slurElement = nn(notationsElement, 'slur', null, '');
+        XmlHelpers.createAttributes(slurElement, { number, type: 'stop' });
       }
     });
     smoState.slurs.forEach((slur: any) => {
@@ -485,6 +666,14 @@ export class SmoToXml {
     });
     smoState.slurs = newSlurs;
     starts.forEach((slur) => {
+      const stopped = smoState.slurs.find((ss) => ss.stopped && SmoSelector.eq(ss.startSelector, slur.startSelector) &&
+        SmoSelector.eq(ss.endSelector, slur.endSelector));
+      if (stopped) {
+        smoState.slurs = smoState.slurs.filter((ss) => ss !== stopped);
+        const slurElement = nn(notationsElement, 'slur', null, '');
+        XmlHelpers.createAttributes(slurElement, { number: stopped.number, type: 'start' });
+        return;
+      }
       const number = getNumberForSlur(smoState.slurs);
       smoState.slurs.push({
         startSelector: slur.startSelector,
@@ -499,46 +688,45 @@ export class SmoToXml {
    * /score-partwise/measure/note/time-modification
    * /score-partwise/measure/note/tuplet
    */
-  static tupletTime(noteElement: Element, note: SmoNote, measure: SmoMeasure, smoState: SmoState) {
-    const tuplets: SmoTuplet[] = SmoTupletTree.getTupletHierarchyForNoteIndex(measure.tupletTrees, smoState.voiceIndex - 1, smoState.voiceTickIndex);
-    let actualNotes: number = 1;
-    let normalNotes: number = 1;
-    for (let i = 0; i < tuplets.length; i++) {
-      const tuplet = tuplets[i];
-      actualNotes *= tuplet.numNotes;
-      normalNotes *= tuplet.notesOccupied;
-    }
+  static tupletTime(noteElement: Element, timing: XmlNoteTiming) {
     const nn = XmlHelpers.createTextElementChild;
-    const obj = {
-      actualNotes: actualNotes, normalNotes: normalNotes
-    };
     const timeModification = nn(noteElement, 'time-modification', null, '');
-    nn(timeModification, 'actual-notes', obj, 'actualNotes');
-    nn(timeModification, 'normal-notes', obj, 'normalNotes');
+    nn(timeModification, 'actual-notes', { actualNotes: timing.actualNotes.toString() }, 'actualNotes');
+    nn(timeModification, 'normal-notes', { normalNotes: timing.normalNotes.toString() }, 'normalNotes');
+    if (timing.normalType) {
+      nn(timeModification, 'normal-type', timing.normalType, '');
+    }
   }
+  /**
+   * /score-partwise/measure/note/notations/tuplet
+   * The bracket of each tuplet that starts or stops on the note.  A tuplet shows numNotes notes of
+   * its stem value in the time of totalTicks / stemTicks of them.
+   */
   static tupletNotation(notationsElement: Element, note: SmoNote, measure: SmoMeasure, smoState: SmoState) {
     const tuplets: SmoTuplet[] = SmoTupletTree.getTupletHierarchyForNoteIndex(measure.tupletTrees, smoState.voiceIndex - 1, smoState.voiceTickIndex);
+    const nn = XmlHelpers.createTextElementChild;
     for (let i = 0; i < tuplets.length; i++) {
       const tuplet: SmoTuplet = tuplets[i];
-      const nn = XmlHelpers.createTextElementChild;
-
       if (tuplet.startIndex === smoState.voiceTickIndex) {//START
         const tupletElement = nn(notationsElement, 'tuplet', null, '');
         smoState.currentTupletLevel++;
         XmlHelpers.createAttributes(tupletElement, {
-          number: smoState.currentTupletLevel, type: 'start'
+          number: smoState.currentTupletLevel, type: 'start', bracket: tuplet.bracketed ? 'yes' : 'no'
         });
-
-        const tupletType = XmlHelpers.ticksToNoteTypeMap[tuplet.stemTicks];
-
+        const tupletType = XmlHelpers.ticksToNoteTypeMap[tuplet.stemTicks] ?? XmlHelpers.closestStemType(tuplet.stemTicks);
+        const normal = SmoToXml.tupletNormal(tuplet);
         const tupletActual = nn(tupletElement, 'tuplet-actual', null, '');
-        nn(tupletActual, 'tuplet-number', tuplet, 'numNotes');
+        nn(tupletActual, 'tuplet-number', (tuplet.numNotes * normal.den).toString(), '');
         nn(tupletActual, 'tuplet-type', tupletType, '');
-
         const tupletNormal = nn(tupletElement, 'tuplet-normal', null, '');
-        nn(tupletNormal, 'tuplet-number', tuplet, 'notesOccupied');
+        nn(tupletNormal, 'tuplet-number', normal.num.toString(), '');
         nn(tupletNormal, 'tuplet-type', tupletType, '');
-      } else if (tuplet.endIndex === smoState.voiceTickIndex) {//STOP
+      }
+    }
+    // stops are written inner tuplet first
+    for (let i = tuplets.length - 1; i >= 0; i--) {
+      const tuplet: SmoTuplet = tuplets[i];
+      if (tuplet.endIndex === smoState.voiceTickIndex && smoState.currentTupletLevel > 0) {//STOP
         const tupletElement = nn(notationsElement, 'tuplet', null, '');
         XmlHelpers.createAttributes(tupletElement, {
           number: smoState.currentTupletLevel, type: 'stop'
@@ -668,18 +856,11 @@ export class SmoToXml {
         nn(tempoElement, 'words', { words: tempoText }, 'words');
       } else if (tempo.tempoMode === SmoTempo.tempoModes.customMode || tempo.tempoMode === SmoTempo.tempoModes.durationMode) {
         const metronomeElement = nn(tempoElement, 'metronome', null, '');
-        let durationType = 'quarter';
-        let dotType = false;
-        if (tempo.bpm >= 8192) {
-          durationType = 'half';
-        } else if (tempo.bpm < 4096) {
-          durationType = 'eighth';
-        }
-        if (tempo.bpm === 6144 || tempo.bpm === 12288 || tempo.bpm === 3072) {
-          dotType = true;
-        }
+        // the beat is the tempo's beat duration: a dotted quarter in 6/8
+        const durationType = XmlHelpers.closestStemType(tempo.beatDuration) ?? 'quarter';
+        const beatDots = SmoMusic.smoTicksToVexDots(tempo.beatDuration);
         nn(metronomeElement, 'beat-unit', { beatUnit: durationType}, 'beatUnit');
-        if (dotType) {
+        for (let dd = 0; dd < beatDots; ++dd) {
           nn(metronomeElement, 'beat-unit-dot', null, '');
         }
         nn(metronomeElement, 'per-minute', { tempo }, 'bpm');
@@ -705,11 +886,18 @@ export class SmoToXml {
     const endWedge = staff.modifiers.find((mod) =>
       SmoSelector.sameNote(mod.endSelector, selector) &&
       (mod.attrs.type === 'SmoStaffHairpin')) as SmoStaffHairpin;
+    // in a part with two staves, a direction says which staff it belongs to
+    const directionStaff = (direction: Element) => {
+      if (smoState.partStaves.length > 1) {
+        nn(direction, 'staff', { staffIx: smoState.staffPartIx + 1 }, 'staffIx');
+      }
+    };
     if (endWedge && !beforeNote) {
       const wedgeDirection = nn(measureElement, 'direction', null, '');
       const dtype = nn(wedgeDirection, 'direction-type', null, '');
       const wedgeElement = nn(dtype, 'wedge', null, '');
       XmlHelpers.createAttributes(wedgeElement, { type: 'stop', spread: '20' });
+      directionStaff(wedgeDirection);
     }
     if (startWedge && beforeNote) {
       const wedgeDirection = nn(measureElement, 'direction', null, '');
@@ -718,9 +906,12 @@ export class SmoToXml {
       const wedgeType = startWedge.hairpinType === SmoStaffHairpin.types.CRESCENDO ?
         'crescendo' : 'diminuendo';
       XmlHelpers.createAttributes(wedgeElement, { type: wedgeType });
+      directionStaff(wedgeDirection);
     }
     if (addDirection) {
       measureElement.appendChild(directionElement);
+      // the staff comes before the sound element
+      directionStaff(directionElement);
       directionChildren.forEach((el) => {
         directionElement.appendChild(el);
       })
@@ -764,16 +955,87 @@ export class SmoToXml {
    * @param measureElement 
    * @param smoState 
    */
+  /**
+   * /score-partwise/measure/note/accidental
+   * Only a courtesy accidental is written; a reader works out the others from the key and the
+   * alter of the pitch.
+   */
+  static accidental(pitch: Pitch, noteElement: Element) {
+    if (!pitch.cautionary) {
+      return;
+    }
+    const names: Record<string, string> = {
+      'bb': 'flat-flat', 'b': 'flat', 'n': 'natural', '#': 'sharp', '##': 'double-sharp'
+    };
+    const name = names[pitch.accidental] ?? 'natural';
+    const accidentalElement = XmlHelpers.createTextElementChild(noteElement, 'accidental', name, '');
+    XmlHelpers.createAttributes(accidentalElement, { cautionary: 'yes' });
+  }
+  /**
+   * /score-partwise/measure/note/grace
+   * The grace notes of a note come before it, and take no time.
+   */
+  static graceNotes(measureElement: Element, note: SmoNote, smoState: SmoState) {
+    const nn = XmlHelpers.createTextElementChild;
+    const graceNotes = note.getGraceNotes();
+    graceNotes.forEach((graceNote, graceIx) => {
+      const ticks = graceNote.tickCount();
+      const type = XmlHelpers.closestStemType(ticks);
+      graceNote.pitches.forEach((pitch, pitchIx) => {
+        const noteElement = nn(measureElement, 'note', null, '');
+        const graceElement = nn(noteElement, 'grace', null, '');
+        if (graceNote.slash) {
+          XmlHelpers.createAttributes(graceElement, { slash: 'yes' });
+        }
+        if (pitchIx > 0) {
+          nn(noteElement, 'chord', null, '');
+        }
+        SmoToXml.pitch(pitch, noteElement);
+        nn(noteElement, 'voice', { voice: smoState.voiceIndex }, 'voice');
+        nn(noteElement, 'type', type, '');
+        for (let j = 0; j < graceNote.dots; ++j) {
+          nn(noteElement, 'dot', null, '');
+        }
+        SmoToXml.accidental(pitch, noteElement);
+        if (smoState.partStaves.length > 1) {
+          nn(noteElement, 'staff', { staffIx: smoState.staffPartIx + 1 }, 'staffIx');
+        }
+        // several eighth grace notes, or shorter, share a beam
+        if (pitchIx === 0 && graceNotes.length > 1 && ticks <= 2048) {
+          const beamType = graceIx === 0 ? 'begin' : (graceIx === graceNotes.length - 1 ? 'end' : 'continue');
+          const beamElement = nn(noteElement, 'beam', beamType, '');
+          XmlHelpers.createAttributes(beamElement, { number: 1 });
+        }
+      });
+    });
+  }
+  /**
+   * /score-partwise/measure/note
+   * One note element for each pitch of the note; the pitches after the first are the chord.
+   * @param measureElement 
+   * @param measure 
+   * @param note 
+   * @param smoState 
+   */
   static note(measureElement: Element, measure: SmoMeasure, note: SmoNote, smoState: SmoState) {
     const nn = XmlHelpers.createTextElementChild;
     let i = 0;
+    SmoToXml.graceNotes(measureElement, note, smoState);
+    const timing = SmoToXml.noteTiming(note, measure, smoState.voiceIndex - 1, smoState.voiceTickIndex);
+    const duration = SmoToXml.durationInDivisions(timing.duration, smoState.divisions);
+    const tuplet = SmoTupletTree.getTupletForNoteIndex(measure.tupletTrees, smoState.voiceIndex - 1, smoState.voiceTickIndex);
+    // the note takes its time once, not once for each pitch of a chord
+    smoState.measureTicks += note.tickCount;
+    smoState.measureDuration += duration;
     for (i = 0; i < note.pitches.length; ++i) {
       let j = 0;
       const noteElement = nn(measureElement, 'note', null, '');
       const isChord = i > 0;
+      if (note.isHidden()) {
+        XmlHelpers.createAttributes(noteElement, { 'print-object': 'no' });
+      }
       if (isChord) {
         nn(noteElement, 'chord', null, '');
-      } else {
       }
       if (note.isRest()) {
         const restElement = nn(noteElement, 'rest', null, '');
@@ -783,26 +1045,20 @@ export class SmoToXml {
       } else {
         SmoToXml.pitch(note.pitches[i], noteElement);
       }
-      const duration = note.tickCount;
-      smoState.measureTicks += duration;
-      const tuplet = SmoTupletTree.getTupletForNoteIndex(measure.tupletTrees, smoState.voiceIndex - 1, smoState.voiceTickIndex);
       nn(noteElement, 'duration', { duration }, 'duration');
       SmoToXml.tie(noteElement, smoState);
       nn(noteElement, 'voice', { voice: smoState.voiceIndex }, 'voice');
-      let typeTickCount = note.stemTicks;
-      // if (tuplet) {
-      // typeTickCount = tuplet.stemTicks;
-      // }
-      nn(noteElement, 'type', { type: XmlHelpers.closestStemType(typeTickCount) },
-        'type');
-      const dots = SmoMusic.smoTicksToVexDots(note.tickCount);
-      for (j = 0; j < dots; ++j) {
+      nn(noteElement, 'type', { type: timing.type }, 'type');
+      for (j = 0; j < timing.dots; ++j) {
         nn(noteElement, 'dot', null, '');
+      }
+      if (!note.isRest()) {
+        SmoToXml.accidental(note.pitches[i], noteElement);
       }
       // time modification (tuplet) comes before notations which have tuplet beaming rules
       // also before stem
       if (tuplet) {
-        SmoToXml.tupletTime(noteElement, note, measure, smoState);
+        SmoToXml.tupletTime(noteElement, timing);
       }
       if (note.flagState === SmoNote.flagStates.up) {
         nn(noteElement, 'stem', { direction: 'up' }, 'direction');
@@ -823,7 +1079,8 @@ export class SmoToXml {
         SmoToXml.slur(notationsElement, smoState);
       }
       SmoToXml.tied(notationsElement, smoState);
-      if (tuplet) {
+      // a chord starts or ends a tuplet once, on its first note
+      if (tuplet && !isChord) {
         SmoToXml.tupletNotation(notationsElement, note, measure, smoState);
       }
       const ornaments = note.getOrnaments();
@@ -924,24 +1181,25 @@ export class SmoToXml {
    * @param smoState 
    * @returns 
    */
-  static clef(attributesElement: Element, smoState: SmoState) {    
+  static clef(attributesElement: Element, smoState: SmoState) {
     smoState.partStaves.forEach((staff, staffIx) => {
       const measure = staff.measures[smoState.measureIndex];
-      let prevMeasure: SmoMeasure | null = null;
       let clefChange: Clef | null = null;
-      if (smoState.measureIndex > 0) {
-        prevMeasure = staff.measures[smoState.measureIndex - 1];
-      }
-      if (prevMeasure && prevMeasure.clef !== measure.clef) {
-        clefChange = measure.clef;
-      }
-      // both clefs are defined in the first measure one time.
-      if (smoState.measureIndex === 0 && smoState.staffPartIx === 0) {
-        clefChange = measure.clef;
+      if (smoState.measureIndex === 0) {
+        // all the part's clefs are given once, with the first staff
+        if (smoState.staffPartIx === 0) {
+          clefChange = measure.clef;
+        }
+      } else if (staffIx === smoState.staffPartIx) {
+        // a clef change, with its own staff
+        const prevMeasure = staff.measures[smoState.measureIndex - 1];
+        if (prevMeasure.clef !== measure.clef) {
+          clefChange = measure.clef;
+        }
       }
       if (clefChange) {
         const nn = XmlHelpers.createTextElementChild;
-        const xmlClef = SmoMusic.clefSigns[clefChange];
+        const xmlClef = SmoMusic.clefSigns[clefChange] ?? SmoMusic.clefSigns['treble'];
         const clefElement = nn(attributesElement, 'clef', null, '');
         nn(clefElement, 'sign', xmlClef.sign, 'sign');
         if (typeof(xmlClef.line) !== 'undefined') {
@@ -950,7 +1208,9 @@ export class SmoToXml {
         if (typeof(xmlClef.octave) !== 'undefined') {
           nn(clefElement, 'clef-octave-change', xmlClef, 'octave');
         }
-        XmlHelpers.createAttribute(clefElement,  'number', (staffIx + 1).toString());
+        if (smoState.partStaves.length > 1) {
+          XmlHelpers.createAttribute(clefElement,  'number', (staffIx + 1).toString());
+        }
       }
     });
   }
@@ -962,9 +1222,9 @@ export class SmoToXml {
   static attributes(measureElement: Element, measure: SmoMeasure, smoState: SmoState) {
     const nn = XmlHelpers.createTextElementChild;
     const attributesElement = measureElement.ownerDocument.createElement('attributes');
-    if (smoState.divisions < 1) {
-      nn(attributesElement, 'divisions', { divisions: 4096 }, 'divisions');
-      smoState.divisions = 4096;
+    // each part gives its divisions at its start
+    if (smoState.measureIndex === 0 && smoState.staffPartIx === 0) {
+      nn(attributesElement, 'divisions', { divisions: smoState.divisions }, 'divisions');
     }
     SmoToXml.key(attributesElement, measure, smoState);
     SmoToXml.time(attributesElement, smoState);
@@ -973,7 +1233,10 @@ export class SmoToXml {
       SmoToXml.staves(attributesElement, smoState);
     }
     SmoToXml.clef(attributesElement, smoState);
-    SmoToXml.transpose(attributesElement, smoState);
+    // transposition is for the whole part
+    if (smoState.staffPartIx === 0) {
+      SmoToXml.transpose(attributesElement, smoState);
+    }
     if (attributesElement.children.length > 0) {
       // don't add an empty attributes element
       measureElement.appendChild(attributesElement);
@@ -991,6 +1254,17 @@ export class SmoToXml {
    * @param smoState 
    * @returns 
    */
+  /**
+   * The diatonic steps of a transposition of some semitones, for the commonly used intervals: a Bb
+   * instrument sounds a major second (2 semitones, 1 step) below its written pitch, an Eb alto saxophone
+   * a major sixth (9 semitones, 5 steps).  The tritone is an augmented fourth.
+   */
+  static diatonicSteps(semitones: number): number {
+    const steps = [0, 1, 1, 2, 2, 3, 3, 4, 5, 5, 6, 6];
+    const sign = semitones < 0 ? -1 : 1;
+    const abs = Math.abs(semitones);
+    return sign * (steps[abs % 12] + 7 * Math.floor(abs / 12));
+  }
   static transpose(attributesElement: Element, smoState: SmoState) {
     const staff = smoState.partStaves[smoState.staffPartIx];
     const measure = staff.measures[smoState.measureIndex];
@@ -998,8 +1272,16 @@ export class SmoToXml {
       smoState.transposeOffset = measure.transposeIndex;
       const nn = XmlHelpers.createTextElementChild;
       const xposeElement = nn(attributesElement, 'transpose', null, '');
-      const offset = (measure.transposeIndex * -1).toString();;
-      nn(xposeElement, 'chromatic', { offset: offset }, 'offset');
+      // the written pitch is transposeIndex semitones above the sounding pitch.  Readers like Finale
+      // spell the sounding pitches from the diatonic steps.  More than an octave is an octave change.
+      const semitones = measure.transposeIndex * -1;
+      const octaves = Math.trunc(semitones / 12);
+      const within = semitones - 12 * octaves;
+      nn(xposeElement, 'diatonic', { steps: SmoToXml.diatonicSteps(within).toString() }, 'steps');
+      nn(xposeElement, 'chromatic', { offset: within.toString() }, 'offset');
+      if (octaves !== 0) {
+        nn(xposeElement, 'octave-change', { octaves: octaves.toString() }, 'octaves');
+      }
     }
   }
 }

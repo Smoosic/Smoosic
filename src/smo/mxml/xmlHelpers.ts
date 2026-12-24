@@ -114,7 +114,9 @@ export class XmlHelpers {
   // ### closestStemType
   // smo infers the stem type from the duration, but other applications don't
   static closestStemType(ticks: number) {
-    const nticks = SmoMusic.closestDurationTickLtEq(ticks);
+    // a rest longer than a breve (a long measure) or shorter than the shortest note still needs a type
+    const clamped = Math.min(Math.max(ticks, SmoMusic.lowestDuration), SmoMusic.highestDuration);
+    const nticks = SmoMusic.closestDurationTickLtEq(clamped);
     // closestBeamDuration returns the rounded-up beam length for dotted rhythm and tuplets, 
     // we want the actual stem that's used so cut it in 1/2
     const beamDuration = SmoMusic.closestBeamDuration(nticks);
@@ -152,6 +154,25 @@ export class XmlHelpers {
   // ### createRootElement
   // Create score-partwise document with prelude
   // https://bugzilla.mozilla.org/show_bug.cgi?id=318086
+  /**
+   * The document type of a partwise MusicXML 3.1 score, as Finale writes it
+   */
+  static readonly doctypePublic: string = '-//Recordare//DTD MusicXML 3.1 Partwise//EN';
+  static readonly doctypeSystem: string = 'http://www.musicxml.org/dtds/partwise.dtd';
+  /**
+   * The same score with the XML declaration and the MusicXML document type in front of it.
+   * Formatting the document (an XSLT transform) leaves the document type out.
+   * @param doc a score-partwise document
+   */
+  static withDocumentType(doc: Document): XMLDocument {
+    const doctype = document.implementation.createDocumentType('score-partwise',
+      XmlHelpers.doctypePublic, XmlHelpers.doctypeSystem);
+    const rv = document.implementation.createDocument('', '', doctype);
+    rv.appendChild(rv.importNode(doc.documentElement, true));
+    const piElement = rv.createProcessingInstruction('xml', 'version="1.0" encoding="UTF-8"');
+    rv.insertBefore(piElement, rv.firstChild);
+    return rv;
+  }
   static createRootElement() {
     const doc = document.implementation.createDocument('', '', null);
     const rootElem = doc.createElement('score-partwise');
@@ -331,7 +352,14 @@ export class XmlHelpers {
     const letter: PitchLetter = XmlHelpers.getTextFromElement(noteNode, 'step', defaultPitch.letter).toLowerCase() as PitchLetter;
     const octave = XmlHelpers.getNumberFromElement(noteNode, 'octave', defaultPitch.octave);
     const xaccidental = XmlHelpers.getNumberFromElement(noteNode, 'alter', 0);
-    return { letter, accidental: accidentals[xaccidental + 2], octave };
+    const pitch: Pitch = { letter, accidental: accidentals[xaccidental + 2], octave };
+    // a courtesy accidental: cautionary, or in parentheses
+    const accidentalNode = XmlHelpers.getChildrenFromPath(noteNode, ['accidental'])[0];
+    if (accidentalNode && (accidentalNode.getAttribute('cautionary') === 'yes' ||
+      accidentalNode.getAttribute('parentheses') === 'yes')) {
+      pitch.cautionary = true;
+    }
+    return pitch;
   }
   static isGrace(noteNode: Element) {
     const path = XmlHelpers.getChildrenFromPath(noteNode, ['grace']);
@@ -359,12 +387,23 @@ export class XmlHelpers {
     }
     return def;
   }
+  /**
+   * The written value of a note in ticks: its type and its dots.  A dotted quarter is 6144, whatever
+   * its duration in a tuplet.
+   * @param noteNode a note element
+   * @param def the value when the note has no type
+   */
+  static writtenTicksFromType(noteNode: Element, def: number): number {
+    const typeTicks = XmlHelpers.durationFromType(noteNode, def);
+    const dots = XmlHelpers.getChildrenFromPath(noteNode, ['dot']).length;
+    return typeTicks * (2 - Math.pow(2, -dots));
+  }
   // ### durationFromNode
   // the true duration value, used to handle forward/backward
   static durationFromNode(noteNode: Element, def: number) {
     const durationNodes = [...noteNode.getElementsByTagName('duration')];
     if (durationNodes.length && durationNodes[0].textContent) {
-      const duration = parseInt(durationNodes[0].textContent, 10);
+      const duration = parseFloat(durationNodes[0].textContent);
       return duration;
     }
     return def;
@@ -376,7 +415,7 @@ export class XmlHelpers {
     // different ways to declare note duration - from type is the graphical
     // type, SMO uses ticks for everything
     if (durationNodes.length && durationNodes[0].textContent) {
-      rv.duration = parseInt(durationNodes[0].textContent, 10);
+      rv.duration = parseFloat(durationNodes[0].textContent);
       rv.tickCount = 4096 * (rv.duration / divisions);
     } else {
       rv.tickCount = XmlHelpers.durationFromType(noteNode, def);
@@ -503,10 +542,12 @@ export class XmlHelpers {
             }
           }
           if (tupletActual && tupletNormal) {
+            // notesOccupied counts notes of the actual type: 3 eighths in the time of 1 quarter
+            // occupy 2 eighths
             const xmlTupletData: XmlTupletData = {
               stemTicks: tupletActual.tupletType,
               numNotes: tupletActual.tupletNumber,
-              notesOccupied: (tupletActual.tupletType / tupletNormal.tupletType) * tupletNormal.tupletNumber
+              notesOccupied: (tupletNormal.tupletType / tupletActual.tupletType) * tupletNormal.tupletNumber
             };
             xmlTupletType.data = xmlTupletData;
           } else if (timeModification) {
