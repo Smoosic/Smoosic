@@ -5,7 +5,49 @@ import { SuiDialogParams, InstallDialog } from './dialog';
 import { replaceVueRoot, modalContainerId } from '../common';
 import { SmoSelector } from '../../smo/xform/selections';
 import { SuiScoreViewOperations } from '../../render/sui/scoreViewOperations';
+import { boxAround, topClearOf } from '../../render/sui/graceSelection';
 import graceNotes from '../components/dialogs/graceNotes.vue';
+
+/** the space left between the dialog and the bar it is moved away from */
+const dialogGap = 12;
+/** a dialog is put in the middle of the page a moment after it is mounted (Draggable): look after that */
+const placedAfter = 30;
+
+/**
+ * A dialog opens in the middle of the page.  When the grace notes it is for are there, it lies over
+ * them: the pitch that was clicked to open it can't be seen, or clicked again to close it.  Then the
+ * dialog is moved under the bar they are in, or above it when there is no room under it.
+ * @param rootId the id of the element the dialog is mounted in
+ */
+const keepGraceNotesInView = (view: SuiScoreViewOperations, rootId: string) => {
+  const current = view.tracker.getSelectedGraceIndices();
+  const dialog = document.getElementById(`attr-modal-dialog-${rootId}`);
+  const note = current?.selection.note;
+  const bar = current?.selection.measure.svg.logicalBox;
+  if (!dialog || !note || !bar) {
+    return;
+  }
+  // across, the note with its grace notes; down, the whole height of their bar
+  const across = boxAround([note.logicalBox, ...note.graceNotes.map((gg) => gg.logicalBox)]);
+  if (!across) {
+    return;
+  }
+  const pageMap = view.renderer.pageMap;
+  const scroll = view.tracker.scroller.scrollState;
+  const notes = pageMap.svgToClient(across);
+  const measure = pageMap.svgToClient(bar);
+  const keep = { x: notes.x - scroll.x, y: measure.y - scroll.y, width: notes.width, height: measure.height };
+  const rect = dialog.getBoundingClientRect();
+  const area = view.tracker.scroller.selector.getBoundingClientRect();
+  const top = topClearOf({ x: rect.left, y: rect.top, width: rect.width, height: rect.height }, keep, area.top, area.bottom, dialogGap);
+  if (top === null) {
+    return;
+  }
+  // The dialog's top counts from the element it is positioned in.  Dragging it afterwards places
+  // it by the mouse, as before.
+  const origin = dialog.offsetParent ? dialog.offsetParent.getBoundingClientRect().top : 0;
+  dialog.style.top = `${top - origin}px`;
+}
 
 /**
  * What the grace note dialog shows: which buttons are enabled
@@ -198,6 +240,8 @@ export const SuiGraceNoteDialog = async (parameters: SuiDialogParams) => {
     // another dialog took its place: the selection stays as it is, with no pitch selected, so the
     // next key doesn't open this dialog again
     replacedCb: () => { SuiGraceNoteMode.session = null; view.tracker.setGracePitchIndex(-1); }
+  }).then(() => {
+    window.setTimeout(() => keepGraceNotesInView(view, rootId), placedAfter);
   });
   // InstallDialog sets appParams.commitCb to its own close, which also unmounts the dialog
   session.close = async () => {

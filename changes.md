@@ -1,6 +1,11 @@
 <sub>[Github site](https://github.com/smoosic) | [change notes](https://smoosic.github.io//Smoosic/changes.html) | [application](https://smoosic.github.io//Smoosic/release/html/smoosic.html)<sub> 
 
 
+## 12-26-2026
+The Grace Notes dialog keeps clear of the grace notes it is for.
+
+* **Fixed.** A dialog opens in the middle of the page. When the note with the selected grace note was there, the Grace Notes dialog lay over it: the pitch that was clicked to open the dialog could not be seen, or clicked again to close it. The dialog is now moved under the bar of that note, or above it when there is no room under it. It moves up or down only, and only when it would lie over the note or its grace notes.
+
 ## 12-25-2026
 The Grace Notes dialog opens when a pitch of a grace note is selected, not when a grace note is.
 
