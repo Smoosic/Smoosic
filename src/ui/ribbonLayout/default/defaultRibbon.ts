@@ -277,7 +277,7 @@ export class defaultRibbonLayout {
       leftText: 'Text',
       rightText: 'Alt-x',
       hotKey: 'x',
-      icon: 'titles',
+      icon: 'title',
       classes: 'mi',
       action: 'menu',
       ctor: 'SuiTextMenu',
