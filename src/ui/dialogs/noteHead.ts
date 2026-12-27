@@ -173,9 +173,9 @@ export const SuiNoteHeadDialog = (parameters: SuiDialogParams) => {
       icon: 'icon-bravura icon-noteheadDiamondBlack',
       callback: headsCb,
       label: 'Diamond',
-      id: 'D',
+      id: 'H',
       group: 'shapes',
-      state: testSelectionState(matchesNoteHeadFcn('D'))
+      state: testSelectionState((note) => matchesNoteHeadFcn('H')(note) || matchesNoteHeadFcn('D')(note))
     }, {
       classes: '',
       icon: 'icon-bravura icon-noteheadSquareBlack',

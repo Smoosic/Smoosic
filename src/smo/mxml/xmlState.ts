@@ -216,6 +216,11 @@ export class XmlState {
   rehearsalMarks: Record<number, string> = {};
   parts: Record<string, SmoPartInfo> = {};  
   openPartGroup: XmlPartGroup | null = null;
+  /**
+   * The staves of the part in slash notation (measure-style/slash), by staff index from 0; -1
+   * means every staff of the part
+   */
+  slashStaves: Record<number, boolean> = {};
   // Initialize things that persist throughout a staff
   // likc hairpins and slurs
   initializeForPart() {
@@ -231,7 +236,12 @@ export class XmlState {
     this.instrumentMap = {};
     this.partId = '';
     this.clefInfo = [];
+    this.slashStaves = {};
     this.formattingManager = new SmoFormattingManager(SmoFormattingManager.defaults);
+  }
+  /** true if the notes of this staff of the part show as slashes */
+  isSlashStaff(staffIndex: number): boolean {
+    return this.slashStaves[staffIndex] ?? this.slashStaves[-1] ?? false;
   }
   // ### initializeForMeasure
   // reset state for a new measure:  beam groups, tuplets
