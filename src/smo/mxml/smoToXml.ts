@@ -1027,7 +1027,12 @@ export class SmoToXml {
     // the note takes its time once, not once for each pitch of a chord
     smoState.measureTicks += note.tickCount;
     smoState.measureDuration += duration;
-    for (i = 0; i < note.pitches.length; ++i) {
+    // a slash shows the rhythm only: one head on the middle line of the staff, without a stem
+    const isSlash = note.isSlash();
+    const pitchCount = isSlash ? 1 : note.pitches.length;
+    const headStemTicks = XmlHelpers.noteTypesToSmoMap[timing.type] ?? note.stemTicks;
+    const noteHead = isSlash ? { value: 'slash' } : XmlHelpers.noteHeadToXml(note.noteHead, headStemTicks);
+    for (i = 0; i < pitchCount; ++i) {
       let j = 0;
       const noteElement = nn(measureElement, 'note', null, '');
       const isChord = i > 0;
@@ -1042,6 +1047,8 @@ export class SmoToXml {
         const step = { letter: note.pitches[i].letter.toUpperCase() };
         nn(restElement, 'display-step', step, 'letter');
         nn(restElement, 'display-octave', { ...note.pitches[i] }, 'octave');
+      } else if (isSlash) {
+        SmoToXml.pitch(SmoMeasure.defaultPitchForClef[measure.clef] ?? note.pitches[0], noteElement);
       } else {
         SmoToXml.pitch(note.pitches[i], noteElement);
       }
@@ -1052,7 +1059,7 @@ export class SmoToXml {
       for (j = 0; j < timing.dots; ++j) {
         nn(noteElement, 'dot', null, '');
       }
-      if (!note.isRest()) {
+      if (note.noteType === 'n') {
         SmoToXml.accidental(note.pitches[i], noteElement);
       }
       // time modification (tuplet) comes before notations which have tuplet beaming rules
@@ -1060,11 +1067,18 @@ export class SmoToXml {
       if (tuplet) {
         SmoToXml.tupletTime(noteElement, timing);
       }
-      if (note.flagState === SmoNote.flagStates.up) {
+      if (isSlash) {
+        nn(noteElement, 'stem', { direction: 'none' }, 'direction');
+      } else if (note.flagState === SmoNote.flagStates.up) {
         nn(noteElement, 'stem', { direction: 'up' }, 'direction');
-      }
-      if (note.flagState === SmoNote.flagStates.down) {
+      } else if (note.flagState === SmoNote.flagStates.down) {
         nn(noteElement, 'stem', { direction: 'down' }, 'direction');
+      }
+      if (noteHead && !note.isRest()) {
+        const headElement = nn(noteElement, 'notehead', noteHead, 'value');
+        if (noteHead.filled) {
+          XmlHelpers.createAttributes(headElement, { filled: noteHead.filled });
+        }
       }
       // stupid musicxml requires beam to be last.
       const notationsElement = noteElement.ownerDocument.createElement('notations');

@@ -414,7 +414,10 @@ export class SmoMusic {
    */
   static smoPitchesToVexKeys(pitchAr: Pitch[], keyOffset: number, noteHead: string | null): string[] {
     const noopFunc = keyOffset > 0 ? 'addSharps' : 'addFlats';
-
+    // the note head dialog once stored diamond heads as 'D', which VexFlow draws as a normal head
+    if (noteHead === 'D') {
+      noteHead = 'H';
+    }
     const rv: string[] = [];
     pitchAr.forEach((pitch) => {
       rv.push(SmoMusic.pitchToVexKey(SmoMusic[noopFunc](pitch, keyOffset), noteHead));

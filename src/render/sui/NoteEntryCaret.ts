@@ -144,10 +144,26 @@ export class NoteEntryCaret {
 		this.voice = selection.selector.voice;
 		this.vexNoteAbsoluteX = targetVexNote.getAbsoluteX();
     // console.log(`Setting selection. Absolute X: ${this.vexNoteAbsoluteX}, Grace note: ${!!graceNote}`);
-		this.vexNoteHeadWidth = targetVexNote.getMetrics().glyphWidth!;
+		this.vexNoteHeadWidth = NoteEntryCaret._headWidth(targetVexNote);
 		this.vexNoteXShift = targetVexNote.getXShift();
 		this._calculateDisplacedHeadPosition();
 		this._calculateTrackingLimits();
+	}
+
+	/**
+	 * The width of the caret: the note head's.  A slash (a VexFlow GlyphNote) has no note head
+	 * metrics, so it is the width of the slash VexFlow drew.
+	 */
+	private static _headWidth(vexNote: Note | GraceNote): number {
+		const glyphWidth = vexNote.getMetrics().glyphWidth;
+		if (glyphWidth) {
+			return glyphWidth;
+		}
+		try {
+			return vexNote.getBoundingBox().getW();
+		} catch (e) {
+			return 0;
+		}
 	}
 
 	/**

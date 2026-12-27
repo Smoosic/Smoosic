@@ -539,6 +539,20 @@ export class XmlToSmo {
       xmlState.timeSignature = '' + num + '/' + den;
     }
 
+    // slash notation: the notes that follow show their rhythm only, until a stop
+    XmlHelpers.getChildrenFromPath(attributesNode, ['measure-style']).forEach((styleNode) => {
+      const slashNode = XmlHelpers.getChildrenFromPath(styleNode, ['slash'])[0];
+      if (!slashNode) {
+        return;
+      }
+      const start = slashNode.getAttribute('type') === 'start';
+      const numberText = styleNode.getAttribute('number');
+      if (numberText) {
+        xmlState.slashStaves[parseInt(numberText, 10) - 1] = start;
+      } else {
+        xmlState.slashStaves = start ? { [-1]: true } : {};
+      }
+    });
     const clefNodes = XmlHelpers.getChildrenFromPath(attributesNode, ['clef']);
     if (clefNodes.length) {
       // We expect the number of clefs to equal the number of staves in each measure
@@ -692,6 +706,9 @@ export class XmlToSmo {
     // a tuplet made in Smoosic do; for other notes, SmoNote uses the duration.
     const stemTicks = XmlHelpers.writtenTicksFromType(noteElement, tickCount);
     const inTuplet = XmlHelpers.getTimeModificationType(noteElement) !== null;
+    const isSlash = noteType === 'n' &&
+      (XmlHelpers.isSlashNoteHead(noteElement) || xmlState.isSlashStaff(staffIndex));
+    const noteHead = noteType === 'n' ? XmlHelpers.noteHeadFromXml(noteElement, stemTicks) : '';
     if (chordNode.length === 0) {
       xmlState.staffArray[staffIndex].voices[voiceIndex].ticksUsed += tickCount;
     }
@@ -710,11 +727,16 @@ export class XmlToSmo {
       if (chordNode.length) {
         // If this is a note in a chord, just add the pitch to previous note.
         xmlState.previousNote.pitches.push(pitch);
+        // Smoosic has one head for the chord; take it from whichever note of the chord has one
+        if (noteHead && (!xmlState.previousNote.noteHead || xmlState.previousNote.noteHead === 'n')) {
+          xmlState.previousNote.noteHead = noteHead;
+        }
         xmlState.updateTieStates(tieInfos);
       } else {
         // Create a new note
         const noteData: SmoNoteParams = SmoNote.defaults;
-        noteData.noteType = noteType;
+        noteData.noteType = isSlash ? '/' : noteType;
+        noteData.noteHead = noteHead || noteData.noteHead;
         noteData.pitches = [pitch];
         // If this is a non-grace note, add any grace notes to the note since SMO
         // treats them as note modifiers

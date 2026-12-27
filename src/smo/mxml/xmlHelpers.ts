@@ -111,6 +111,91 @@ export class XmlHelpers {
   static get ticksToNoteTypeMap(): Record<number, string> {
     return XmlHelpers._ticksToNoteTypeMap;
   }
+  /**
+   * The MusicXML notehead for each VexFlow notehead code Smoosic stores in SmoNote.noteHead.
+   * Codes ending in a digit draw the same head for every duration: 0 and 1 hollow, 2 and 3 filled.
+   */
+  static readonly noteHeadToXmlMap: Record<string, string> = {
+    X: 'x', M: 'x', X0: 'x', X1: 'x', X2: 'x', X3: 'circle-x', CX: 'circle-x', CI: 'circled',
+    TU: 'triangle', T0: 'triangle', T1: 'triangle', T2: 'triangle', T3: 'triangle',
+    TD: 'inverted triangle',
+    D: 'diamond', H: 'diamond', DI: 'diamond', D0: 'diamond', D1: 'diamond', D2: 'diamond', D3: 'diamond',
+    SQ: 'square', S1: 'square', S2: 'square', R1: 'square', R2: 'square',
+    S: 'slash', SF: 'slashed', SB: 'back slashed',
+    DO: 'do', RE: 're', MI: 'mi', FA: 'fa', FAUP: 'fa up', SO: 'so', LA: 'la', TI: 'ti'
+  };
+  /** The codes that draw a filled head whatever the note's value */
+  static readonly filledNoteHeads: string[] = ['X2', 'X3', 'T2', 'T3', 'D2', 'D3', 'S2',
+    'DO', 'RE', 'MI', 'FA', 'FAUP', 'SO', 'LA', 'TI'];
+  /** The codes that draw a hollow head whatever the note's value */
+  static readonly hollowNoteHeads: string[] = ['X0', 'X1', 'T0', 'T1', 'D0', 'D1', 'S1', 'R1', 'R2'];
+  /**
+   * For a MusicXML notehead, the code that draws it for any value, and the codes that draw it hollow
+   * or filled whatever the value, used when the file's `filled` attribute says otherwise.
+   */
+  static readonly xmlToNoteHeadMap: Record<string, { code: string, hollow?: string, filled?: string }> = {
+    'x': { code: 'X', hollow: 'X1', filled: 'X2' },
+    'cross': { code: 'X', hollow: 'X1', filled: 'X2' },
+    'circle-x': { code: 'CX' },
+    'circled': { code: 'CI' },
+    'triangle': { code: 'TU', hollow: 'T1', filled: 'T2' },
+    'inverted triangle': { code: 'TD' },
+    'diamond': { code: 'H', hollow: 'D1', filled: 'D2' },
+    'square': { code: 'SQ', hollow: 'S1', filled: 'S2' },
+    'rectangle': { code: 'SQ', hollow: 'S1', filled: 'S2' },
+    'slashed': { code: 'SF' },
+    'back slashed': { code: 'SB' },
+    'do': { code: 'DO' }, 're': { code: 'RE' }, 'mi': { code: 'MI' }, 'fa': { code: 'FA' },
+    'fa up': { code: 'FAUP' }, 'so': { code: 'SO' }, 'la': { code: 'LA' }, 'ti': { code: 'TI' }
+  };
+  /**
+   * The MusicXML notehead for a note's head code and written value (stem ticks), or null for a
+   * normal head.  `filled` is given only when the head is not filled the usual way, which is
+   * hollow for half notes and longer.
+   */
+  static noteHeadToXml(noteHead: string, stemTicks: number): { value: string, filled?: 'yes' | 'no' } | null {
+    const code = (noteHead ?? '').toUpperCase();
+    const value = XmlHelpers.noteHeadToXmlMap[code];
+    if (!value) {
+      return null;
+    }
+    const hollowByDefault = stemTicks >= 8192;
+    if (hollowByDefault && XmlHelpers.filledNoteHeads.includes(code)) {
+      return { value, filled: 'yes' };
+    }
+    if (!hollowByDefault && XmlHelpers.hollowNoteHeads.includes(code)) {
+      return { value, filled: 'no' };
+    }
+    return { value };
+  }
+  /**
+   * The head code for a note's MusicXML notehead element, '' for a normal head or one Smoosic
+   * can't draw.  A slash head is a slash note (noteType '/'), not a head code.
+   */
+  static noteHeadFromXml(noteElement: Element, stemTicks: number): string {
+    const headNode = XmlHelpers.getChildrenFromPath(noteElement, ['notehead'])[0];
+    if (!headNode) {
+      return '';
+    }
+    const info = XmlHelpers.xmlToNoteHeadMap[(headNode.textContent ?? '').trim().toLowerCase()];
+    if (!info) {
+      return '';
+    }
+    const hollowByDefault = stemTicks >= 8192;
+    const filled = headNode.getAttribute('filled');
+    if (filled === 'yes' && hollowByDefault && info.filled) {
+      return info.filled;
+    }
+    if (filled === 'no' && !hollowByDefault && info.hollow) {
+      return info.hollow;
+    }
+    return info.code;
+  }
+  /** true if the note's MusicXML notehead is a slash */
+  static isSlashNoteHead(noteElement: Element): boolean {
+    const headNode = XmlHelpers.getChildrenFromPath(noteElement, ['notehead'])[0];
+    return (headNode?.textContent ?? '').trim().toLowerCase() === 'slash';
+  }
   // ### closestStemType
   // smo infers the stem type from the duration, but other applications don't
   static closestStemType(ticks: number) {
