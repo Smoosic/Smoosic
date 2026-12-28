@@ -1,6 +1,11 @@
 <sub>[Github site](https://github.com/smoosic) | [change notes](https://smoosic.github.io//Smoosic/changes.html) | [application](https://smoosic.github.io//Smoosic/release/html/smoosic.html)<sub> 
 
 
+## 12-27-2026
+Debugging VexFlow in its TypeScript.
+
+* **New build command.** `npm run build:vexflow-src` builds Smoosic with VexFlow compiled from the TypeScript in a VexFlow checkout (`../vex5_smoosic`, or the folder `VEXFLOW_SRC` names) instead of from the npm package, so the debugger shows VexFlow's TypeScript.  VexFlow 5's npm package has no source maps, so since the move to VexFlow 5 the debugger had shown only its compiled JavaScript.  A change in the checkout can also be tried in Smoosic before VexFlow releases it.  `npm run build` is unchanged.
+
 ## 12-20-2026
 The note entry caret goes to the grace note that is selected.
 

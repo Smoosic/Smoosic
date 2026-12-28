@@ -100,6 +100,7 @@
     "convert:library": "ts-node -P tests/tsconfig.json tools/convertLibrary.ts",
     "server": "node ./build/index.js",
     "build": "node ./build/build.js",
+    "build:vexflow-src": "node ./build/build.js vexflow-src",
     "types": "node ./build/build.js types",
     "typedoc": "node ./node_modules/typedoc/bin/typedoc"
   },
