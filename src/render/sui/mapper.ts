@@ -407,6 +407,8 @@ export abstract class SuiMapper {
                 // `transform="translate(translateX -translateY)"` moves it (VxSystem._updateAnnotationOffsets).
                 // Shift it by the same translation so logicalBox (used for hit-testing/outlining, e.g.
                 // the annotation drag tool) matches where the annotation actually renders.
+                // A lyric is moved later, when its line is aligned, and its box with it
+                // (VxSystem.updateLyricOffsets).
                 if ((lyricBox || lyricElement) && lyric.parser === SmoLyric.parsers.annotation && lyric.logicalBox) {
                   lyric.logicalBox = SvgHelpers.boxPoints(
                     lyric.logicalBox.x + lyric.translateX, lyric.logicalBox.y - lyric.translateY,

@@ -284,10 +284,12 @@ export class VxSystem {
           }
         });
       });
+      const moved: SmoLyric[] = [];
       lyrics.forEach((lyric) => {
         const dom = this.context.svg.getElementById('vf-' + lyric.attrs.id) as SVGSVGElement;
         if (dom) {
           dom.setAttributeNS('', 'transform', 'translate(' + lyric.adjX + ' ' + lyric.adjY + ')');
+          moved.push(lyric);
           // Keep track of lyrics that are 'dash'
           if (lyric.isDash()) {
             lyricsDash.push(lyric);
@@ -328,6 +330,15 @@ export class VxSystem {
             const text = texts[0];
             text.setAttributeNS('', 'fill', '#fff');
           }
+        }
+      });
+      // Each box is still where VexFlow drew the lyric, which is what the offsets, hyphens and dashes
+      // above are worked out from.  The lyric is shown where its group was moved to, so its box goes
+      // there too: the outline under the mouse, the selection and the lyric dialog's marker use it.
+      moved.forEach((lyric) => {
+        const box = lyric.logicalBox;
+        if (box !== null) {
+          lyric.logicalBox = SvgHelpers.boxPoints(box.x + lyric.adjX, box.y + lyric.adjY, box.width, box.height);
         }
       });
     }
