@@ -69,6 +69,10 @@ function makeConfig({ types = false } = {}) {
             use: ['vue-loader'],
             exclude: /node_modules|types/
           },
+        // The vexflow dependency is the vexflow-debug package, whose JavaScript files have source
+        // maps with the TypeScript embedded.  Read them so smoosic.js.map maps into VexFlow's source.
+        { test: /\.js$/, include: path.resolve(BASE_DIR, 'node_modules', 'vexflow'),
+          enforce: 'pre', use: ['source-map-loader'] },
         { test: /\.css$/, use: ['vue-style-loader', 'css-loader']}]
     },
     plugins: [
