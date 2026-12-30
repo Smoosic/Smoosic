@@ -16,6 +16,8 @@ Smoosic is highly dependent on the [VexFlow engraving library](https://github.co
 
 The npm package has no source maps, so with `npm run build` the debugger shows VexFlow's compiled JavaScript.  `npm run build:vexflow-src` builds Smoosic with VexFlow compiled from the TypeScript in a VexFlow checkout instead, so the debugger shows VexFlow's TypeScript, and a change in the checkout can be tried in Smoosic before VexFlow releases it.  The checkout is `../vex5_smoosic`, next to this one, unless `VEXFLOW_SRC` names another folder.  Smoosic is still type-checked against the npm package, so keep the checkout at the commit the package was built from (the build says when it is not), plus any changes you are trying.
 
+`npm run build` writes `build/smoosic.js` and its source map, `build/smoosic.js.map`, which the browser loads only when its developer tools are open.  `npm run build:release` makes a release: it writes the declarations in `types/`, builds Smoosic, and copies the application to `release/`, which is the [application on the GitHub site](https://smoosic.github.io/Smoosic/release/html/smoosic.html).  It ends by saying how big the npm package would be.  Commit `release/` and `types/` to update the site, and `npm publish` to publish the package.  The `files` list in `package.json` says what goes in the package.
+
 See [changes](https://smoosic.github.io/Smoosic/changes.md) for changes, updates, initiatives etc.
 
 There is a [demo application](https://smoosic.github.io/Smoosic/release/html/smoosic.html) that you can play around with that show the capabilities.

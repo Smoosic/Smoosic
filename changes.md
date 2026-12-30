@@ -1,6 +1,15 @@
 <sub>[Github site](https://github.com/smoosic) | [change notes](https://smoosic.github.io//Smoosic/changes.html) | [application](https://smoosic.github.io//Smoosic/release/html/smoosic.html)<sub> 
 
 
+## 12-28-2026
+A smaller build, and a command to make a release.
+
+* **`smoosic.js` is 8 MB instead of 23 MB.** Its source map is now a separate file, `smoosic.js.map`, which the browser loads only when its developer tools are open; before, the map of every module was inside `smoosic.js`.  Debugging is the same: the debugger shows Smoosic's TypeScript, and VexFlow's with `npm run build:vexflow-src`.  Error stacks name `smoosic.js` and its lines; the developer tools show the TypeScript files.
+* **The npm package** has the source map, and is 8 MB instead of 25 MB (30 MB unpacked, not 91 MB).  It has only what users of the library need: `build/smoosic.js` and its map, the VexFlow music fonts in `build/styles/fonts/vexflow`, `src/styles`, the declarations in `types/src`, and `release/jszip.js`.  Before, it also had all the source, the GitHub site in `release/`, and the design and planning documents.
+* **New build command.** `npm run build:release` writes the declarations, builds Smoosic, copies the application to `release/` for the GitHub site (with `release/styles` replaced, so it gets the VexFlow music fonts and loses files no longer in `src/styles`), and says how big the npm package would be.
+* **The build** stops with an error code when the build has errors.  Before, it ended as if it had worked.
+* **Fixed.** The Smoosic logo at the top of the side bar did not show on the GitHub site, because it was looked for above the site's root folder.
+
 ## 12-27-2026
 Debugging VexFlow in its TypeScript.
 

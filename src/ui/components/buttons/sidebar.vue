@@ -18,7 +18,8 @@ const scoreTitle = computed(() => formatScoreTitle(props.scoreName.value, false)
 const scoreChanged = computed(() => props.scoreChanged.value);
 const getId = (str: string) => `${domId}-${str}`;
 const getClasses = (btnProps: ButtonDefinition) => `${btnProps.icon} ${btnProps.classes}`;
-const imageLoc = '../../../styles/images/logo.png';
+// Relative to the page (html/smoosic.html), like the splash screen's logo.
+const imageLoc = '../styles/images/logo.png';
 </script>
 <template>
    <div class="side-brand">
