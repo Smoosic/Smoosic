@@ -7,6 +7,10 @@ The debugger shows VexFlow's TypeScript in the usual build.
 * **Debugging.** Smoosic now uses the [vexflow-debug](https://www.npmjs.com/package/vexflow-debug) package, VexFlow 5.12.0 with source maps that hold its TypeScript. It is installed under the name `vexflow`, so imports do not change. `smoosic.js.map` maps VexFlow's code to its TypeScript, so a breakpoint can be set in `node_modules/vexflow/src/stavenote.ts`, for example. Before, only `npm run build:vexflow-src` did this, and it needed a VexFlow checkout.
 * **Size.** `smoosic.js` is 8.6 MB and `smoosic.js.map` 11.6 MB, as with `build:vexflow-src`; they were 8.2 MB and 10.1 MB. The npm package is 8.8 MB, from 7.9 MB.
 * **Build.** `build:vexflow-src` stays, to try changes in a VexFlow checkout before VexFlow releases them.
+Fewer packages with security alerts.
+
+* **Dependencies.** `xmldom`, which has security alerts and no fixed release, is replaced by `@xmldom/xmldom`. Only `tools/parseSoundXml.js` uses it, so it is now a development dependency, and library users no longer install it. `copy-webpack-plugin` 14 replaces 12, which used a version of `serialize-javascript` with security alerts. Neither is in `smoosic.js`.
+* **Fixed.** `npm run typedoc` stopped with an error, because `tsconfig.json` set `hideParameterTypesInTitle`, which TypeDoc 0.28 no longer has.
 
 ## 12-26-2026
 The Grace Notes dialog keeps clear of the grace notes it is for.

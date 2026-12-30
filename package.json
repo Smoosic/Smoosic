@@ -6,7 +6,8 @@
     "@vexflow-fonts/gonville": "^1.0.0",
     "@vexflow-fonts/leland": "^1.0.1",
     "@vexflow-fonts/petaluma": "^1.0.1",
-    "copy-webpack-plugin": "^12.0.2",
+    "@xmldom/xmldom": "^0.9.12",
+    "copy-webpack-plugin": "^14.0.0",
     "jquery": "^3.6.0",
     "smoschema": "github:Smoosic/SmoSchema",
     "source-map-loader": "^5.0.0",
@@ -35,8 +36,7 @@
     "typescript": "^5.9.3",
     "vexflow": "npm:vexflow-debug@5.12.0",
     "vue": "^3.5.25",
-    "vue-loader": "^17.4.2",
-    "xmldom": "^0.6.0"
+    "vue-loader": "^17.4.2"
   },
   "main": "build/smoosic.js",
   "files": [
