@@ -166,11 +166,13 @@ export class SuiEventHandler implements ModalEventHandler {
   }
 
   /**
-   * Grace note mode is on while grace notes are selected: open the grace note dialog when one becomes
-   * selected (by a click or Alt+arrow), and let it update or close itself for the new selection.
+   * Grace note mode is on while grace notes are selected: the keys act on them.  The grace note
+   * dialog opens when a pitch of a grace note becomes selected (by a click on its head, or the keys
+   * that choose a pitch of a chord), not when a grace note does.  Once open, it updates or closes
+   * itself for the new selection.
    */
   async syncGraceNoteMode() {
-    if (this.view.tracker.isGraceNoteSelected() && !SuiGraceNoteMode.isOpen()) {
+    if (this.view.tracker.getGracePitchIndex() >= 0 && !SuiGraceNoteMode.isOpen()) {
       SuiGraceNoteDialog({
         view: this.view, eventSource: this.eventSource,
         completeNotifier: this.completeNotifier,
@@ -307,9 +309,14 @@ export class SuiEventHandler implements ModalEventHandler {
     if (dataCopy.key == 'Enter') {
       this.trackerModifierSelect(dataCopy);
     }
-    // Escape ends grace note mode
+    // Escape closes the grace note dialog and leaves the grace note selected.  With no dialog it
+    // ends grace note mode: the note is selected.
     if (dataCopy.key === 'Escape' && SuiGraceNoteMode.isOpen()) {
       await SuiGraceNoteMode.close();
+      return;
+    }
+    if (dataCopy.key === 'Escape' && this.view.tracker.isGraceNoteSelected()) {
+      await this.view.endGraceNoteMode();
       return;
     }
 
@@ -354,7 +361,8 @@ export class SuiEventHandler implements ModalEventHandler {
 
   /**
    * The grace note of a selected note that a click landed on, if any.  The note entry caret covers the
-   * selected note and its grace notes, so these clicks are found before the caret gets them.
+   * selected note and its grace notes, so these clicks are found before the caret gets them.  A click
+   * on the grace note the caret is on goes on to the caret (see {@link isSelectedGraceNote}).
    */
   clickedGraceNote(ev: any): { selector: SmoSelector, index: number } | null {
     const ids: Record<string, { selector: SmoSelector, index: number }> = {};
@@ -389,6 +397,16 @@ export class SuiEventHandler implements ModalEventHandler {
     return null;
   }
 
+  /**
+   * The clicked grace note is the one grace note that is selected.  The note entry caret is on it,
+   * so the click is the caret's, as a click on the selected note is: it selects a pitch, or adds one.
+   */
+  isSelectedGraceNote(grace: { selector: SmoSelector, index: number }): boolean {
+    const current = this.view.tracker.getSelectedGraceIndices();
+    return current !== null && current.indices.length === 1 && current.indices[0] === grace.index &&
+      SmoSelector.sameNote(current.selection.selector, grace.selector);
+  }
+
   async mouseClick(ev: any) {
     // The click after a drop ends the drag; it is not a click on what is under the pointer.  By the
     // time it is looked at the caret may have moved on (auto advance), and the click would select
@@ -401,14 +419,25 @@ export class SuiEventHandler implements ModalEventHandler {
     const dataCopy = SuiTracker.serializeEvent(ev);
     await this.view.renderer.updatePromise();
     const grace = this.clickedGraceNote(ev);
-    if (grace) {
+    if (grace && !this.isSelectedGraceNote(grace)) {
       this.view.tracker.selectGraceNotes(grace.selector, [grace.index]);
       await this.syncGraceNoteMode();
       return;
     }
     const caret = this.noteEntryCaret;
     if (caret && caret.containsPoint(ev)) {
+      const gracePitch = this.view.tracker.getGracePitchIndex();
       caret.handleMouseClick(ev);
+      if (gracePitch >= 0 && this.view.tracker.getGracePitchIndex() < 0) {
+        // the click deselected the pitch of the grace note: the dialog that it opened goes
+        await SuiGraceNoteMode.close();
+      } else {
+        // a pitch of a grace note selected by the click opens the grace note dialog
+        await this.syncGraceNoteMode();
+      }
+      return;
+    } else if (grace) {
+      // on the selected grace note but beside the caret (its flag): nothing to do
       return;
     } else {
       this.view.tracker.selectSuggestion(dataCopy);

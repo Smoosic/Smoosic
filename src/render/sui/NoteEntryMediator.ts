@@ -42,6 +42,12 @@ export class NoteEntryMediator implements TrackerDelegate, CaretDelegate {
    * CaretDelegate
    */
   public onPitchClicked(pitchIndex: number) {
+    // The caret is on a grace note: the pitch is the grace note's.  A click on the selected pitch
+    // deselects it, as on a note.
+    if (this.tracker.isGraceNoteSelected()) {
+      this.tracker.setGracePitchIndex(this.tracker.getGracePitchIndex() === pitchIndex ? -1 : pitchIndex);
+      return;
+    }
     const currentIndex = this.tracker.getPitchIndex();
     if (currentIndex === pitchIndex) {
       this.tracker.clearPitchIndex();

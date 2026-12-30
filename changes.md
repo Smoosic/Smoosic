@@ -1,6 +1,26 @@
 <sub>[Github site](https://github.com/smoosic) | [change notes](https://smoosic.github.io//Smoosic/changes.html) | [application](https://smoosic.github.io//Smoosic/release/html/smoosic.html)<sub> 
 
 
+## 12-26-2026
+The Grace Notes dialog keeps clear of the grace notes it is for.
+
+* **Fixed.** A dialog opens in the middle of the page. When the note with the selected grace note was there, the Grace Notes dialog lay over it: the pitch that was clicked to open the dialog could not be seen, or clicked again to close it. The dialog is now moved under the bar of that note, or above it when there is no room under it. It moves up or down only, and only when it would lie over the note or its grace notes.
+
+## 12-25-2026
+The Grace Notes dialog opens when a pitch of a grace note is selected, not when a grace note is.
+
+* **Grace notes.** Selecting a grace note no longer opens the Grace Notes dialog. The grace note has the note entry caret and the keys act on it, as before. A click on the head of the selected grace note selects that pitch, as on a note: the head is coloured and the dialog opens. Shift+Up and Shift+Down, which choose a pitch of a grace chord, colour it and open the dialog too; before, the chosen pitch was not shown. Notes > Grace Notes opens the dialog as before.
+* **Closing the dialog.** Close, Escape and a click on the coloured head close the dialog and leave the grace note selected, with no pitch selected. Before, Close and Escape selected the note. Escape with no dialog open selects the note. The dialog still closes when no grace note is selected any more, and stays open while the selection moves between grace notes.
+* **Grace notes.** A click on an empty line in the column of the selected grace note adds a pitch there, on its stem as well. Before, a click on the stem did nothing.
+* **Grace notes.** A selected pitch is that grace note's: it is not selected on the grace note that is selected next.
+* **API change.** New: `SuiTracker.setGracePitchIndex`, `SuiTracker.gracePitchNote`, `SuiEventHandler.isSelectedGraceNote`.
+
+## 12-25-2026
+Grace notes are no longer outlined: the note entry caret shows which one is selected.
+
+* **Grace notes.** A grace note no longer gets an outline when the mouse is over it, or when it is selected. The note entry caret is on the selected grace note, as it is on a selected note. Several selected grace notes (Shift+arrow) are outlined together, with the outline that several selected notes get. Slurs, dynamics and other markings keep both of their outlines.
+* **Fixed.** Alt+arrow selected a grace note but left the caret on its note until the score was next drawn. The caret now goes to the grace note, and back to the note when Alt+arrow steps past the last marking.
+* **Fixed.** With a pitch of a note selected, moving the caret to one of its grace notes coloured the grace note's head as if its pitch were selected.
 ## 12-30-2026
 The outline of a lyric is drawn around the lyric.
 

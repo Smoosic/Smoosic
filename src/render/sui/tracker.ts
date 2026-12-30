@@ -18,6 +18,7 @@ import {SmoOperation} from "../../smo/xform/operations";
 import {NoteEntryCaret} from "./NoteEntryCaret";
 import {SmoGraceNote} from "../../smo/data/noteModifiers";
 import {TrackerDelegate} from "./NoteEntryMediator";
+import { severalGraceBox } from './graceSelection';
 declare var $: any;
 
 
@@ -45,8 +46,10 @@ export interface TrackerKeyHandler {
  */
 export class SuiTracker extends SuiMapper implements TrackerKeyHandler {
   idleTimer: number = Date.now();
-  /** the selected pitch of a selected grace chord, or -1 */
+  /** the selected pitch of a selected grace note, or -1 */
   gracePitchIndex: number = -1;
+  /** the id of the grace note that pitch is of: it isn't the selected pitch of any other grace note */
+  gracePitchNote: string = '';
   musicCursorGlyph: SVGSVGElement | null = null;
   deferPlayAdvance: boolean = false;
   delegate: TrackerDelegate | null = null;
@@ -150,12 +153,24 @@ export class SuiTracker extends SuiMapper implements TrackerKeyHandler {
       this.modifierIndex = -1;
       this.modifierSelections = [];
       $('.vf-staffModifier').remove();
+      this._moveCaretToSelection();
       return;
     }
     const local: ModifierTab = this.localModifiers[this.modifierIndex];
     const box: SvgBox = SvgHelpers.smoBox(local.box) as SvgBox;
     this.modifierSelections = [{ index: 0, box, modifier: local.modifier, selection: local.selection }];
     this._highlightModifier();
+    this._moveCaretToSelection();
+  }
+  /**
+   * After the selected marking of the one selected note changed: put the note entry caret on the
+   * grace note that is selected now, or back on the note.  A grace note has no outline, so the
+   * caret is what shows it.
+   */
+  _moveCaretToSelection() {
+    if (this.selections.length === 1) {
+      this.deferHighlight();
+    }
   }
 
   static stringifyBox(box: SvgBox): string {
@@ -579,7 +594,7 @@ export class SuiTracker extends SuiMapper implements TrackerKeyHandler {
 
   // Suggest a specific pitch in a chord, so we can transpose just the one note vs. the whole chord.
   /**
-   * The selected pitch of a selected grace chord, or -1
+   * The selected pitch of the one selected grace note, or -1
    */
   getGracePitchIndex(): number {
     const grace = this.getSelectedGraceNotes();
@@ -587,7 +602,27 @@ export class SuiTracker extends SuiMapper implements TrackerKeyHandler {
       return -1;
     }
     const gg = grace[0].modifier as SmoGraceNote;
+    // a pitch chosen on one grace note doesn't go with the selection to another
+    if (gg.attrs.id !== this.gracePitchNote) {
+      return -1;
+    }
     return (this.gracePitchIndex >= 0 && this.gracePitchIndex < gg.pitches.length) ? this.gracePitchIndex : -1;
+  }
+  /**
+   * Select a pitch of the one selected grace note, or none, and show it on the note entry caret.
+   * With several grace notes selected, or a pitch the grace note doesn't have, none is selected.
+   * The pitch is that grace note's: when another grace note is selected, none is selected.
+   * @param index the pitch, or -1 for none
+   */
+  setGracePitchIndex(index: number): void {
+    const grace = this.getSelectedGraceNotes();
+    this.gracePitchNote = grace.length === 1 ? grace[0].modifier.attrs.id : '';
+    this.gracePitchIndex = index;
+    this.gracePitchIndex = this.getGracePitchIndex();
+    // the caret is on a grace note only while one is selected; otherwise the pitch shown is the note's
+    if (this.isGraceNoteSelected()) {
+      this.delegate?.onPitchIndexChanged(this.gracePitchIndex);
+    }
   }
   _moveSelectionPitch(index: number) {
     this.idleTimer = Date.now();
@@ -599,10 +634,10 @@ export class SuiTracker extends SuiMapper implements TrackerKeyHandler {
     if (grace.length) {
       const gg = grace[0].modifier as SmoGraceNote;
       if (grace.length !== 1 || gg.pitches.length < 2) {
-        this.gracePitchIndex = -1;
+        this.setGracePitchIndex(-1);
         return;
       }
-      this.gracePitchIndex = (Math.max(this.gracePitchIndex, 0) + index) % gg.pitches.length;
+      this.setGracePitchIndex((Math.max(this.getGracePitchIndex(), 0) + index) % gg.pitches.length);
       return;
     }
     const sel = this.selections[0];
@@ -852,9 +887,10 @@ export class SuiTracker extends SuiMapper implements TrackerKeyHandler {
       return;
     }
     this.modifierSuggestion = artifact;
-    //if (artifact.modifier instanceof SmoGraceNote) {
-      //return;
-    //}
+    // A grace note is not outlined, as a note is not: once selected it has the note entry caret
+    if (artifact.modifier instanceof SmoGraceNote) {
+      return;
+    }
     this._drawRect(artifact.box, 'suggestion');
   }
 
@@ -896,9 +932,11 @@ export class SuiTracker extends SuiMapper implements TrackerKeyHandler {
     }
     this.removeModifierSelectionBox();
     this.modifierSelections.forEach((artifact) => {
-      //if (artifact.modifier instanceof SmoGraceNote) {
-       // return;
-     // }
+      // A selected grace note has the note entry caret on it; several have the selection's
+      // outline (see highlightSelection)
+      if (artifact.modifier instanceof SmoGraceNote) {
+        return;
+      }
       if (box === null) {
         box = artifact.modifier.logicalBox ?? null;
       } else {
@@ -984,12 +1022,19 @@ export class SuiTracker extends SuiMapper implements TrackerKeyHandler {
     if (this.pitchIndex < 0 || this.selections.length !== 1 || this.pitchIndex >= note.pitches.length) {
       this.pitchIndex = -1;
     }
+    // The selected pitch of a grace note goes when another grace note, or none, is selected: it
+    // doesn't come back when that grace note is selected again
+    if (this.getGracePitchIndex() < 0) {
+      this.gracePitchIndex = -1;
+    }
 
     // Single selection - just update voice UI and notify
     if (this.selections.length === 1 && note.logicalBox) {
       this._highlightActiveVoice(this.selections[0]);
-      // Clear any existing multi-selection rectangles
-      this.drawSelectionRects([]);
+      // Clear any existing multi-selection rectangles.  Several selected grace notes of the note
+      // are outlined together, as several selected notes are; one has the caret alone.
+      const graceBox = severalGraceBox(this.getSelectedGraceNotes().map((tab) => tab.modifier.logicalBox));
+      this.drawSelectionRects(graceBox ? [graceBox] : []);
       // Get selected grace note if any
       let graceNote: SmoGraceNote | null = null;
       if (this.modifierSelections.length > 0 && this.modifierSelections[0].modifier instanceof SmoGraceNote) {
