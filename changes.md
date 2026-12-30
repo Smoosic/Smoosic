@@ -1,6 +1,11 @@
 <sub>[Github site](https://github.com/smoosic) | [change notes](https://smoosic.github.io//Smoosic/changes.html) | [application](https://smoosic.github.io//Smoosic/release/html/smoosic.html)<sub> 
 
 
+## 12-30-2026
+The outline of a lyric is drawn around the lyric.
+
+* **Fixed.** The lyrics of a line are moved down until they line up: under the lowest of them, under a second voice, each verse under the one above. The box of a lyric stayed where the lyric was before it was moved. The outline under the mouse and the outline of a selected lyric were drawn above the word, the word itself did not answer to the mouse, and the position marker of the lyric editor was off by the same distance. One note with its stem down on the line was enough for a few pixels; a note on ledger lines below the staff or a second voice moved the lyrics much further. The box now moves with the lyric.
+
 ## 12-27-2026
 Debugging VexFlow in its TypeScript.
 
