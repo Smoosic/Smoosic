@@ -2,6 +2,10 @@
 
 
 ## 12-30-2026
+A grace note that is selected while several notes are selected is outlined.
+
+* **Fixed.** With several notes selected, Alt+arrow selected a grace note but nothing showed it. A grace note has had no outline since 12-25, because the note entry caret shows the selected one, but the caret is on a grace note only while one note is selected. With several notes selected the grace note is now outlined, as other markings are. A click on it selects its note alone and puts the caret on the grace note; before, the click did nothing.
+* **Fixed.** With several notes selected and a grace chord selected, Shift+Up and Shift+Down coloured a head of the note the caret had been left on, and opened the Grace Notes dialog. A pitch of a grace note can be chosen only while one note is selected, when the caret is on the grace note.
 The debugger shows VexFlow's TypeScript in the usual build.
 
 * **Debugging.** Smoosic now uses the [vexflow-debug](https://www.npmjs.com/package/vexflow-debug) package, VexFlow 5.12.0 with source maps that hold its TypeScript. It is installed under the name `vexflow`, so imports do not change. `smoosic.js.map` maps VexFlow's code to its TypeScript, so a breakpoint can be set in `node_modules/vexflow/src/stavenote.ts`, for example. Before, only `npm run build:vexflow-src` did this, and it needed a VexFlow checkout.
