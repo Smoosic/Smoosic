@@ -2,6 +2,13 @@
 
 
 ## 12-30-2026
+TypeDoc is removed.
+
+* **Dependencies.** The `typedoc` package and `npm run typedoc` are removed. The API pages it made were never published, and it was the only package left with security alerts (`minimatch`). It was in `dependencies`, so every project that installed Smoosic installed it too.
+* **Code comments.** The comments in the code stay as they are: editors show them, and they still describe the API.
+* **Build.** `typedoc.ts`, which listed every module for TypeDoc, is removed. The Dialog module imported `layoutDebug` and `SuiNavigation` from it, and now imports them from their own modules.
+
+## 12-30-2026
 The debugger shows VexFlow's TypeScript in the usual build.
 
 * **Debugging.** Smoosic now uses the [vexflow-debug](https://www.npmjs.com/package/vexflow-debug) package, VexFlow 5.12.0 with source maps that hold its TypeScript. It is installed under the name `vexflow`, so imports do not change. `smoosic.js.map` maps VexFlow's code to its TypeScript, so a breakpoint can be set in `node_modules/vexflow/src/stavenote.ts`, for example. Before, only `npm run build:vexflow-src` did this, and it needed a VexFlow checkout.

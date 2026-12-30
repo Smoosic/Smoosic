@@ -32,7 +32,6 @@
     "soundfont2": "^0.4.0",
     "standardized-audio-context": "^25.3.58",
     "ts-loader": "^9.2.5",
-    "typedoc": "^0.28.14",
     "typescript": "^5.9.3",
     "vexflow": "npm:vexflow-debug@5.12.0",
     "vue": "^3.5.25",
@@ -113,8 +112,7 @@
     "build": "node ./build/build.js",
     "build:vexflow-src": "node ./build/build.js vexflow-src",
     "build:release": "node ./build/build.js release",
-    "types": "node ./build/build.js types",
-    "typedoc": "node ./node_modules/typedoc/bin/typedoc"
+    "types": "node ./build/build.js types"
   },
   "repository": {
     "type": "git",

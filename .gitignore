@@ -1,7 +1,6 @@
 node_modules
 build/smoosic.js
 build/smoosic.js.map
-build/docs
 build/styles
 types/release/*
 types/tools/*
