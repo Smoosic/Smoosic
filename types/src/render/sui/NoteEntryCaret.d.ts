@@ -91,7 +91,17 @@ export declare class NoteEntryCaret {
      * in that system (so the stop is conservative); null if the system has no rendered measures
      */
     private static _neighborBounds;
+    /**
+     * A press inside the caret.  The caret may have come to a mouse that has not moved since: an arrow
+     * key brought it, or the click that selected the note.  So the press says where the mouse is, as
+     * a move does.
+     */
     handleMouseDown(ev: any): void;
+    /**
+     * Where the mouse is, from an event inside the caret: remember it, work out the staff line under
+     * it, and draw the pitch preview when the line has changed.
+     */
+    private _trackPointer;
     handleMouseMove(ev: any): void;
     /**
      * @returns true if this mouse-up was a drop: a pitch was dragged to another staff line
