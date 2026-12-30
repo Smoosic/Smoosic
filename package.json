@@ -38,6 +38,15 @@
     "xmldom": "^0.6.0"
   },
   "main": "build/smoosic.js",
+  "files": [
+    "build/smoosic.js",
+    "build/smoosic.js.map",
+    "build/styles/fonts/vexflow/",
+    "src/styles/",
+    "types/src/",
+    "release/jszip.js",
+    "changes.md"
+  ],
   "description": "<sub>[Github site](https://github.com/Smoosic/smoosic) | [source documentation](https://smoosic.github.io/Smoosic/release/docs/modules.html) | [change notes](https://aarondavidnewman.github.io/Smoosic/changes.html) | [demo](https://smoosic.github.io/Smoosic/release/html/smoosic.html)<sub>",
   "directories": {
     "test": "tests"
@@ -101,6 +110,8 @@
     "convert:library": "ts-node -P tests/tsconfig.json tools/convertLibrary.ts",
     "server": "node ./build/index.js",
     "build": "node ./build/build.js",
+    "build:vexflow-src": "node ./build/build.js vexflow-src",
+    "build:release": "node ./build/build.js release",
     "types": "node ./build/build.js types",
     "typedoc": "node ./node_modules/typedoc/bin/typedoc"
   },

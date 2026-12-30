@@ -21,6 +21,23 @@ Grace notes are no longer outlined: the note entry caret shows which one is sele
 * **Grace notes.** A grace note no longer gets an outline when the mouse is over it, or when it is selected. The note entry caret is on the selected grace note, as it is on a selected note. Several selected grace notes (Shift+arrow) are outlined together, with the outline that several selected notes get. Slurs, dynamics and other markings keep both of their outlines.
 * **Fixed.** Alt+arrow selected a grace note but left the caret on its note until the score was next drawn. The caret now goes to the grace note, and back to the note when Alt+arrow steps past the last marking.
 * **Fixed.** With a pitch of a note selected, moving the caret to one of its grace notes coloured the grace note's head as if its pitch were selected.
+## 12-30-2026
+The outline of a lyric is drawn around the lyric.
+
+* **Fixed.** The lyrics of a line are moved down until they line up: under the lowest of them, under a second voice, each verse under the one above. The box of a lyric stayed where the lyric was before it was moved. The outline under the mouse and the outline of a selected lyric were drawn above the word, the word itself did not answer to the mouse, and the position marker of the lyric editor was off by the same distance. One note with its stem down on the line was enough for a few pixels; a note on ledger lines below the staff or a second voice moved the lyrics much further. The box now moves with the lyric.
+## 12-28-2026
+A smaller build, and a command to make a release.
+
+* **`smoosic.js` is 8 MB instead of 23 MB.** Its source map is now a separate file, `smoosic.js.map`, which the browser loads only when its developer tools are open; before, the map of every module was inside `smoosic.js`.  Debugging is the same: the debugger shows Smoosic's TypeScript, and VexFlow's with `npm run build:vexflow-src`.  Error stacks name `smoosic.js` and its lines; the developer tools show the TypeScript files.
+* **The npm package** has the source map, and is 8 MB instead of 25 MB (30 MB unpacked, not 91 MB).  It has only what users of the library need: `build/smoosic.js` and its map, the VexFlow music fonts in `build/styles/fonts/vexflow`, `src/styles`, the declarations in `types/src`, and `release/jszip.js`.  Before, it also had all the source, the GitHub site in `release/`, and the design and planning documents.
+* **New build command.** `npm run build:release` writes the declarations, builds Smoosic, copies the application to `release/` for the GitHub site (with `release/styles` replaced, so it gets the VexFlow music fonts and loses files no longer in `src/styles`), and says how big the npm package would be.
+* **The build** stops with an error code when the build has errors.  Before, it ended as if it had worked.
+* **Fixed.** The Smoosic logo at the top of the side bar did not show on the GitHub site, because it was looked for above the site's root folder.
+
+## 12-27-2026
+Debugging VexFlow in its TypeScript.
+
+* **New build command.** `npm run build:vexflow-src` builds Smoosic with VexFlow compiled from the TypeScript in a VexFlow checkout (`../vex5_smoosic`, or the folder `VEXFLOW_SRC` names) instead of from the npm package, so the debugger shows VexFlow's TypeScript.  VexFlow 5's npm package has no source maps, so since the move to VexFlow 5 the debugger had shown only its compiled JavaScript.  A change in the checkout can also be tried in Smoosic before VexFlow releases it.  `npm run build` is unchanged.
 
 ## 12-20-2026
 The note entry caret goes to the grace note that is selected.

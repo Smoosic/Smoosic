@@ -1,6 +1,6 @@
 // [Smoosic](https://github.com/AaronDavidNewman/Smoosic)
 // Copyright (c) Aaron David Newman 2021.
-declare var JSZip: any;
+import { SmoMusicXmlArchive } from './musicXmlArchive';
 /**
  * @category SuiFile
  */
@@ -30,19 +30,11 @@ export class SuiFileInput {
       this.binary = true;
     }
   }
-  _handleZip() {
-    const self = this;
-    return new Promise<void>((resolve) => {
-      JSZip.loadAsync(self.value).then((zip: any) => {
-        // Find the real xml file in the zip (not metadata)
-        const filename =
-          Object.keys(zip.files).find((ss) => ss.indexOf('META') < 0 && ss.endsWith('xml'));
-        zip.file(filename).async('text').then((str: any) => {
-          self.value = str;
-          resolve();
-        });
-      });
-    });
+  /**
+   * Read the score out of an `.mxl` file: the file its container names
+   */
+  async _handleZip(): Promise<void> {
+    this.value = await SmoMusicXmlArchive.unpack(this.value);
   }
   loadAsync() {
     const self = this;
@@ -50,17 +42,21 @@ export class SuiFileInput {
       const reader = new FileReader();
       reader.onload = (file) => {
         if (file === null || file.target === null || file.target.result === null) {
-          reject();
+          reject(new Error('The file could not be read.'));
           return;
         }
         self.value = file.target.result;
         if (!self.compressed) {
           resolve();
         } else {
+          // a damaged or empty archive rejects, so the caller can say so
           self._handleZip().then(() => {
             resolve();
-          });
+          }, reject);
         }
+      };
+      reader.onerror = () => {
+        reject(new Error('The file could not be read.'));
       };
       if (self.binary) {
         reader.readAsArrayBuffer(self.event.target.files[0])

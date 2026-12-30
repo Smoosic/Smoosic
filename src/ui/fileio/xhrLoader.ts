@@ -2,8 +2,8 @@
 // Copyright (c) Aaron David Newman 2021.
 
 import { SmoScoreArchive } from './scoreArchive';
+import { SmoMusicXmlArchive } from './musicXmlArchive';
 
-declare var JSZip: any;
 
 /**
  * Load a file.  Guess based on the extension whether the file is string or binary
@@ -17,21 +17,21 @@ export class SuiXhrLoader {
   isMidi: boolean = false;
   constructor(path: string) {
     this.path = path;
-    if (path.endsWith('mxl')) {
+    const lower = path.toLowerCase();
+    if (lower.endsWith('mxl')) {
       this.compressed = true;
       this.binary = true;
-    } else if (path.endsWith('mid')) {
+    } else if (lower.endsWith('mid') || lower.endsWith('midi')) {
       this.isMidi = true;
       this.binary = true;
     }
   }
+  /**
+   * Read the score out of an `.mxl` file: the file its container names
+   */
   async _uncompress(result: any): Promise<string> {
-    const self = this;
-    const zip = await JSZip.loadAsync(result);
-    // Find the real xml file in the zip (not metadata)
-    const filename = Object.keys(zip.files).find((ss) => ss.indexOf('META') < 0 && ss.endsWith('xml'));
-    self.value = await zip.file(filename).async('text');
-    return self.value
+    this.value = await SmoMusicXmlArchive.unpack(result);
+    return this.value;
   }
   /**
    * 
@@ -40,7 +40,7 @@ export class SuiXhrLoader {
   loadAsync(): Promise<string | ArrayBuffer> {
     const req = new XMLHttpRequest();
     const self = this;
-    const promise = new Promise<string>((resolve) => {
+    const promise = new Promise<string>((resolve, reject) => {
       req.addEventListener('load', () => {
         const reader = new FileReader();
         reader.addEventListener('loadend', async () => {
@@ -52,15 +52,16 @@ export class SuiXhrLoader {
             self.value = reader.result;
             resolve(self.value);
           } else {
-            self.value = await self._uncompress(reader.result);
-            resolve(self.value);
+            try {
+              self.value = await self._uncompress(reader.result);
+              resolve(self.value);
+            } catch (e) {
+              reject(e);
+            }
           }
         });
-        if (this.isMidi) {
+        if (this.isMidi || this.binary) {
           reader.readAsArrayBuffer(req.response);
-        }
-        else if (this.binary) {
-          reader.readAsBinaryString(req.response);
         } else {
           reader.readAsText(req.response);
         }

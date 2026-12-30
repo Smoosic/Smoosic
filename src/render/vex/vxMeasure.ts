@@ -213,8 +213,7 @@ export class VxMeasure implements VxMeasureIf {
       }
     }
     if (smoNote.noteType === '/') {
-      // vexNote = new VF.GlyphNote('\uE504', { duration });
-      vexNote = getSlashGlyph();
+      vexNote = getSlashGlyph(duration);
       smoNote.renderId = 'vf-' + vexNote.getAttribute('id'); // where does 'vf' come from?
     } else {
       const smoVexStemParams = {

@@ -12,8 +12,11 @@ Smoosic is a music notation application that runs in a web browser.  It supports
 * dynamic music library with links to scores, tags etc.  Inspired by iRealPro app 'ireal' format
 * library mode for custom applications
 
-Smoosic is highly dependent on the [Vexflow engraving library](https://github.com/0xfe/vexflow), although we currently use 
-[our own branch](https://github.com/Smoosic/vexflow_smoosic).
+Smoosic is highly dependent on the [VexFlow engraving library](https://github.com/vexflow/vexflow), and uses its npm package.  Changes Smoosic needs in VexFlow go to VexFlow first, by way of [our fork](https://github.com/Smoosic/vex5_smoosic).
+
+The npm package has no source maps, so with `npm run build` the debugger shows VexFlow's compiled JavaScript.  `npm run build:vexflow-src` builds Smoosic with VexFlow compiled from the TypeScript in a VexFlow checkout instead, so the debugger shows VexFlow's TypeScript, and a change in the checkout can be tried in Smoosic before VexFlow releases it.  The checkout is `../vex5_smoosic`, next to this one, unless `VEXFLOW_SRC` names another folder.  Smoosic is still type-checked against the npm package, so keep the checkout at the commit the package was built from (the build says when it is not), plus any changes you are trying.
+
+`npm run build` writes `build/smoosic.js` and its source map, `build/smoosic.js.map`, which the browser loads only when its developer tools are open.  `npm run build:release` makes a release: it writes the declarations in `types/`, builds Smoosic, and copies the application to `release/`, which is the [application on the GitHub site](https://smoosic.github.io/Smoosic/release/html/smoosic.html).  It ends by saying how big the npm package would be.  Commit `release/` and `types/` to update the site, and `npm publish` to publish the package.  The `files` list in `package.json` says what goes in the package.
 
 See [changes](https://smoosic.github.io/Smoosic/changes.md) for changes, updates, initiatives etc.
 
@@ -30,7 +33,7 @@ This is a completely new Github project.  It contains 5 repositories (so far):
 1. [Demos](https://github.com/Smoosic/Demos) It contains test and demo applications.  If you want to use Smoosic as a library in your own applications, you can start here. 
 3. [Smoosic](https://github.com/Smoosic/Smoosic) library is the source code for the application and associated library, and is the main Smoosic project repository.
 6. [SmoScores](https://github.com/Smoosic/SmoScores)  The repository for music written in SMO, or for the SMO application.  Scores loaded from the application library come from here.  Contributions and fixes to the default library are welcome.
-1. [vexflow_smoosic](https://github.com/Smoosic/vexflow_smoosic) repository contains the vexflow engraving library described above.
+1. [vex5_smoosic](https://github.com/Smoosic/vex5_smoosic) is our fork of VexFlow, for changes on their way to VexFlow.  Smoosic used [vexflow_smoosic](https://github.com/Smoosic/vexflow_smoosic), our own copy of VexFlow 4, until it moved to VexFlow 5.
 2. [SmoSounds](https://github.com/Smoosic/SmoSounds) library contains .mp3 samples used for audio playback.
 4. [SmoSchema](https://github.com/Smoosic/SmoSchema) contains the JSON schema of the Serializable Music Objects that Smoosic 
 uses to persist files, and a validator.  It is the only copy of the schema.  Smoosic's tests use it as a dev dependency (`smoschema`), or the SmoSchema checkout beside this one if there is one, and check in strict mode that what Smoosic saves matches it.

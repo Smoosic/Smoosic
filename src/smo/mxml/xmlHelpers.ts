@@ -111,10 +111,97 @@ export class XmlHelpers {
   static get ticksToNoteTypeMap(): Record<number, string> {
     return XmlHelpers._ticksToNoteTypeMap;
   }
+  /**
+   * The MusicXML notehead for each VexFlow notehead code Smoosic stores in SmoNote.noteHead.
+   * Codes ending in a digit draw the same head for every duration: 0 and 1 hollow, 2 and 3 filled.
+   */
+  static readonly noteHeadToXmlMap: Record<string, string> = {
+    X: 'x', M: 'x', X0: 'x', X1: 'x', X2: 'x', X3: 'circle-x', CX: 'circle-x', CI: 'circled',
+    TU: 'triangle', T0: 'triangle', T1: 'triangle', T2: 'triangle', T3: 'triangle',
+    TD: 'inverted triangle',
+    D: 'diamond', H: 'diamond', DI: 'diamond', D0: 'diamond', D1: 'diamond', D2: 'diamond', D3: 'diamond',
+    SQ: 'square', S1: 'square', S2: 'square', R1: 'square', R2: 'square',
+    S: 'slash', SF: 'slashed', SB: 'back slashed',
+    DO: 'do', RE: 're', MI: 'mi', FA: 'fa', FAUP: 'fa up', SO: 'so', LA: 'la', TI: 'ti'
+  };
+  /** The codes that draw a filled head whatever the note's value */
+  static readonly filledNoteHeads: string[] = ['X2', 'X3', 'T2', 'T3', 'D2', 'D3', 'S2',
+    'DO', 'RE', 'MI', 'FA', 'FAUP', 'SO', 'LA', 'TI'];
+  /** The codes that draw a hollow head whatever the note's value */
+  static readonly hollowNoteHeads: string[] = ['X0', 'X1', 'T0', 'T1', 'D0', 'D1', 'S1', 'R1', 'R2'];
+  /**
+   * For a MusicXML notehead, the code that draws it for any value, and the codes that draw it hollow
+   * or filled whatever the value, used when the file's `filled` attribute says otherwise.
+   */
+  static readonly xmlToNoteHeadMap: Record<string, { code: string, hollow?: string, filled?: string }> = {
+    'x': { code: 'X', hollow: 'X1', filled: 'X2' },
+    'cross': { code: 'X', hollow: 'X1', filled: 'X2' },
+    'circle-x': { code: 'CX' },
+    'circled': { code: 'CI' },
+    'triangle': { code: 'TU', hollow: 'T1', filled: 'T2' },
+    'inverted triangle': { code: 'TD' },
+    'diamond': { code: 'H', hollow: 'D1', filled: 'D2' },
+    'square': { code: 'SQ', hollow: 'S1', filled: 'S2' },
+    'rectangle': { code: 'SQ', hollow: 'S1', filled: 'S2' },
+    'slashed': { code: 'SF' },
+    'back slashed': { code: 'SB' },
+    'do': { code: 'DO' }, 're': { code: 'RE' }, 'mi': { code: 'MI' }, 'fa': { code: 'FA' },
+    'fa up': { code: 'FAUP' }, 'so': { code: 'SO' }, 'la': { code: 'LA' }, 'ti': { code: 'TI' }
+  };
+  /**
+   * The MusicXML notehead for a note's head code and written value (stem ticks), or null for a
+   * normal head.  `filled` is given only when the head is not filled the usual way, which is
+   * hollow for half notes and longer.
+   */
+  static noteHeadToXml(noteHead: string, stemTicks: number): { value: string, filled?: 'yes' | 'no' } | null {
+    const code = (noteHead ?? '').toUpperCase();
+    const value = XmlHelpers.noteHeadToXmlMap[code];
+    if (!value) {
+      return null;
+    }
+    const hollowByDefault = stemTicks >= 8192;
+    if (hollowByDefault && XmlHelpers.filledNoteHeads.includes(code)) {
+      return { value, filled: 'yes' };
+    }
+    if (!hollowByDefault && XmlHelpers.hollowNoteHeads.includes(code)) {
+      return { value, filled: 'no' };
+    }
+    return { value };
+  }
+  /**
+   * The head code for a note's MusicXML notehead element, '' for a normal head or one Smoosic
+   * can't draw.  A slash head is a slash note (noteType '/'), not a head code.
+   */
+  static noteHeadFromXml(noteElement: Element, stemTicks: number): string {
+    const headNode = XmlHelpers.getChildrenFromPath(noteElement, ['notehead'])[0];
+    if (!headNode) {
+      return '';
+    }
+    const info = XmlHelpers.xmlToNoteHeadMap[(headNode.textContent ?? '').trim().toLowerCase()];
+    if (!info) {
+      return '';
+    }
+    const hollowByDefault = stemTicks >= 8192;
+    const filled = headNode.getAttribute('filled');
+    if (filled === 'yes' && hollowByDefault && info.filled) {
+      return info.filled;
+    }
+    if (filled === 'no' && !hollowByDefault && info.hollow) {
+      return info.hollow;
+    }
+    return info.code;
+  }
+  /** true if the note's MusicXML notehead is a slash */
+  static isSlashNoteHead(noteElement: Element): boolean {
+    const headNode = XmlHelpers.getChildrenFromPath(noteElement, ['notehead'])[0];
+    return (headNode?.textContent ?? '').trim().toLowerCase() === 'slash';
+  }
   // ### closestStemType
   // smo infers the stem type from the duration, but other applications don't
   static closestStemType(ticks: number) {
-    const nticks = SmoMusic.closestDurationTickLtEq(ticks);
+    // a rest longer than a breve (a long measure) or shorter than the shortest note still needs a type
+    const clamped = Math.min(Math.max(ticks, SmoMusic.lowestDuration), SmoMusic.highestDuration);
+    const nticks = SmoMusic.closestDurationTickLtEq(clamped);
     // closestBeamDuration returns the rounded-up beam length for dotted rhythm and tuplets, 
     // we want the actual stem that's used so cut it in 1/2
     const beamDuration = SmoMusic.closestBeamDuration(nticks);
@@ -152,6 +239,25 @@ export class XmlHelpers {
   // ### createRootElement
   // Create score-partwise document with prelude
   // https://bugzilla.mozilla.org/show_bug.cgi?id=318086
+  /**
+   * The document type of a partwise MusicXML 3.1 score, as Finale writes it
+   */
+  static readonly doctypePublic: string = '-//Recordare//DTD MusicXML 3.1 Partwise//EN';
+  static readonly doctypeSystem: string = 'http://www.musicxml.org/dtds/partwise.dtd';
+  /**
+   * The same score with the XML declaration and the MusicXML document type in front of it.
+   * Formatting the document (an XSLT transform) leaves the document type out.
+   * @param doc a score-partwise document
+   */
+  static withDocumentType(doc: Document): XMLDocument {
+    const doctype = document.implementation.createDocumentType('score-partwise',
+      XmlHelpers.doctypePublic, XmlHelpers.doctypeSystem);
+    const rv = document.implementation.createDocument('', '', doctype);
+    rv.appendChild(rv.importNode(doc.documentElement, true));
+    const piElement = rv.createProcessingInstruction('xml', 'version="1.0" encoding="UTF-8"');
+    rv.insertBefore(piElement, rv.firstChild);
+    return rv;
+  }
   static createRootElement() {
     const doc = document.implementation.createDocument('', '', null);
     const rootElem = doc.createElement('score-partwise');
@@ -331,7 +437,14 @@ export class XmlHelpers {
     const letter: PitchLetter = XmlHelpers.getTextFromElement(noteNode, 'step', defaultPitch.letter).toLowerCase() as PitchLetter;
     const octave = XmlHelpers.getNumberFromElement(noteNode, 'octave', defaultPitch.octave);
     const xaccidental = XmlHelpers.getNumberFromElement(noteNode, 'alter', 0);
-    return { letter, accidental: accidentals[xaccidental + 2], octave };
+    const pitch: Pitch = { letter, accidental: accidentals[xaccidental + 2], octave };
+    // a courtesy accidental: cautionary, or in parentheses
+    const accidentalNode = XmlHelpers.getChildrenFromPath(noteNode, ['accidental'])[0];
+    if (accidentalNode && (accidentalNode.getAttribute('cautionary') === 'yes' ||
+      accidentalNode.getAttribute('parentheses') === 'yes')) {
+      pitch.cautionary = true;
+    }
+    return pitch;
   }
   static isGrace(noteNode: Element) {
     const path = XmlHelpers.getChildrenFromPath(noteNode, ['grace']);
@@ -359,12 +472,23 @@ export class XmlHelpers {
     }
     return def;
   }
+  /**
+   * The written value of a note in ticks: its type and its dots.  A dotted quarter is 6144, whatever
+   * its duration in a tuplet.
+   * @param noteNode a note element
+   * @param def the value when the note has no type
+   */
+  static writtenTicksFromType(noteNode: Element, def: number): number {
+    const typeTicks = XmlHelpers.durationFromType(noteNode, def);
+    const dots = XmlHelpers.getChildrenFromPath(noteNode, ['dot']).length;
+    return typeTicks * (2 - Math.pow(2, -dots));
+  }
   // ### durationFromNode
   // the true duration value, used to handle forward/backward
   static durationFromNode(noteNode: Element, def: number) {
     const durationNodes = [...noteNode.getElementsByTagName('duration')];
     if (durationNodes.length && durationNodes[0].textContent) {
-      const duration = parseInt(durationNodes[0].textContent, 10);
+      const duration = parseFloat(durationNodes[0].textContent);
       return duration;
     }
     return def;
@@ -376,7 +500,7 @@ export class XmlHelpers {
     // different ways to declare note duration - from type is the graphical
     // type, SMO uses ticks for everything
     if (durationNodes.length && durationNodes[0].textContent) {
-      rv.duration = parseInt(durationNodes[0].textContent, 10);
+      rv.duration = parseFloat(durationNodes[0].textContent);
       rv.tickCount = 4096 * (rv.duration / divisions);
     } else {
       rv.tickCount = XmlHelpers.durationFromType(noteNode, def);
@@ -503,10 +627,12 @@ export class XmlHelpers {
             }
           }
           if (tupletActual && tupletNormal) {
+            // notesOccupied counts notes of the actual type: 3 eighths in the time of 1 quarter
+            // occupy 2 eighths
             const xmlTupletData: XmlTupletData = {
               stemTicks: tupletActual.tupletType,
               numNotes: tupletActual.tupletNumber,
-              notesOccupied: (tupletActual.tupletType / tupletNormal.tupletType) * tupletNormal.tupletNumber
+              notesOccupied: (tupletNormal.tupletType / tupletActual.tupletType) * tupletNormal.tupletNumber
             };
             xmlTupletType.data = xmlTupletData;
           } else if (timeModification) {

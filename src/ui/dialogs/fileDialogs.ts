@@ -20,6 +20,7 @@ import { default as saveFileApp } from '../components/dialogs/save.vue';
 import { SuiNavigationDom } from '../navigation';
 import { SaveOutcome, nextStepAfterSave } from '../../render/sui/scoreChangeState';
 import { askUnsavedChoice } from './unsavedChanges';
+import { SmoMusicXmlArchive } from '../fileio/musicXmlArchive';
 declare var $: any;
 
 export const SuiFileUploadDialog = async (parameters: SuiDialogParams) => {
@@ -35,10 +36,18 @@ export const SuiFileUploadDialog = async (parameters: SuiDialogParams) => {
       filename = evt.target.files[0].name;
     }
     const localFile = new SuiFileInput(evt, true);
-    await localFile.loadAsync();
-    uploadedFile = localFile.value;
+    uploadError = null;
+    try {
+      await localFile.loadAsync();
+      uploadedFile = localFile.value;
+    } catch (e: any) {
+      // e.g. a compressed MusicXML file with no score in it.  Say so when the user presses OK.
+      uploadedFile = null;
+      uploadError = e?.message ?? 'The file could not be read.';
+    }
     enable.value = true;
   };
+  let uploadError: string | null = null;
   // The score read from the file.  It replaces the open score only after the user has been
   // asked about unsaved changes, which has to wait until this dialog has closed.
   let pendingScore: SmoScore | null = null;
@@ -58,11 +67,12 @@ export const SuiFileUploadDialog = async (parameters: SuiDialogParams) => {
     try {
       const parser = new DOMParser();
       const xml = parser.parseFromString(uploadedFile, 'text/xml');
-      const score = XmlToSmo.convert(xml);
+      const score = XmlToSmo.read(xml);
       score.layoutManager!.zoomToWidth($('body').width());
       return score;
-    } catch (e) {
+    } catch (e: any) {
       console.warn('unable to score ' + e);
+      loadError = e?.message ?? 'The file could not be read.';
     }
     return null;
   }
@@ -80,7 +90,10 @@ export const SuiFileUploadDialog = async (parameters: SuiDialogParams) => {
   }
   const commitCb = async () => {
     pendingScore = null;
-    loadError = null;
+    loadError = uploadError;
+    if (loadError !== null) {
+      return;
+    }
     const lowerName = filename.toLowerCase();
     if (lowerName.endsWith('.mid') || lowerName.endsWith('.midi')) {
       pendingScore = convertMidi();
@@ -220,6 +233,13 @@ export const SuiFileSaveDialog  = async (parameters: SuiDialogParams, onClosed?:
       contents.value = packed;
     } else if (ext === '.xml') {
       contents.value = getMusicXmlContent();
+    } else if (ext === '.mxl') {
+      // compressed MusicXML, the archive Finale and other programs exchange
+      const packed = await SmoMusicXmlArchive.pack(getMusicXmlContent(), suggestedName);
+      if (request !== latestRequest) {
+        return;
+      }
+      contents.value = packed;
     } else if (ext === '.mid' || ext === '.midi') {
       contents.value = getMidiContent();      
     } else if (ext === '.js') {

@@ -216,10 +216,13 @@ export function getGlyphWidth(smoGlyph: GlyphInfo) {
   return smoGlyph.width;
 }
 /**
- * A whole-measure slash, for slash notation.  VexFlow 5 takes the glyph's code point.
+ * A slash, for slash notation.  VexFlow 5 takes the glyph's code point.  The slash has the duration
+ * of the note it replaces, so the formatter gives it the same space as a note with a head; with a
+ * whole-note duration, the first slash took the whole measure's space (issue #44).
+ * @param duration - VexFlow duration of the note, for example '4' or '8d'
  */
-export function getSlashGlyph() {
-  return new VF.GlyphNote(VF.Glyphs.repeatBarSlash, { duration: 'w' }, { line: 2 });
+export function getSlashGlyph(duration: string) {
+  return new VF.GlyphNote(VF.Glyphs.repeatBarSlash, { duration }, { line: 2 });
 }
 
 export function getRepeatBar() {

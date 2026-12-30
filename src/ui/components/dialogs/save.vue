@@ -22,6 +22,7 @@ const selectedExtension = ref(extension.value);
 const extensions = [
   { text: 'Smoosic (compressed)', value: '.smz' },
   { text: 'MusicXML', value: '.xml' },
+  { text: 'MusicXML (compressed, for Finale)', value: '.mxl' },
   { text: 'midi', value: '.mid' },
   { text: 'vex', value: '.js' },
   { text: 'Validation (large)', value: '.smojson' },
