@@ -1,9 +1,9 @@
 
 const fs = require('fs');
-const { DOMParser } = require('xmldom');
+const { DOMParser } = require('@xmldom/xmldom');
 
 let xmlString = fs.readFileSync("sounds.xml", "utf8");
-const doc = new DOMParser().parseFromString(xmlString);
+const doc = new DOMParser().parseFromString(xmlString, "text/xml");
 
 const soundar = doc.documentElement.childNodes;
 for (var i = 0;i < soundar.length; ++i) {

@@ -21,7 +21,6 @@
       "excludeProtected": true,
       "excludePrivate": true,
       "excludeInternal": true,
-      "hideParameterTypesInTitle": false,
       "categorizeByGroup": false,
       "navigation": {
         "includeCategories": true,

@@ -1,6 +1,12 @@
 <sub>[Github site](https://github.com/smoosic) | [change notes](https://smoosic.github.io//Smoosic/changes.html) | [application](https://smoosic.github.io//Smoosic/release/html/smoosic.html)<sub> 
 
 
+## 12-30-2026
+Fewer packages with security alerts.
+
+* **Dependencies.** `xmldom`, which has security alerts and no fixed release, is replaced by `@xmldom/xmldom`. Only `tools/parseSoundXml.js` uses it, so it is now a development dependency, and library users no longer install it. `copy-webpack-plugin` 14 replaces 12, which used a version of `serialize-javascript` with security alerts. Neither is in `smoosic.js`.
+* **Fixed.** `npm run typedoc` stopped with an error, because `tsconfig.json` set `hideParameterTypesInTitle`, which TypeDoc 0.28 no longer has.
+
 ## 12-26-2026
 The Grace Notes dialog keeps clear of the grace notes it is for.
 
