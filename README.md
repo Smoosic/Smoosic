@@ -16,7 +16,29 @@ Smoosic is highly dependent on the [VexFlow engraving library](https://github.co
 
 Smoosic's `vexflow` dependency is the [vexflow-debug](https://www.npmjs.com/package/vexflow-debug) package, installed under the name `vexflow`: it is VexFlow's release build with source maps that hold the TypeScript, so the debugger shows VexFlow's TypeScript, under `node_modules/vexflow/src`.  `npm run build:vexflow-src` builds Smoosic with VexFlow compiled from the TypeScript in a VexFlow checkout instead, so a change in the checkout can be tried in Smoosic before VexFlow releases it.  The checkout is `../vex5_smoosic`, next to this one, unless `VEXFLOW_SRC` names another folder.  Smoosic is still type-checked against the npm package, so keep the checkout at the commit the package was built from (the build says when it is not), plus any changes you are trying.
 
-`npm run build` writes `build/smoosic.js` and its source map, `build/smoosic.js.map`, which the browser loads only when its developer tools are open.  `npm run build:release` makes a release: it writes the declarations in `types/`, builds Smoosic, and copies the application to `release/`, which is the [application on the GitHub site](https://smoosic.github.io/Smoosic/release/html/smoosic.html).  It ends by saying how big the npm package would be.  Commit `release/` and `types/` to update the site, and `npm publish` to publish the package.  The `files` list in `package.json` says what goes in the package.
+`npm run build` writes `build/smoosic.js` and its source map, `build/smoosic.js.map`, which the browser loads only when its developer tools are open.  `npm run build:release` makes a release: it writes the declarations in `types/`, builds Smoosic, and copies the application to `release/`, which is the [application on the GitHub site](https://smoosic.github.io/Smoosic/release/html/smoosic.html).  It ends by saying how big the npm package would be.  The `files` list in `package.json` says what goes in the package.  To release, use the steps below rather than running it and `npm publish` by hand.
+
+### Releases
+A release has two steps, each a command run on an up-to-date `main`. The Demos checkout must be next to this one, or named by `DEMOS_DIR`.
+
+1. `npm run release:prepare -- patch` (or `minor`, `major` or a version such as `2.1.0`) does the following:
+   - It checks the projects, as `npm run release:check` does:
+     - the Smoosic and Demos checkouts are on `main`, with no changes, nothing to push or pull, and no unmerged local branches;
+     - Smoosic, Demos, SmoSchema, SmoScores and SmoSounds have no open pull requests, and no branch with commits that `main` does not have;
+     - `vexflow` is an exact VexFlow release, installed as the lockfile says, and is the latest release;
+     - `smoschema` is locked at SmoSchema's `main`;
+     - `npm ls` finds nothing missing.
+   - It sets the version in `package.json` and the lockfile, going up from the higher of `package.json` and the latest version on npm.
+   - It runs `build:release`, which builds `types/` from scratch, builds `smoosic.js`, and copies it to `release/` with its map and the styles.
+   - It runs the unit suites, and the Demos checks against this build. `--no-tests` skips them.
+   - It pushes a `release-x.y.z` branch and opens its pull request. `--dry-run` stops before the branch and leaves the release in the working tree.
+2. After that pull request is merged, `npm run release:publish` does the following:
+   - It makes the release again, and stops if `release/` or `types/` come out different from what is committed.
+   - It publishes to npm and pushes the tag `vx.y.z`. Log in first with `npm login`; pass `-- --otp=123456` if npm asks for a one-time password.
+   - It then runs `npm run release:demos`. That command installs the new smoosic in Demos, builds `demo.js` against it, runs `npm run check` there, and opens a Demos pull request. If this part fails, fix it and run `release:demos` again.
+   - `-- --dry-run` runs `npm publish --dry-run` and stops: nothing is published, tagged or pushed.
+
+When the release pull request is merged, `release/` updates the [application on the GitHub site](https://smoosic.github.io/Smoosic/release/html/smoosic.html).
 
 See [changes](https://smoosic.github.io/Smoosic/changes.md) for changes, updates, initiatives etc.
 

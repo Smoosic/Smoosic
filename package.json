@@ -112,6 +112,10 @@
     "build": "node ./build/build.js",
     "build:vexflow-src": "node ./build/build.js vexflow-src",
     "build:release": "node ./build/build.js release",
+    "release:check": "node ./build/release.js check",
+    "release:prepare": "node ./build/release.js prepare",
+    "release:publish": "node ./build/release.js publish",
+    "release:demos": "node ./build/release.js demos",
     "types": "node ./build/build.js types"
   },
   "repository": {
