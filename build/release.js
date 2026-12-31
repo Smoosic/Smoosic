@@ -99,6 +99,16 @@ class Report {
   }
 }
 
+// Files under 'paths' whose content differs from HEAD, and new files git does not ignore.  This compares
+// contents, as git diff does, after line-ending conversion.  'git status' is not used: with
+// core.autocrlf, older git lists a file whose line endings alone differ from the checkout (the build
+// writes LF where checkout wrote CRLF) as modified, though its content is what is committed.
+function changedFiles(dir, paths = []) {
+  const changed = git(['diff', 'HEAD', '--name-status', '--', ...paths], dir).out;
+  const added = git(['ls-files', '--others', '--exclude-standard', '--', ...paths], dir).out;
+  return [changed, added.split('\n').filter(Boolean).map((f) => `?\t${f}`).join('\n')].filter(Boolean).join('\n');
+}
+
 // A checkout is on main, has no changes, and is at origin/main.
 function checkCheckout(report, name, dir) {
   if (!fs.existsSync(path.join(dir, '.git'))) {
@@ -108,7 +118,7 @@ function checkCheckout(report, name, dir) {
   git(['fetch', '-q', '-p', 'origin'], dir);
   const branch = git(['rev-parse', '--abbrev-ref', 'HEAD'], dir).out;
   if (branch !== 'main') report.fail(`${name}: the checkout is on ${branch}, not main`);
-  const changes = git(['status', '--porcelain'], dir).out;
+  const changes = changedFiles(dir);
   if (changes) report.fail(`${name}: the checkout has changes:\n${changes.split('\n').slice(0, 10).map((l) => '         ' + l).join('\n')}`);
   const counts = git(['rev-list', '--left-right', '--count', 'HEAD...origin/main'], dir).out.split(/\s+/).map(Number);
   if (counts[0]) report.fail(`${name}: ${counts[0]} commit(s) not pushed to origin/main`);
@@ -325,7 +335,7 @@ function publish() {
   if (!run(process.execPath, [path.join(__dirname, 'build.js'), 'release'], { show: true }).ok) {
     throw new Error('the release build failed');
   }
-  const changed = git(['status', '--porcelain', '--', 'release', 'types']).out;
+  const changed = changedFiles(BASE_DIR, ['release', 'types']);
   if (changed) {
     throw new Error(`the release build changed release/ or types/, so they were not built from this commit ` +
       `(run release:prepare):\n${changed.split('\n').slice(0, 10).join('\n')}`);
