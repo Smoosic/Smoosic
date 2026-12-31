@@ -9,7 +9,8 @@ import { SuiDialogNotifier, DialogDefinitionElement, SuiComponentBase, DialogDef
 import { SuiScroller } from '../../render/sui/scroller';
 import { EventHandler } from '../eventSource';
 import { SmoUiConfiguration } from '../configuration';
-import { layoutDebug, SuiNavigation } from '../../../typedoc';
+import { layoutDebug } from '../../render/sui/layoutDebug';
+import { SuiNavigation } from '../../render/sui/configuration';
 export type DialogCallback = () => Promise<void>;
 /**
  * Parameters for installing a dialog.  VUE-based dialog logic.

@@ -9,6 +9,13 @@ A grace note that is selected while several notes are selected is outlined.
 A click on the note entry caret works when the mouse has not moved since the caret came to it.
 
 * **Fixed.** A press or a click inside the caret did nothing until the mouse had moved inside it. When the caret came to a mouse at rest, by an arrow key or by the click that selected the note, the next click was lost: a second click on a note head, or on the head of a grace note, did not select the pitch, and a click on an empty line did not add one. On a grace note that second click is what opens the Grace Notes dialog. The caret now takes the place of the mouse from the press or the click itself.
+TypeDoc is removed.
+
+* **Dependencies.** The `typedoc` package and `npm run typedoc` are removed. The API pages it made were never published, and it was the only package left with security alerts (`minimatch`). It was in `dependencies`, so every project that installed Smoosic installed it too.
+* **Code comments.** The comments in the code stay as they are: editors show them, and they still describe the API.
+* **Build.** `typedoc.ts`, which listed every module for TypeDoc, is removed. The Dialog module imported `layoutDebug` and `SuiNavigation` from it, and now imports them from their own modules.
+
+## 12-30-2026
 The debugger shows VexFlow's TypeScript in the usual build.
 
 * **Debugging.** Smoosic now uses the [vexflow-debug](https://www.npmjs.com/package/vexflow-debug) package, VexFlow 5.12.0 with source maps that hold its TypeScript. It is installed under the name `vexflow`, so imports do not change. `smoosic.js.map` maps VexFlow's code to its TypeScript, so a breakpoint can be set in `node_modules/vexflow/src/stavenote.ts`, for example. Before, only `npm run build:vexflow-src` did this, and it needed a VexFlow checkout.
