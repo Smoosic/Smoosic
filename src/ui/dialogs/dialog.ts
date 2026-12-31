@@ -18,7 +18,8 @@ import { EventHandler } from '../eventSource';
 import { SmoUiConfiguration } from '../configuration';
 import { createApp, ref, Ref, watch, App } from 'vue';
 import { SuiNavigationDom } from '../navigation';
-import { layoutDebug, SuiNavigation } from '../../../typedoc';
+import { layoutDebug } from '../../render/sui/layoutDebug';
+import { SuiNavigation } from '../../render/sui/configuration';
 
 
 declare var $: any;
