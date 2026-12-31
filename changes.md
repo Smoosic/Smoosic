@@ -7,6 +7,7 @@ Releases are made by two commands.
 * **Releases.** `npm run release:prepare -- patch` (or `minor`, `major`, `x.y.z`) checks the projects, sets the version, builds `release/` and `types/`, runs the unit suites and the Demos checks, and opens a release pull request. After it is merged, `npm run release:publish` makes the release again, stops if it differs from what is committed, publishes to npm, tags `vx.y.z`, and opens a Demos pull request that moves Demos to the new version. See Releases in the README.
 * **Checks.** `npm run release:check` runs the checks alone. The Smoosic and Demos checkouts must be clean and up to date on `main`. Smoosic, Demos, SmoSchema, SmoScores and SmoSounds must have no open pull requests and no unmerged branches. `vexflow` must be an exact, installed VexFlow release, and `smoschema` must be at SmoSchema's `main`.
 * **Versions.** The version goes up from the higher of `package.json` and npm. Smoosic 2.0.7 is on npm, but `package.json` still says 2.0.6, so the next patch release is 2.0.8.
+* **Fixed.** `release:publish` stopped, saying the release build changed `release/` or `types/`, when it had not. With `core.autocrlf` set, older git lists a file whose line endings alone differ from its checkout as modified, and `smoosic.js` and the declarations are written with LF where checkout writes CRLF. The checks now compare contents, as `git diff` does.
 
 ## 12-30-2026
 A grace note that is selected while several notes are selected is outlined.
