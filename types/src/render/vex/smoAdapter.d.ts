@@ -17,13 +17,13 @@ export declare function VexTabNotePositions(stave: SmoTabStave, tabNote: SmoTabN
  * @param {SmoSystemGroup} athis
  * @return {*}
  */
-export declare function leftConnectorVx(athis: SmoSystemGroup): 0 | 1 | 3 | 5 | 4 | 2 | 8 | 6 | 7 | 9;
+export declare function leftConnectorVx(athis: SmoSystemGroup): 0 | 1 | 6 | 7 | 4 | 3 | 8 | 5 | 2 | 9;
 /**
  * convert from a SmoSystemGroup connector to Vex enumeration
  * @param athis
  * @returns
  */
-export declare function rightConnectorVx(athis: SmoSystemGroup): 0 | 1 | 3 | 5 | 4 | 2 | 8 | 6 | 7 | 9;
+export declare function rightConnectorVx(athis: SmoSystemGroup): 0 | 1 | 6 | 7 | 4 | 3 | 8 | 5 | 2 | 9;
 export declare const vexBarlineType: import("vexflow/core").BarlineType[];
 /**
  * The VexFlow modifier position for a SmoFingering position; auto is above
@@ -32,7 +32,7 @@ export declare function toVexFingeringPosition(position: number): number;
 export declare const vexBarlinePosition: import("vexflow/core").StaveModifierPosition[];
 export declare function toVexBarlineType(athis: SmoBarline): number;
 export declare function toVexBarlinePosition(athis: SmoBarline): number;
-export declare function toVexRepeatBracket(at: number): 0 | 1 | 2;
+export declare function toVexRepeatBracket(at: number): 1 | 0 | 2;
 export declare const vexSymbol: number[];
 export declare function toVexSymbol(athis: SmoRepeatSymbol): number;
 export declare function toVexVolta(volta: SmoVolta, measureNumber: number): import("vexflow/core").VoltaType;

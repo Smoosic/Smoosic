@@ -66,6 +66,7 @@ export interface XmlWedgeInfo {
 export interface XmlWedgeState {
     type: string;
     start: number;
+    startMeasure: number;
 }
 /**
  * @category serialization
@@ -74,6 +75,7 @@ export interface XmlHairpinInfo {
     type: string;
     start: number;
     end: number;
+    startMeasure: number;
 }
 /**
  * @category serialization
@@ -184,7 +186,7 @@ export declare class XmlState {
     measureNumber: number;
     formattingManager: SmoFormattingManager;
     completedTupletStates: XmlCompletedTupletState[];
-    tupletStatesInProgress: Record<number, XmlTupletState>;
+    tupletStatesInProgress: Record<string, XmlTupletState>;
     tickCursor: number;
     tempo: SmoTempo;
     staffArray: XmlStaffInfo[];
@@ -207,7 +209,14 @@ export declare class XmlState {
     rehearsalMarks: Record<number, string>;
     parts: Record<string, SmoPartInfo>;
     openPartGroup: XmlPartGroup | null;
+    /**
+     * The staves of the part in slash notation (measure-style/slash), by staff index from 0; -1
+     * means every staff of the part
+     */
+    slashStaves: Record<number, boolean>;
     initializeForPart(): void;
+    /** true if the notes of this staff of the part show as slashes */
+    isSlashStaff(staffIndex: number): boolean;
     initializeForMeasure(measureElement: Element): void;
     initializeStaff(staffIndex: number, voiceIndex: number): void;
     updateStaffGroups(): void;

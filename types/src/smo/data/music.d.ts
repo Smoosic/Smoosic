@@ -442,6 +442,11 @@ export declare class SmoMusic {
      * @returns
      */
     static closestSmoDurationFromTicks(ticks: number): SimpleDuration | null;
+    /**
+     * The undotted duration nearest to a number of ticks
+     * @param ticks
+     * @returns the duration, in ticks
+     */
     static closestSimpleDurationFromTicks(ticks: number): number;
     static _ticksToDuration: Record<string, string>;
     static get ticksToDuration(): Record<string, string>;

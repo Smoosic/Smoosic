@@ -23,11 +23,19 @@ export declare class XmlToSmo {
     }[];
     static get scoreInfoFields(): string[];
     /**
-     * Convert music XML file from parsed xml to a {@link SmoScore}
+     * Convert music XML file from parsed xml to a {@link SmoScore}.  If the file can't be read, the
+     * result is the default score; {@link read} says why instead.
      * @param xmlDoc
      * @returns
      */
     static convert(xmlDoc: Document): SmoScore;
+    /**
+     * Convert music XML file from parsed xml to a {@link SmoScore}.
+     * @param xmlDoc
+     * @returns the score
+     * @throws an Error whose message can be shown to the user, if the file isn't a score Smoosic reads
+     */
+    static read(xmlDoc: Document): SmoScore;
     /**
      * when building the slurs, we don't always know which direction the beams will go or what other
      * voices there will be.
@@ -84,6 +92,15 @@ export declare class XmlToSmo {
      */
     static dynamics(directionElement: Element, xmlState: XmlState): void;
     static attributes(measureElement: Element, xmlState: XmlState): void;
+    /**
+     * /score-partwise/part/measure/attributes/clef
+     * The Smoosic clef for a clef element: the one whose sign, line and octave change it matches in
+     * SmoMusic.clefSigns, which the export writes from, so every clef reads back as it was written.
+     * A clef Smoosic doesn't have becomes the clef with the same sign and the nearest line.
+     * @param clefNode
+     * @returns the Smoosic clef name
+     */
+    static clefFromXml(clefNode: Element): string;
     static wedge(directionElement: Element, xmlState: XmlState): void;
     static direction(directionElement: Element, xmlState: XmlState): void;
     private static readTabPosition;

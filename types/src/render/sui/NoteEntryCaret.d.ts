@@ -70,6 +70,11 @@ export declare class NoteEntryCaret {
      */
     setSelection(selection: SmoSelection, graceNote?: SmoGraceNote | null): void;
     /**
+     * The width of the caret: the note head's.  A slash (a VexFlow GlyphNote) has no note head
+     * metrics, so it is the width of the slash VexFlow drew.
+     */
+    private static _headWidth;
+    /**
      * Identifies the note, or the grace note on it, that the caret is on: its place in the score.
      * A copy, so it does not change when the selection it came from does.
      */

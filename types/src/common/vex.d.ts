@@ -1,5 +1,5 @@
 import SmoVexFlow from "vexflow/core";
-import { Note as VexNote, StaveNote as VexStaveNote, GraceNote as VexGraceNote, StemmableNote as VexStemmableNote, Beam as VexBeam, Tuplet as VexTuplet, Voice as VexVoice, Formatter as VexFormatter, Accidental as VexAccidental, Annotation as VexAnnotation, StaveNoteStruct as VexStaveNoteStruct, StaveText as VexStaveText, StaveModifier as VexStaveModifier, StaveSection as VexStaveSection, TextNote as VexTextNote, Stave as VexStave, StaveModifierPosition as VexStaveModifierPosition, Font as VexFont, FontInfo as VexFontInfo, FontStyle as VexFontStyle, FontWeight as VexFontWeight, TupletOptions as VexTupletOptions, Curve as VexCurve, StaveTie as VexStaveTie, ClefNote as VexClefNote, Music as VexMusic, ChordSymbol as VexChordSymbol, TabStave as VexTabStave, TabNote as VexTabNote, TabSlide as VexTabSlide, TabNotePosition as VexTabNotePosition, TabNoteStruct as VexTabNoteStruct, PedalMarking as VexPedalMarking, Stem as VexStem, Renderer as VexRenderer, RenderContext as VexRenderContext, SVGContext as VexSVGContext } from "vexflow/core";
+import { Note as VexNote, StaveNote as VexStaveNote, GraceNote as VexGraceNote, StemmableNote as VexStemmableNote, Beam as VexBeam, Tuplet as VexTuplet, Voice as VexVoice, Formatter as VexFormatter, Accidental as VexAccidental, Annotation as VexAnnotation, StaveNoteStruct as VexStaveNoteStruct, StaveText as VexStaveText, StaveModifier as VexStaveModifier, StaveSection as VexStaveSection, TextNote as VexTextNote, Stave as VexStave, StaveModifierPosition as VexStaveModifierPosition, Font as VexFont, FontInfo as VexFontInfo, FontStyle as VexFontStyle, FontWeight as VexFontWeight, TupletOptions as VexTupletOptions, Curve as VexCurve, StaveTie as VexStaveTie, ClefNote as VexClefNote, Music as VexMusic, ChordSymbol as VexChordSymbol, ChordSymbolBlock as VexChordSymbolBlock, TabStave as VexTabStave, TabNote as VexTabNote, TabSlide as VexTabSlide, TabNotePosition as VexTabNotePosition, TabNoteStruct as VexTabNoteStruct, PedalMarking as VexPedalMarking, Stem as VexStem, Renderer as VexRenderer, RenderContext as VexRenderContext, SVGContext as VexSVGContext } from "vexflow/core";
 import { SvgBox } from "../smo/data/common";
 import { ChordGlyphMetrics } from "./glyphWidths";
 export declare const VexFlow: typeof SmoVexFlow;
@@ -115,9 +115,12 @@ export declare function createTabStave(box: SvgBox, spacing: number, numLines: n
  */
 export declare function getGlyphWidth(smoGlyph: GlyphInfo): number;
 /**
- * A whole-measure slash, for slash notation.  VexFlow 5 takes the glyph's code point.
+ * A slash, for slash notation.  VexFlow 5 takes the glyph's code point.  The slash has the duration
+ * of the note it replaces, so the formatter gives it the same space as a note with a head; with a
+ * whole-note duration, the first slash took the whole measure's space (issue #44).
+ * @param duration - VexFlow duration of the note, for example '4' or '8d'
  */
-export declare function getSlashGlyph(): import("vexflow/core").GlyphNote;
+export declare function getSlashGlyph(duration: string): import("vexflow/core").GlyphNote;
 export declare function getRepeatBar(): import("vexflow/core").GlyphNote;
 export declare function getMultimeasureRest(multimeasureLength: number): import("vexflow/core").MultiMeasureRest;
 export declare function pitchToLedgerLine(vexPitch: string, clef: string): number;
@@ -247,6 +250,13 @@ export declare function setFontStack(font: string): void;
 /** Set the folder the VexFlow font files are served from */
 export declare function setMusicFontPath(path: string): void;
 /**
+ * Load text fonts that the page declares with @font-face (Smoosic's stylesheets declare its chord,
+ * lyric and score fonts), so VexFlow measures text with them rather than a fallback font.  The browser
+ * fetches such a font only when something asks for it.  A font that isn't declared, or doesn't load, is
+ * skipped: the text is drawn in a fallback font, as the browser would.
+ */
+export declare function loadTextFonts(families: string[]): Promise<void>;
+/**
  * Load a music font from Smoosic's own files, then make it VexFlow's font (specs/053-vexflow-5,
  * contracts/vex-adapter.md).  A font that fails to load, or that Smoosic doesn't offer, is replaced by
  * Bravura, and onFallback is called once for that font.  If another font is asked for before this one
@@ -290,11 +300,22 @@ export declare class SmoVexAnnotation extends VF.Annotation {
     };
 }
 /**
+ * A tie with a box.  VexFlow 5's StaveTie.getBoundingBox works out a box only for a laissez vibrer
+ * tie; any other tie gets Element's empty box at (0, 0), so a selected tie was outlined at the top
+ * left of the page.  This gives every tie the box of the curves it draws, as VexFlow does for laissez
+ * vibrer ties: a bridge until VexFlow has the change, vexflow/vexflow#494 (specs/053-vexflow-5,
+ * upstream.md).
+ */
+export declare class SmoVexStaveTie extends VF.StaveTie {
+    getBoundingBox(): import("vexflow/core").BoundingBox;
+}
+/**
  * A pedal marking that draws when its "Ped." text is wider than the space to the next note.
  * VexFlow 5's drawBracketed throws ("notes must be in order of ascending x positions") when the text
- * ends past the next note; vexflow_smoosic left the check out ("Just go with it"), and the text and
- * bracket overlap a little.  This is VexFlow 5's drawBracketed without the throw, a bridge until
- * VexFlow has the change (specs/053-vexflow-5, upstream.md).
+ * ends past the next note; vexflow_smoosic left the check out ("Just go with it").  This is VexFlow 5's
+ * drawBracketed without the throw, and the release bracket's horizontal segment never runs backwards
+ * under the text: a bridge until VexFlow has the change, vexflow/vexflow#493 (specs/053-vexflow-5,
+ * upstream.md).
  */
 export declare class SmoVexPedalMarking extends VF.PedalMarking {
     drawBracketed(): void;
@@ -307,6 +328,41 @@ export declare class SmoVexPedalMarking extends VF.PedalMarking {
 export declare class SmoVexVolta extends VF.Volta {
     /** the x offset VexFlow 4's draw took: negative moves the bracket's end right */
     xOffset: number;
+    draw(): void;
+}
+/**
+ * A chord symbol drawn in the proportions VexFlow 4 used.  VexFlow 5 draws a chord's glyphs (+, the
+ * flat, the diminished circle...) as music-font characters at the text's size, where they come out about
+ * half as big as VexFlow 4 drew them, and shrinks superscripts more.  Each block here gets:
+ * - text: the chord font (Roboto Slab by default), with the music fonts after it;
+ * - glyphs (SMuFL characters): the music font at `glyphScale` times the text size, times the glyph's own VexFlow 4 scale;
+ * - superscripts and subscripts: `superSubRatio` of that, as VexFlow 4 did.
+ * Set the font with setFont before adding blocks: each block takes the chord's font when it is added.
+ */
+export declare class SmoVexChordSymbol extends VF.ChordSymbol {
+    /**
+     * A glyph's size relative to the text, for a glyph VexFlow 4 scaled by 1 (the +); each other glyph is
+     * also scaled by its own VexFlow 4 chord scale (chordGlyphScale).  Matched by eye against VexFlow 4's
+     * pictures, which drew glyphs at 20pt times a tenth of the font size.
+     */
+    static glyphScale: number;
+    /** VexFlow 4's superscript and subscript size (VexFlow 5's is 0.6) */
+    static vex4SuperSubRatio: number;
+    getSymbolBlock(params?: {
+        text?: string;
+        symbolModifier?: number;
+    }): VexChordSymbolBlock;
+}
+/** Create a chord symbol in the given text font and size, ready for its blocks (SmoVexChordSymbol) */
+export declare function createChordSymbol(family?: string, size?: number | string): SmoVexChordSymbol;
+/**
+ * An ornament that clears the end of an up stem.  Above a stem that points up, VexFlow 5 sets the
+ * ornament on the end of the stem, touching a beam there; VexFlow 4 left about 8px.  A beam can turn
+ * the stem after the ornament is made, so this is decided when the ornament is drawn.
+ */
+export declare class SmoVexOrnament extends VF.Ornament {
+    /** how far above the end of an up stem the ornament goes (negative is up) */
+    static stemClearance: number;
     draw(): void;
 }
 /** Create an annotation that can leave its width out of note spacing (setAnnotationReportWidth) */

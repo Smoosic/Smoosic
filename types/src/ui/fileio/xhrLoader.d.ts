@@ -9,6 +9,9 @@ export declare class SuiXhrLoader {
     binary: boolean;
     isMidi: boolean;
     constructor(path: string);
+    /**
+     * Read the score out of an `.mxl` file: the file its container names
+     */
     _uncompress(result: any): Promise<string>;
     /**
      *
