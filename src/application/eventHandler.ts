@@ -398,12 +398,15 @@ export class SuiEventHandler implements ModalEventHandler {
   }
 
   /**
-   * The clicked grace note is the one grace note that is selected.  The note entry caret is on it,
-   * so the click is the caret's, as a click on the selected note is: it selects a pitch, or adds one.
+   * The clicked grace note is the one grace note that is selected, and its note is the one note
+   * that is selected.  The note entry caret is on it, so the click is the caret's, as a click on
+   * the selected note is: it selects a pitch, or adds one.  With several notes selected the caret
+   * is not on the grace note, and a click on it selects it as any other click on a grace note does.
    */
   isSelectedGraceNote(grace: { selector: SmoSelector, index: number }): boolean {
     const current = this.view.tracker.getSelectedGraceIndices();
-    return current !== null && current.indices.length === 1 && current.indices[0] === grace.index &&
+    return this.view.tracker.selections.length === 1 &&
+      current !== null && current.indices.length === 1 && current.indices[0] === grace.index &&
       SmoSelector.sameNote(current.selection.selector, grace.selector);
   }
 

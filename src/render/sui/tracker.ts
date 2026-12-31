@@ -594,11 +594,12 @@ export class SuiTracker extends SuiMapper implements TrackerKeyHandler {
 
   // Suggest a specific pitch in a chord, so we can transpose just the one note vs. the whole chord.
   /**
-   * The selected pitch of the one selected grace note, or -1
+   * The selected pitch of the one selected grace note of the one selected note, or -1.  The note
+   * entry caret shows the pitch, and the caret is on a grace note only while one note is selected.
    */
   getGracePitchIndex(): number {
     const grace = this.getSelectedGraceNotes();
-    if (grace.length !== 1) {
+    if (grace.length !== 1 || this.selections.length !== 1) {
       return -1;
     }
     const gg = grace[0].modifier as SmoGraceNote;
@@ -932,9 +933,10 @@ export class SuiTracker extends SuiMapper implements TrackerKeyHandler {
     }
     this.removeModifierSelectionBox();
     this.modifierSelections.forEach((artifact) => {
-      // A selected grace note has the note entry caret on it; several have the selection's
-      // outline (see highlightSelection)
-      if (artifact.modifier instanceof SmoGraceNote) {
+      // A selected grace note of the one selected note has the note entry caret on it; several
+      // have the selection's outline (see highlightSelection).  With several notes selected the
+      // caret is not on it, so it is outlined as other markings are.
+      if (artifact.modifier instanceof SmoGraceNote && this.selections.length === 1) {
         return;
       }
       if (box === null) {

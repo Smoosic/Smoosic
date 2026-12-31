@@ -241,21 +241,35 @@ export class NoteEntryCaret {
 		};
 	}
 
+	/**
+	 * A press inside the caret.  The caret may have come to a mouse that has not moved since: an arrow
+	 * key brought it, or the click that selected the note.  So the press says where the mouse is, as
+	 * a move does.
+	 */
 	public handleMouseDown(ev: any): void {
 		this.staffLineOnMouseUp = null;
-		if (!this.selection || this.currentStaffLine === null) {
+		if (!this.selection) {
 			return;
 		}
+		this._trackPointer(ev);
 		this.staffLineOnMouseDown = this.currentStaffLine;
 	}
 
-	public handleMouseMove(ev: any): void {
+	/**
+	 * Where the mouse is, from an event inside the caret: remember it, work out the staff line under
+	 * it, and draw the pitch preview when the line has changed.
+	 */
+	private _trackPointer(ev: any): void {
 		this.lastMouse = { clientX: ev.clientX, clientY: ev.clientY };
 		const staffLine = this._calculateStaffLineFromY(ev.clientY);
 		if (this.currentStaffLine !== staffLine) {
 			this.currentStaffLine = staffLine;
 			this._renderPitchPreview(staffLine);
 		}
+	}
+
+	public handleMouseMove(ev: any): void {
+		this._trackPointer(ev);
 
 		//drag initiated
 		if (this.staffLineOnMouseDown !== null && this.staffLineOnMouseUp === null) {
@@ -293,7 +307,15 @@ export class NoteEntryCaret {
 	}
 
 	public handleMouseClick(ev: any): void {
-		if (!this.selection || this.currentStaffLine === null) {
+		if (!this.selection) {
+			return;
+		}
+		// The caret can come to the mouse between the press and the click: then the click says where
+		// the mouse is
+		if (this.currentStaffLine === null) {
+			this._trackPointer(ev);
+		}
+		if (this.currentStaffLine === null) {
 			return;
 		}
 

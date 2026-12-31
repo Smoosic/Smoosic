@@ -103,7 +103,8 @@ export declare class SuiTracker extends SuiMapper implements TrackerKeyHandler {
     getPitchIndex(): number;
     clearPitchIndex(): void;
     /**
-     * The selected pitch of the one selected grace note, or -1
+     * The selected pitch of the one selected grace note of the one selected note, or -1.  The note
+     * entry caret shows the pitch, and the caret is on a grace note only while one note is selected.
      */
     getGracePitchIndex(): number;
     /**
