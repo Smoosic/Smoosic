@@ -13,6 +13,9 @@ export declare class SuiFileInput {
      * can't be read as text) is read as bytes.
      */
     constructor(evt: any, scoresAsBytes?: boolean);
+    /**
+     * Read the score out of an `.mxl` file: the file its container names
+     */
     _handleZip(): Promise<void>;
     loadAsync(): Promise<void>;
 }

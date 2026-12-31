@@ -40,6 +40,10 @@ export declare class VxMeasure implements VxMeasureIf {
     voiceAr: Voice[];
     tabVoice: Voice | null;
     formatter: Formatter | null;
+    /**
+     * The part is set to show as cues in the score (partInfo.cueInScore, for a solo part shown above
+     * its accompaniment), so every note in the measure is drawn as a cue note.  Never set in a part view.
+     */
     allCues: boolean;
     modifiersToBox: SmoNoteModifierBase[];
     collisionMap: Record<number, SmoNote[]>;
@@ -111,11 +115,22 @@ export declare class VxMeasure implements VxMeasureIf {
     /**
      * render is called after format.  Actually draw the things.
      */
+    /** The stave modifiers VexFlow 5 gives a box of their own (see vexBox) */
+    static readonly boxedStaveModifiers: (typeof import("vexflow/core").StaveSection | typeof import("vexflow/core").KeySignature | typeof import("vexflow/core").Clef | typeof import("vexflow/core").TimeSignature)[];
     /**
-     * The measure's box from VexFlow's geometry: the stave (widened left by the padding), its clef, key
-     * and time signatures and other stave modifiers, the notes with all their modifiers, beams, tuplets,
-     * a multi-measure rest and the dynamics.  The same parts as the measure's SVG group.  null if
-     * VexFlow gives no box for the stave (specs/053-vexflow-5, research D8).
+     * The measure's box from VexFlow's geometry: the staff lines (widened left by the padding), its clef,
+     * key and time signatures and rehearsal mark, the notes with all their modifiers, beams, tuplets and
+     * the dynamics.  null if VexFlow gives no box for the stave
+     * (specs/053-vexflow-5, research D8).
+     * - The stave's own box is its layout band, which reaches 4 line spaces above the top line and below
+     *   the bottom line, so only the lines are used, as the SVG group measured.
+     * - Of the stave modifiers, only those VexFlow 5 works out a box for are used: clef, key and time
+     *   signatures and rehearsal marks (StaveSection).  Barline, Repetition, StaveTempo, StaveText and
+     *   Volta have no getBoundingBox of their own, and Element's gives the right x but a y near the top of
+     *   the page.  Barlines are drawn on the staff lines anyway, and the text of the others is left out.
+     * - A multi-measure rest is left out for the same reason: MultiMeasureRest has no getBoundingBox, and
+     *   Element's is at x 0 above the page.  Its bar is on the staff lines and its number just above them.
+     * - A part with no height adds nothing, so another empty box can't stretch the measure.
      */
     vexBox(): SvgBox | null;
     render(): void;

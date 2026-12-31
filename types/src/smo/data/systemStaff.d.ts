@@ -246,6 +246,13 @@ export declare class SmoSystemStaff implements SmoObjectParams {
      */
     removeModifiersInMeasure(measureIndex: number): void;
     getVoltaMap(startIndex: number, endIndex: number): SmoVolta[];
+    /**
+     * The endings with at least one measure from startIndex to endIndex.  An ending that crosses a system
+     * or page break is in the range of each system or page it crosses, where getVoltaMap leaves it out.
+     * @param startIndex the first measure index of the range
+     * @param endIndex the last measure index of the range
+     */
+    getVoltasCrossing(startIndex: number, endIndex: number): SmoVolta[];
     getVoltasForMeasure(ix: number): SmoVolta[];
     getModifiersAt(selector: SmoSelector): StaffModifierBase[];
     getModifier(modData: any): StaffModifierBase | undefined;

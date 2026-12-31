@@ -51,11 +51,12 @@ export declare class SuiRenderState implements SuiRendererBase {
     static get passStates(): Record<string, number>;
     get renderElement(): Element;
     /**
-     * Start loading the score's music font.  Drawing waits for it (render), so nothing is drawn in a
-     * font that isn't there yet (specs/053-vexflow-5, research D2).
+     * Start loading the score's music font, and the text fonts its chord symbols, lyrics and text use.
+     * Drawing waits for them (render), so nothing is drawn or measured in a font that isn't there yet
+     * (specs/053-vexflow-5, research D2).
      */
     notifyFontChange(): void;
-    /** Resolves when the music font the score is drawn in has loaded */
+    /** Resolves when the fonts the score is drawn in have loaded, with the music font's name */
     fontReady: Promise<string>;
     /**
      * Called once for a music font that can't be loaded and is drawn in Bravura instead.  The
