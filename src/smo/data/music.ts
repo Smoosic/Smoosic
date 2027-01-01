@@ -509,7 +509,8 @@ export class SmoMusic {
       'baritone-c':  5,
       'baritone-f':  5,
       'subbass':  7,
-      'french': -1
+      'french': -1,
+      'vocal-tenor': 3.5
     }
   /**
    * Spelling is computed on the 'line of fifths': every spelling has an integer position,

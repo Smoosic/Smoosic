@@ -106,6 +106,9 @@ const clefOptions = [{
   value: 'alto',
   label: 'Alto'
 }, {
+  value: 'vocal-tenor',
+  label: 'Vocal Tenor (Treble 8vb)'
+}, {
   label: 'Percussion',
   value: 'percussion'
 }]

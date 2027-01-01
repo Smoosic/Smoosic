@@ -104,6 +104,7 @@
     "test:midi-voices": "ts-node -P tests/tsconfig.json tests/midiVoices.ts",
     "test:enharmonic-key": "ts-node -P tests/tsconfig.json tests/enharmonicKey.ts",
     "test:sample-loader": "ts-node -P tests/tsconfig.json tests/sampleLoader.ts",
+    "test:vocal-tenor": "ts-node -P tests/tsconfig.json tests/vocalTenorClef.ts",
     "test:vex5-names": "ts-node -P tests/tsconfig.json tests/vex5Names.ts",
     "test:grace-selection": "ts-node -P tests/tsconfig.json tests/graceSelection.ts",
     "test:demos": "npm --prefix ../Demos run check:local",

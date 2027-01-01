@@ -238,6 +238,23 @@ export function pitchToLedgerLine(vexPitch: string, clef: string) {
 export function vexCanonicalNotes(): any {
   return VF.Music.canonicalNotes;
 }
+/**
+ * The VexFlow names for a clef.  VexFlow has no 'vocal-tenor': it is a treble clef with an 8 below,
+ * and its notes are drawn an octave above where they sound.
+ */
+export function getVexClef(clef: string): { clef: string, annotation?: string, octaveShift: number } {
+  if (clef === 'vocal-tenor') {
+    return { clef: 'treble', annotation: '8vb', octaveShift: -1 };
+  }
+  return { clef, octaveShift: 0 };
+}
+/**
+ * A clef change in the middle of a measure
+ */
+export function createClefNote(clef: string) {
+  const vexClef = getVexClef(clef);
+  return new VF.ClefNote(vexClef.clef, 'small', vexClef.annotation);
+}
 export function createStave(params: SmoVexStaveParams) {
   const stave = new VF.Stave(params.x, params.y, params.staffWidth - params.padLeft);
   stave.setAttribute('id', params.id);
@@ -252,7 +269,8 @@ export function createStave(params: SmoVexStaveParams) {
   stave.options.spaceAboveStaffLn = 0; // don't let vex place the staff, we want to.
   // Add a clef and time signature.
   if (params.forceClef) {
-    stave.addClef(params.clef);
+    const vexClef = getVexClef(params.clef);
+    stave.addClef(vexClef.clef, undefined, vexClef.annotation);
   }
   if (params.forceKey) {
     const sig = new VF.KeySignature(params.key);
@@ -289,8 +307,10 @@ export function getVexNoteParameters(params: CreateVexNoteParams): { noteParams:
       duration = '8';
     }
     // transpose for instrument-specific keys
+    const vexClef = getVexClef(params.clef);
     const noteParams: StaveNoteStruct = {
-      clef: params.clef,
+      clef: vexClef.clef,
+      octaveShift: vexClef.octaveShift,
       keys: params.keys,
       duration: duration + params.noteType
     };

@@ -858,7 +858,12 @@ export class SmoMeasure implements SmoMeasureParams, TickMappable {
         letter: 'b',
         accidental: '',
         octave: 4
-      } // no idea
+      }, // no idea
+      'vocal-tenor': {
+        letter: 'b',
+        accidental: 'n',
+        octave: 3
+      }
     };
   }
   static _emptyMeasureNoteType: NoteType = 'r';
