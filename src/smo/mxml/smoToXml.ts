@@ -234,6 +234,14 @@ export class SmoToXml {
     }));
   }
   /**
+   * The name of a part: the one in its part info, which is where the import puts `part-name`.
+   * A part that was never named ('Staff 1') is called after its instrument.
+   */
+  static partName(staff: SmoSystemStaff): string {
+    const name = staff.partInfo.partName.trim();
+    return name.length === 0 || /^Staff ?\d*$/.test(name) ? staff.measureInstrumentMap[0].instrumentName : name;
+  }
+  /**
    * see usage
    * @param score
    * @returns 
@@ -311,7 +319,7 @@ export class SmoToXml {
         const id = 'P' + staff.staffId;
         const scorePart = nn(partList, 'score-part', null, '');
         XmlHelpers.createAttributes(scorePart, { id });
-        nn(scorePart, 'part-name', { name: staff.measureInstrumentMap[0].instrumentName }, 'name');
+        nn(scorePart, 'part-name', { name: SmoToXml.partName(staff) }, 'name');
         nn(scorePart, 'part-abbreviation', { name: staff.measureInstrumentMap[0].abbreviation }, 'name');
         const staffInsts = staff.getInstrumentList();
         staffInsts.forEach((inst, ix) => {

@@ -7,6 +7,12 @@
 * **Fixed.** When the Demos checks failed with the new smoosic, `release:demos` left the changes on the `smoosic-x.y.z` branch in Demos and said to run it again, but a second run stopped, because Demos was not on `main` and the branch was already there. Now it carries on from that branch: commit the fixes there first (any other uncommitted change stops it), then run it again. It installs and checks again, commits the package and build files if they changed, pushes, and opens the pull request or leaves the open one to be updated. If the branch is already merged, it stops there.
 
 ## 12-31-2026
+Scores with the vocal tenor clef open from MusicXML.
+
+* **Fixed.** A MusicXML score with a treble clef an octave down (`clef-octave-change` -1), which most choral scores have for the tenors, did not open. The import read the clef as `vocal-tenor`, but that was not one of Smoosic's clefs, and had no default pitch or ledger shift. It is now a clef, drawn as a treble clef with an 8 below, and can be chosen where the other clefs are.
+* **Fixed.** The MusicXML export named every part after its instrument, so the part names of an imported score were lost. It now uses the name in the part info. A part that was never named ('Staff 1') is still named after its instrument.
+* **Tests.** `npm run test:vocal-tenor`.
+
 Releases are made by two commands.
 
 * **Releases.** `npm run release:prepare -- patch` (or `minor`, `major`, `x.y.z`) checks the projects, sets the version, builds `release/` and `types/`, runs the unit suites and the Demos checks, and opens a release pull request. After it is merged, `npm run release:publish` makes the release again, stops if it differs from what is committed, publishes to npm, tags `vx.y.z`, and opens a Demos pull request that moves Demos to the new version. See Releases in the README.

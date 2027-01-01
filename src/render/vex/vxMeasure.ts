@@ -25,7 +25,7 @@ import { toVexBarlineType, vexBarlineType, vexBarlinePosition, toVexBarlinePosit
 import { VexFlow, Stave,StemmableNote, Note, Beam, Tuplet, Voice,
   Formatter, Accidental, Annotation, StaveNoteStruct, StaveText, StaveModifier,
   createStaveText, renderDynamics, applyStemDirection,
-  getVexNoteParameters, defaultNoteScale, defaultCueScale, getVexTuplets,
+  createClefNote, getVexNoteParameters, defaultNoteScale, defaultCueScale, getVexTuplets,
   createStave, createVoice, getOrnamentGlyph, getSlashGlyph, getRepeatBar, getMultimeasureRest,
   createTextNote, createStaveNote, TabStave, createTabStave, TabNotePosition, TabNoteStruct,
   CreateVexNoteParams, TabNote, PedalMarking, vexBox, unionBoxes, setDrawnBy, StaveSection
@@ -348,7 +348,7 @@ export class VxMeasure implements VxMeasureIf {
       this.vexNotes.push(vexNote.noteData.staveNote);
 
       if (vexNote.noteData.smoNote.clefNote && !clefNoteAdded) {
-        const cf = new VF.ClefNote(vexNote.noteData.smoNote.clefNote.clef, 'small');
+        const cf = createClefNote(vexNote.noteData.smoNote.clefNote.clef);
         this.voiceNotes.push(cf);
         clefNoteAdded = true; // ignore 2nd in a measure
       }

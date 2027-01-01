@@ -6,7 +6,7 @@ import { SmoMeasure, SmoVoice, MeasureTickmaps } from '../../smo/data/measure';
 import { SmoScore } from '../../smo/data/score';
 import { SmoArticulation, SmoLyric, SmoOrnament, SmoFingering } from '../../smo/data/noteModifiers';
 import { toVexFingeringPosition } from './smoAdapter';
-import {VexFlow, StaveNoteStruct, TupletOptions, vexOrnaments, getVexTuplets} from '../../common/vex';
+import {VexFlow, StaveNoteStruct, TupletOptions, vexOrnaments, getVexClef, getVexTuplets} from '../../common/vex';
 import { SmoBarline } from '../../smo/data/measureModifiers';
 import { SmoSelection, SmoSelector } from '../../smo/xform/selections';
 import { SmoSystemStaff } from '../../smo/data/systemStaff';
@@ -81,8 +81,10 @@ function smoNoteToGraceNotes(smoNote: SmoNote, strs: string[]) {
 }
 function smoNoteToStaveNote(smoNote: SmoNote) {
   const duration = SmoMusic.ticksToDuration[smoNote.stemTicks];
+  const vexClef = getVexClef(smoNote.clef);
   const sn: StaveNoteStruct = {
-    clef: smoNote.clef,
+    clef: vexClef.clef,
+    octaveShift: vexClef.octaveShift,
     duration,
     dots: smoNote.dots,
     type: smoNote.noteType
@@ -515,7 +517,9 @@ function createMeasure(smoMeasure: SmoMeasure, heightOffset: number, strs: strin
   strs.push(`${ssid}.setAttribute('id', '${ssid}');`);
   createMeasureModifiers(smoMeasure, strs);
   if (smoMeasure.svg.forceClef) {
-    strs.push(`${ssid}.addClef('${smoMeasure.clef}');`);
+    const vexClef = getVexClef(smoMeasure.clef);
+    const annotation = vexClef.annotation ? `, undefined, '${vexClef.annotation}'` : '';
+    strs.push(`${ssid}.addClef('${vexClef.clef}'${annotation});`);
   }
   if (smoMeasure.svg.forceTimeSignature) {
     const ts = smoMeasure.timeSignature;

@@ -32,6 +32,10 @@ const clefChanges:SelectOption[] = [{
   value: 'tenor',
   icon: 'icon-bravura icon-gClef btn end-0'
 }, {
+  label: 'Vocal Tenor (Treble 8vb)',
+  value: 'vocal-tenor',
+  icon: 'icon-bravura icon-gClef btn end-0'
+}, {
   label: 'Percussion',
   value: 'percussion',
   icon: 'icon-bravura icon-unpitchedPercussionClef1 btn end-0'

@@ -227,10 +227,10 @@ export interface Renderable {
  * Restriction from string to supported clefs
  */
 export type Clef = 'treble' | 'bass' | 'tenor' | 'alto' | 'soprano' | 'percussion'
-    | 'mezzo-soprano' | 'baritone-c' | 'baritone-f' | 'subbass' | 'french';
+    | 'mezzo-soprano' | 'baritone-c' | 'baritone-f' | 'subbass' | 'french' | 'vocal-tenor';
 
 export var Clefs: Clef[] = ['treble' , 'bass' , 'tenor' , 'alto' , 'soprano' , 'percussion'
-, 'mezzo-soprano' , 'baritone-c' , 'baritone-f' , 'subbass' , 'french'];
+, 'mezzo-soprano' , 'baritone-c' , 'baritone-f' , 'subbass' , 'french', 'vocal-tenor'];
 
 export function IsClef(clef: Clef | string): clef is Clef {
   return Clefs.findIndex((x) => clef === x) >= 0;
