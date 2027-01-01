@@ -35,7 +35,7 @@ A release has two steps, each a command run on an up-to-date `main`. The Demos c
 2. After that pull request is merged, `npm run release:publish` does the following:
    - It makes the release again, and stops if `release/` or `types/` come out different from what is committed.
    - It publishes to npm and pushes the tag `vx.y.z`. Log in first with `npm login`; pass `-- --otp=123456` if npm asks for a one-time password.
-   - It then runs `npm run release:demos`. That command installs the new smoosic in Demos, builds `demo.js` against it, runs `npm run check` there, and opens a Demos pull request. If this part fails, fix it and run `release:demos` again.
+   - It then runs `npm run release:demos`. That command installs the new smoosic in Demos, builds `demo.js` against it, runs `npm run check` there, and opens a Demos pull request. If this part fails, the changes are left on the `smoosic-x.y.z` branch in Demos. Fix the problem there and commit the fix, then run `npm run release:demos` again. It carries on from that branch: it installs and checks again, commits the package and build files if they changed, pushes, and opens the pull request, or updates it if one is open.
    - `-- --dry-run` runs `npm publish --dry-run` and stops: nothing is published, tagged or pushed.
 
 When the release pull request is merged, `release/` updates the [application on the GitHub site](https://smoosic.github.io/Smoosic/release/html/smoosic.html).

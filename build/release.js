@@ -9,6 +9,7 @@
 //       then 'demos'
 //   node build/release.js demos [--no-tests]
 //       Demos uses the published smoosic: install it, build demo.js, run the checks, open a pull request
+//       (run again after a failure: it carries on from the smoosic-x.y.z branch)
 //
 // Programs are run without a shell, so no argument is ever read as a command.
 const path = require('path');
@@ -355,9 +356,29 @@ function publish() {
   demos(version);
 }
 
+// The files the Demos commit for a new smoosic holds.
+const DEMOS_FILES = ['package.json', 'package-lock.json', 'build/demo.js', 'build/demo.js.map'];
+
+// Moves Demos to the published smoosic on the branch smoosic-x.y.z.  If that branch is already there (an
+// earlier run stopped, for instance because the checks failed), it carries on from it: commit any fixes
+// on the branch first, then run 'demos' again.
 function demos(version = smoosicPackage().version) {
+  const branch = `smoosic-${version}`;
   const report = new Report();
-  checkCheckout(report, 'Demos', DEMOS_DIR);
+  const resume = git(['rev-parse', '--verify', '-q', `refs/heads/${branch}`], DEMOS_DIR).ok;
+  if (!resume) {
+    checkCheckout(report, 'Demos', DEMOS_DIR);
+  } else {
+    // Only the files this command writes may be uncommitted; other changes go in a commit of their own.
+    const others = changedFiles(DEMOS_DIR).split('\n').filter((l) => l && !DEMOS_FILES.includes(l.split('\t').pop()));
+    if (others.length) {
+      report.fail(`Demos: commit or discard these changes, then run release:demos again:\n${others.slice(0, 10)
+        .map((l) => '         ' + l).join('\n')}`);
+    } else {
+      git(['fetch', '-q', '-p', 'origin'], DEMOS_DIR);
+      report.ok(`Demos: carrying on from ${branch}`);
+    }
+  }
   report.print();
   if (report.failed) throw new Error('Demos was not changed; run release:demos when it is ready');
   // The registry can take a moment to list a new version.
@@ -366,21 +387,40 @@ function demos(version = smoosicPackage().version) {
     console.log('waiting for npm to list the new version...');
     Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10000);
   }
-  const branch = `smoosic-${version}`;
-  must('git', ['checkout', '-b', branch], { cwd: DEMOS_DIR });
+  if (!resume) {
+    must('git', ['checkout', '-b', branch], { cwd: DEMOS_DIR });
+  } else if (git(['rev-parse', '--abbrev-ref', 'HEAD'], DEMOS_DIR).out !== branch) {
+    must('git', ['checkout', branch], { cwd: DEMOS_DIR });
+  }
   // npm saves it as ^version.  (A ^ here would be lost: cmd.exe reads it as an escape.)
   must('npm', ['install', `smoosic@${version}`], { cwd: DEMOS_DIR });
   if (noTests) {
     if (!run('npm', ['run', 'build'], { cwd: DEMOS_DIR, show: true }).ok) throw new Error('the Demos build failed');
   } else if (!run('npm', ['run', 'check'], { cwd: DEMOS_DIR, show: true }).ok) {
-    throw new Error(`the Demos checks failed with smoosic ${version}; the changes are on ${branch} in ${DEMOS_DIR}`);
+    throw new Error(`the Demos checks failed with smoosic ${version}; the changes are on ${branch} in ${DEMOS_DIR}.\n` +
+      'Fix the checks there and commit the fixes, then run release:demos again.');
   }
-  must('git', ['add', 'package.json', 'package-lock.json', 'build/demo.js', 'build/demo.js.map'], { cwd: DEMOS_DIR });
-  must('git', ['commit', '-q', '-F', writeTemp('demos-commit.txt',
-    `Use smoosic ${version}\n\nThe demos are built against the published smoosic ${version}.\n`)], { cwd: DEMOS_DIR });
+  must('git', ['add', '--', ...DEMOS_FILES], { cwd: DEMOS_DIR });
+  // On a second run these may already be committed.
+  if (!git(['diff', '--cached', '--quiet'], DEMOS_DIR).ok) {
+    must('git', ['commit', '-q', '-F', writeTemp('demos-commit.txt',
+      `Use smoosic ${version}\n\nThe demos are built against the published smoosic ${version}.\n`)], { cwd: DEMOS_DIR });
+  }
+  if (git(['rev-list', '--count', `origin/main..${branch}`], DEMOS_DIR).out === '0') {
+    console.log(`${branch} is already merged into main; there is nothing to push.`);
+    return;
+  }
   must('git', ['push', '-q', '-u', 'origin', branch], { cwd: DEMOS_DIR });
+  const open = gh() ? run(gh(), ['pr', 'list', '--repo', `${ORG}/Demos`, '--head', branch, '--state', 'open',
+    '--json', 'url', '--jq', '.[0].url'], { cwd: DEMOS_DIR }) : { ok: false, out: '' };
+  if (open.ok && open.out) {
+    console.log(`The pull request for ${branch} is updated: ${open.out}`);
+    return;
+  }
+  const commits = git(['log', '--reverse', '--format=- %s', `origin/main..${branch}`], DEMOS_DIR).out;
   openPullRequest('Demos', DEMOS_DIR, branch, `Use smoosic ${version}`,
     `Moves Demos to smoosic ${version}, published by \`npm run release:publish\`, and builds \`demo.js\` against it.\n\n` +
+    `Commits:\n${commits}\n\n` +
     `Checks: ${noTests ? 'not run (--no-tests)' : '`npm run check` passed with the published package'}.\n`);
 }
 
