@@ -1,6 +1,11 @@
 <sub>[Github site](https://github.com/smoosic) | [change notes](https://smoosic.github.io//Smoosic/changes.html) | [application](https://smoosic.github.io//Smoosic/release/html/smoosic.html)<sub> 
 
 
+## 01-01-2027
+`release:demos` can be run again after it stops.
+
+* **Fixed.** When the Demos checks failed with the new smoosic, `release:demos` left the changes on the `smoosic-x.y.z` branch in Demos and said to run it again, but a second run stopped, because Demos was not on `main` and the branch was already there. Now it carries on from that branch: commit the fixes there first (any other uncommitted change stops it), then run it again. It installs and checks again, commits the package and build files if they changed, pushes, and opens the pull request or leaves the open one to be updated. If the branch is already merged, it stops there.
+
 ## 12-31-2026
 Releases are made by two commands.
 
