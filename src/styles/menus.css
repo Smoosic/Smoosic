@@ -133,8 +133,23 @@ body.showAttributeDialog.textEditor .overlay {
     -webkit-font-smoothing: antialiased;
     user-select: none;
 }
-.mbtn > .mi, .mbtn > .bv {
+/* The icon of a side button.  One box for every icon font, so that the icons are in one column.
+   The icon takes no clicks; they go to its button.  The box of a Bravura glyph is much taller than
+   the shape drawn in it and lies over the buttons above and below, whose clicks it would take. */
+.mbtn > span:first-child {
     grid-column: 1;
+    width: 20px;
+    text-align: center;
+    pointer-events: none;
+}
+/* A Bravura glyph is drawn around the font's baseline, which is at the row's middle.  The shape of
+   a clef and of a note is mostly above it: each is lowered by the distance from the baseline to
+   the middle of its shape. */
+.mbtn > .bv-gclef {
+    transform: translateY(0.22em);
+}
+.mbtn > .bv-quarter {
+    transform: translateY(0.375em);
 }
 .mbtn-key {
     font: 400 11px / 1 var(--font-body);

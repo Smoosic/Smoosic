@@ -1,6 +1,13 @@
 <sub>[Github site](https://github.com/smoosic) | [change notes](https://smoosic.github.io//Smoosic/changes.html) | [application](https://smoosic.github.io//Smoosic/release/html/smoosic.html)<sub> 
 
 
+## 01-02-2027
+The icons of the side buttons line up.
+
+* **Fixed.** The clef of Score and the note of Notes were drawn above the middle of their buttons and reached out of them at the top. Both are now in the middle of their button, as the other icons are.
+* **Fixed.** The icons of Measure, Beams and Text were two pixels to the left of the column that the other icons form. Every icon of a side button now has the same box, whatever its font. The Text button named an icon that the font does not have ("titles" for "title"); the letter left over took room beside the icon.
+* **Fixed.** A click on the icon of Beams mostly opened the Tuplets menu, a click on the icon of Tuplets the Notes menu, and a click on the lower half of the Edit icon the Score menu. The box of a Bravura glyph is much taller than the shape drawn in it, so the icons of Score, Tuplets and Notes lay over the buttons above and below them and took their clicks. The icon of a side button now takes no clicks; they go to the button it is in.
+
 ## 01-01-2027
 `release:demos` can be run again after it stops.
 
